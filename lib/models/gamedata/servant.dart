@@ -11,6 +11,7 @@ import '../userdata/userdata.dart';
 import '_helper.dart';
 import 'common.dart';
 import 'const_data.dart';
+import 'constants.dart';
 import 'game_card.dart';
 import 'individuality.dart';
 import 'item.dart';
@@ -863,6 +864,24 @@ class Servant extends BasicServant {
       curTotal: curTotal,
       nextTotal: nextTotal,
     );
+  }
+
+  int? bondValueAtLevel(int level) => level == 0 ? 0 : bondGrowth.getOrNull(level - 1);
+
+  int bondLevelForValue(int value) {
+    int level = 0;
+    for (final threshold in bondGrowth.take(kBondLvMax)) {
+      if (value < threshold) break;
+      level++;
+    }
+    return level;
+  }
+
+  ({int min, int max})? bondValueRangeForLimit(int limit) {
+    final lower = bondValueAtLevel(limit == kBondLvDefaultMax ? 0 : limit - 1);
+    final upper = bondValueAtLevel(limit);
+    if (lower == null || upper == null) return null;
+    return (min: lower, max: upper);
   }
 
   // read-only, don't use for battle

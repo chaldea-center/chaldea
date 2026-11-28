@@ -6,6 +6,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:chaldea/app/app.dart';
 import 'package:chaldea/app/modules/common/filter_group.dart';
 import 'package:chaldea/app/modules/common/misc.dart';
+import 'package:chaldea/app/tools/item_center.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/utils/utils.dart';
@@ -23,6 +24,22 @@ class SvtPlanTab extends StatefulWidget {
   @override
   State<StatefulWidget> createState() => _SvtPlanTabState();
 }
+
+enum BondPlanField {
+  level,
+  currentLimit,
+  targetLimit,
+  value;
+
+  String get label => switch (this) {
+    .level => '${S.current.bond} Lv.',
+    .value => S.current.info_bond_points,
+    .currentLimit => '${S.current.current_} ${S.current.bond_limit}',
+    .targetLimit => '${S.current.target} ${S.current.bond_limit}',
+  };
+}
+
+typedef BondPlanValues = ({int level, int currentLimit, int targetLimit, int value});
 
 class _SvtPlanTabState extends State<SvtPlanTab> {
   /// in edit mode, change skill lv_a to lv_b and take out the items
@@ -58,7 +75,7 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
     if (svt.skills.isEmpty) {
       return Center(child: Text('${svt.lName.l} has no skills'));
     }
-    status.validate();
+    status.validate(svt);
     final curVal = status.cur;
     final targetVal = enhanceMode ? enhancePlan : plan;
     targetVal.validate(curVal);
@@ -294,31 +311,6 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
           },
           detailPageBuilder: (context) => const SimpleConfirmDialog(title: Text('Not Used yet')),
         ),
-      if (showDetail(SvtPlanDetail.bondLimit))
-        buildPlanRow(
-          inputMode: inputMode,
-          leading: db.getIconImage(
-            "https://static.atlasacademy.io/JP/Terminal/Info/CommonUIAtlas/img_bond_category.png",
-            width: 33,
-          ),
-          title: S.current.game_kizuna,
-          start: status.bond,
-          end: curVal.bondLimit,
-          minVal: 0,
-          maxVal: kBondLvMax,
-          onValueChanged: (_start, _end) {
-            status.favorite = true;
-            status.bond = _start;
-            curVal.bondLimit = targetVal.bondLimit = _end;
-            updateState();
-          },
-          detailPageBuilder: (context) => SimpleConfirmDialog(
-            title: Text(S.current.bond),
-            content: Text('${S.current.current_} ${S.current.bond} /  ${S.current.bond_limit}'),
-            showCancel: false,
-          ),
-          separator: '/',
-        ),
       SwitchListTile.adaptive(
         dense: true,
         value: status.grandSvt,
@@ -371,6 +363,9 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
     ];
     if (extraParts1.isNotEmpty) {
       children.add(TileGroup(header: S.current.general_others, children: extraParts1));
+    }
+    if (showDetail(SvtPlanDetail.bondLimit) && svt.bondGrowth.isNotEmpty) {
+      children.add(_buildBondEditor(targetVal));
     }
 
     // Extra part2: fou-kun
@@ -529,6 +524,292 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
         buildButtonBar(targetVal),
       ],
     );
+  }
+
+  BondPlanValues _bondValues(SvtPlan target) {
+    final current = status;
+    return (
+      level: current.bond,
+      currentLimit: current.cur.bondLimit,
+      targetLimit: target.bondLimit,
+      value: current.bondValue,
+    );
+  }
+
+  Widget _buildBondEditor(SvtPlan target) {
+    final current = status;
+    final maxLevel = min(kBondLvMax, svt.bondGrowth.length);
+    final next = current.bondNext(svt);
+    final progress = svt.getCurLvBondData(current.bond, current.bondValue);
+    final editValue = !enhanceMode && maxLevel > 0 ? () => _editBondValue(maxLevel) : null;
+    final theme = Theme.of(context);
+
+    Widget dropdown(BondPlanField field, int value, int minLevel) {
+      final editable = (field == BondPlanField.targetLimit || !enhanceMode) && maxLevel >= max(minLevel, 1);
+      return Semantics(
+        label: field.label,
+        child: DropdownButton<int>(
+          value: value,
+          items: [
+            for (int level = minLevel; level <= maxLevel; level++)
+              DropdownMenuItem(
+                value: level,
+                child: Text('$level', textScaler: const TextScaler.linear(0.9)),
+              ),
+            if (value > maxLevel) DropdownMenuItem(value: value, enabled: false, child: Text('$value')),
+          ],
+          onChanged: editable
+              ? (level) {
+                  if (level != null && level != value) _editBond(field, level);
+                }
+              : null,
+        ),
+      );
+    }
+
+    return TileGroup(
+      header: S.current.bond,
+      children: [
+        CustomTile(
+          contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
+          leading: db.getIconImage(
+            'https://static.atlasacademy.io/JP/Terminal/Info/CommonUIAtlas/img_bond_category.png',
+            width: 33,
+          ),
+          title: AutoSizeText(BondPlanField.level.label, maxLines: 1),
+          trailing: dropdown(.level, current.bond, 0),
+        ),
+        CustomTile(
+          contentPadding: const EdgeInsetsDirectional.only(start: 16),
+          title: AutoSizeText(S.current.bond_limit, maxLines: 1),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              dropdown(.currentLimit, current.cur.bondLimit, kBondLvDefaultMax),
+              const Text('   →   '),
+              dropdown(.targetLimit, target.bondLimit, enhanceMode ? current.cur.bondLimit : kBondLvDefaultMax),
+            ],
+          ),
+          trailingIcon: IconButton(
+            icon: Icon(Icons.info_outline, color: theme.colorScheme.primary),
+            onPressed: () => LevelingCostPage(
+              title: S.current.bond_limit,
+              curLv: current.cur.bondLimit,
+              targetLv: target.bondLimit,
+              costList: {
+                for (int level = kBondLvDefaultMax; level < kBondLvMax; level++)
+                  level: LvlUpMaterial(
+                    items: [
+                      ItemAmount(amount: 1, item: level < kNormalLanternBondLvMax ? Items.lantern : Items.greatLantern),
+                    ],
+                    qp: QpCost.bondLimit(level, level + 1),
+                  ),
+              },
+            ).showDialog(context),
+          ),
+        ),
+        CustomTile(
+          contentPadding: const EdgeInsetsDirectional.only(start: 16),
+          title: Text(S.current.info_bond_points),
+          onTap: editValue,
+          trailing: TextButton(
+            onPressed: editValue,
+            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+            child: Text(current.bondValue.formatSep(), style: const TextStyle(decoration: TextDecoration.underline)),
+          ),
+          trailingIcon: IconButton(
+            icon: Icon(Icons.info_outline, color: theme.colorScheme.primary),
+            tooltip: S.current.info_bond_points,
+            onPressed: () => _showBondValueInfo(current.bond, maxLevel),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: LevelProgressBar(
+                  elapsed: progress.elapsed,
+                  total: progress.total,
+                  atLimit: current.isReachBondLimit,
+                ),
+              ),
+              Text(
+                'NEXT ${next == null || next == 0 ? '-' : next.formatSep()}',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _editBondValue(int maxLevel) async {
+    final current = status;
+    final maxValue = svt.bondValueAtLevel(maxLevel)!;
+    final level = current.bond;
+    final helperText = [
+      if (svt.bondValueAtLevel(level) case final int value) 'Lv.$level ${value.formatSep()}',
+      if (level < maxLevel)
+        if (svt.bondValueAtLevel(level + 1) case final int value) 'Lv.${level + 1} ${value.formatSep()}',
+    ].join('\n');
+    final input = await showDialog<String>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => Theme(
+        data: Theme.of(context)
+            .copyWith(inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(helperMaxLines: 4)),
+        child: InputCancelOkDialog.number(
+          title: BondPlanField.value.label,
+          initValue: current.bondValue,
+          helperText: helperText.isEmpty ? null : helperText,
+          validate: (value) => 0 <= value && value <= maxValue,
+        ),
+      ),
+    );
+    if (input == null || !mounted || !identical(current, status)) return;
+    final edited = int.parse(input);
+    if (edited != current.bondValue) await _editBond(.value, edited);
+  }
+
+  void _showBondValueInfo(int currentLevel, int maxLevel) {
+    final theme = Theme.of(context);
+    Widget cell(String text, {bool highlighted = false, bool numeric = false}) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      child: Text(
+        text,
+        textAlign: numeric ? TextAlign.end : TextAlign.start,
+        style: highlighted ? const TextStyle(fontWeight: FontWeight.bold) : null,
+      ),
+    );
+
+    SimpleConfirmDialog(
+      title: Text(S.current.info_bond_points),
+      scrollable: true,
+      content: SizedBox(
+        width: 320,
+        child: Table(
+          columnWidths: const {0: FlexColumnWidth(1), 1: FlexColumnWidth(2), 2: FlexColumnWidth(2)},
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          children: [
+            TableRow(
+              children: [
+                cell('Lv.'),
+                cell(S.current.info_bond_points_single, numeric: true),
+                cell(S.current.info_bond_points_sum, numeric: true),
+              ],
+            ),
+            for (int level = 0; level <= maxLevel; level++)
+              TableRow(
+                decoration: level == currentLevel ? BoxDecoration(color: theme.colorScheme.secondaryContainer) : null,
+                children: [
+                  cell('$level', highlighted: level == currentLevel),
+                  cell(
+                    (svt.bondValueAtLevel(level)! - (svt.bondValueAtLevel(level - 1) ?? 0)).formatSep(),
+                    highlighted: level == currentLevel,
+                    numeric: true,
+                  ),
+                  cell(svt.bondValueAtLevel(level)!.formatSep(), highlighted: level == currentLevel, numeric: true),
+                ],
+              ),
+          ],
+        ),
+      ),
+      showCancel: false,
+    ).showDialog(context);
+  }
+
+  Future<void> _editBond(BondPlanField field, int edited) async {
+    if (enhanceMode) {
+      if (field != BondPlanField.targetLimit) return;
+      setState(() => enhancePlan.bondLimit = edited);
+      return;
+    }
+
+    final current = status;
+    final target = plan;
+    final before = _bondValues(target);
+    final proposal = BondPlan.proposeEdit(svt, before, field, edited);
+    if (proposal.needsConfirmation) {
+      final confirmed = await _confirmBondChanges(before, proposal.values, field);
+      if (!confirmed ||
+          !mounted ||
+          enhanceMode ||
+          !identical(status, current) ||
+          !identical(plan, target) ||
+          _bondValues(target) != before) {
+        return;
+      }
+    }
+
+    // Edits apply to this copy. To share bond across copies, update the other statuses here.
+    final after = proposal.values;
+    if (field != BondPlanField.targetLimit || before.currentLimit != after.currentLimit) current.favorite = true;
+    current
+      ..bond = after.level
+      ..bondValue = after.value;
+    current.cur.bondLimit = after.currentLimit;
+    target.bondLimit = after.targetLimit;
+    updateState();
+  }
+
+  Future<bool> _confirmBondChanges(BondPlanValues before, BondPlanValues after, BondPlanField field) async {
+    final color = Theme.of(context).colorScheme;
+    final legalLimits = (
+      min: SvtStatus.bondLimitForLevel(after.level, kBondLvDefaultMax),
+      max: SvtStatus.bondLimitForLevel(after.level, kBondLvMax),
+    );
+    final limitRange = svt.bondValueRangeForLimit(after.currentLimit);
+    final minPoints = svt.bondValueAtLevel(after.level);
+    final nextLevelPoints = svt.bondValueAtLevel(after.level + 1);
+    final maxLevelPoints = nextLevelPoints == null
+        ? (after.level == kBondLvMax ? minPoints : null)
+        : nextLevelPoints - 1;
+    final levelPoints = minPoints == null || maxLevelPoints == null
+        ? null
+        : (min: minPoints, max: min(maxLevelPoints, limitRange?.max ?? maxLevelPoints));
+    final changedLimit = field == BondPlanField.currentLimit || field == BondPlanField.targetLimit;
+    final levelRange = (
+      min: after.currentLimit == kBondLvDefaultMax ? 0 : after.currentLimit - 1,
+      max: after.currentLimit,
+    );
+
+    Widget change(BondPlanField label, int old, int value, [({int min, int max})? range]) {
+      final display = old == value ? value.formatSep() : '${old.formatSep()} → ${value.formatSep()}';
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label.label),
+            Text(display),
+            if (range != null)
+              Text(
+                '［${range.min.formatSep()} – ${range.max.formatSep()}］',
+                style: TextStyle(color: color.onSurfaceVariant),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final confirmed = await SimpleConfirmDialog(
+      title: Text('${S.current.edit} ${S.current.bond}?'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          change(.level, before.level, after.level, changedLimit ? levelRange : null),
+          change(.currentLimit, before.currentLimit, after.currentLimit, changedLimit ? null : legalLimits),
+          if (before.targetLimit != after.targetLimit) change(.targetLimit, before.targetLimit, after.targetLimit),
+          change(.value, before.value, after.value, changedLimit ? limitRange : levelPoints),
+        ],
+      ),
+    ).showDialog(context);
+    return confirmed == true;
   }
 
   Widget buildPlanRow({
@@ -922,20 +1203,42 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
   }
 
   void _onEnhance() {
-    status.cur.favorite = true;
-    final Map<int, int> enhanceItems = Item.sortMapByPriority(
-      db.itemCenter.calcOneSvt(svt, status.cur, enhancePlan).all,
-    );
+    final user = db.curUser;
+    final current = status;
+    final target = plan;
+    final before = _bondValues(target);
+    final draft = SvtPlan.fromJson(enhancePlan.toJson())..favorite = true;
+    final curPlan = current.cur.favorite ? current.cur : (SvtPlan.fromJson(current.cur.toJson())..favorite = true);
+    final Map<int, int> enhanceItems = Item.sortMapByPriority(db.itemCenter.calcOneSvt(svt, curPlan, draft).all);
 
     _showItemsDialog(
       title: S.current.enhance_warning,
       items: enhanceItems,
       showCancel: true,
       showSubOwned: true,
-      onConfirm: () {
-        Maths.sumDict([db.curUser.items, Maths.multiplyDict(enhanceItems, -1)], inPlace: true);
-        status.cur = SvtPlan.fromJson(enhancePlan.toJson());
-        enhanceMode = !enhanceMode;
+      onConfirm: () async {
+        bool isCurrent() =>
+            mounted &&
+            enhanceMode &&
+            identical(db.curUser, user) &&
+            identical(status, current) &&
+            identical(plan, target) &&
+            _bondValues(target) == before;
+        if (!isCurrent()) return;
+
+        final bondUpgrade = BondPlan.proposeEnhancement(svt, before, draft.bondLimit);
+        if (bondUpgrade != null) {
+          if (!await _confirmBondChanges(before, bondUpgrade, .currentLimit) || !isCurrent()) return;
+        }
+
+        Maths.sumDict([user.items, Maths.multiplyDict(enhanceItems, -1)], inPlace: true);
+        final after = bondUpgrade ?? before;
+        current
+          ..cur = draft
+          ..bond = after.level
+          ..bondValue = after.value;
+        target.bondLimit = after.targetLimit;
+        enhanceMode = false;
         updateState();
       },
     );
@@ -1003,5 +1306,70 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
         },
       ),
     );
+  }
+}
+
+abstract final class BondPlan {
+  static ({BondPlanValues values, bool needsConfirmation}) proposeEdit(
+    Servant svt,
+    BondPlanValues current,
+    BondPlanField field,
+    int edited,
+  ) {
+    var (:level, :currentLimit, :targetLimit, :value) = current;
+    bool needsConfirmation;
+    switch (field) {
+      case .level:
+        level = edited;
+        if (svt.bondLevelForValue(value) != level) value = svt.bondValueAtLevel(level)!;
+        currentLimit = _limitForPoints(svt, level, value, currentLimit);
+        needsConfirmation = value != current.value || currentLimit != current.currentLimit;
+      case .value:
+        value = edited;
+        level = svt.bondLevelForValue(value);
+        currentLimit = _limitForPoints(svt, level, value, currentLimit);
+        final reachedNext = level == current.level + 1 && value == svt.bondValueAtLevel(level);
+        needsConfirmation = currentLimit != current.currentLimit || (level != current.level && !reachedNext);
+      case .currentLimit:
+      case .targetLimit:
+        if (field == BondPlanField.targetLimit) targetLimit = edited;
+        currentLimit = field == BondPlanField.currentLimit ? edited : min(currentLimit, targetLimit);
+        if (currentLimit != current.currentLimit) {
+          final range = svt.bondValueRangeForLimit(currentLimit)!;
+          value = value.clamp(range.min, range.max);
+          level = svt.bondLevelForValue(value);
+        }
+        needsConfirmation =
+            field == BondPlanField.targetLimit && currentLimit != current.currentLimit ||
+            level != current.level ||
+            value != current.value;
+    }
+    return (
+      values: (level: level, currentLimit: currentLimit, targetLimit: max(currentLimit, targetLimit), value: value),
+      needsConfirmation: needsConfirmation,
+    );
+  }
+
+  static BondPlanValues? proposeEnhancement(Servant svt, BondPlanValues current, int limit) {
+    if (limit <= current.currentLimit) return null;
+    final level = limit - 1;
+    return (
+      level: level,
+      currentLimit: limit,
+      targetLimit: max(current.targetLimit, limit),
+      value: svt.bondValueAtLevel(level)!,
+    );
+  }
+
+  static int _limitForPoints(Servant svt, int level, int value, int currentLimit) {
+    final range = svt.bondValueRangeForLimit(currentLimit);
+    final validLimit = range == null
+        ? SvtStatus.bondLimitForLevel(level, currentLimit) == currentLimit
+        : range.min <= value && value <= range.max;
+    if (validLimit) return currentLimit;
+
+    final lowestLimit = SvtStatus.bondLimitForLevel(level, kBondLvDefaultMax);
+    final upper = svt.bondValueAtLevel(lowestLimit);
+    return upper != null && value > upper ? lowestLimit + 1 : lowestLimit;
   }
 }

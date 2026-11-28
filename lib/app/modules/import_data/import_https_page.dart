@@ -880,6 +880,7 @@ class ImportHttpPageState extends State<ImportHttpPage> {
     // 不删除原本信息
     // 记录1号机。1号机使用Servant.no, 2-n号机使用UserSvt.id
     HashSet<int> _alreadyAdded = HashSet();
+    final importedBond = <int, ({Servant svt, UserServantCollectionEntity collection})>{};
     for (var group in servants) {
       for (var svt in group) {
         if (!_validSvts.contains(svt)) continue;
@@ -888,8 +889,8 @@ class ImportHttpPageState extends State<ImportHttpPage> {
         final dbSvt = svt.dbSvt;
         if (dbSvt == null || !dbSvt.isUserSvt) continue;
 
-        SvtStatus status = SvtStatus();
         UserServantCollectionEntity collection = cardCollections[svt.svtId]!;
+        final SvtStatus status;
         if (_alreadyAdded.contains(svt.svtId) && dbSvt.collectionNo > 0) {
           user.dupServantMapping[svt.id] = dbSvt.collectionNo;
           status = user.svtStatusOf(svt.id);
@@ -897,13 +898,11 @@ class ImportHttpPageState extends State<ImportHttpPage> {
           status = user.svtStatusOf(dbSvt.collectionNo);
         }
         _alreadyAdded.add(svt.svtId);
+        importedBond[dbSvt.collectionNo] = (svt: dbSvt, collection: collection);
 
         status
           ..favorite = true
-          ..bond = collection.friendshipRank
           ..grandSvt = mstData?.userSvtGrand.any((e) => e.userSvtId == svt.id) == true;
-        status.favorite = true;
-        status.bond = collection.friendshipRank;
         status.cur
           ..npLv = svt.treasureDeviceLv1
           ..ascension = svt.limitCount
@@ -914,8 +913,7 @@ class ImportHttpPageState extends State<ImportHttpPage> {
           ..fouHp4 = max(0, (svt.adjustHp - 100) ~/ 2)
           ..fouAtk4 = max(0, (svt.adjustAtk - 100) ~/ 2)
           ..fouHp5 = max(0, (svt.adjustHp - 200) ~/ 10)
-          ..fouAtk5 = max(0, (svt.adjustAtk - 200) ~/ 10)
-          ..bondLimit = collection.maxFriendshipRank;
+          ..fouAtk5 = max(0, (svt.adjustAtk - 200) ~/ 10);
         if (svt.appendLvs != null) {
           status.cur.appendSkills = List.generate(kAppendSkillNums.length, (i) => svt.appendLvs!.getOrNull(i) ?? 0);
         }
@@ -926,6 +924,17 @@ class ImportHttpPageState extends State<ImportHttpPage> {
         }
       }
     }
+    // The game tracks bond per servant ID, including copies excluded from the growth import.
+    for (final entry in user.servants.entries) {
+      final imported = importedBond[user.dupServantMapping[entry.key] ?? entry.key];
+      if (imported == null) continue;
+      entry.value
+        ..bond = imported.collection.friendshipRank
+        ..bondValue = imported.collection.friendship;
+      entry.value.cur.bondLimit = imported.collection.maxFriendshipRank;
+      entry.value.validateBond(imported.svt);
+    }
+    user.ensurePlanLarger();
     for (final equip in mstData!.userEquip) {
       user.mysticCodes[equip.equipId] = equip.lv;
     }

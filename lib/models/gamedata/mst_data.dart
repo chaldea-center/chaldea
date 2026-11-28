@@ -442,13 +442,14 @@ class MasterDataManager extends MasterDataManagerBase {
       ),
       priority: status0.priority,
       bond: collection?.friendshipRank ?? 0,
+      bondValue: collection?.friendship ?? 0,
       equipCmdCodes: userSvtCommandCode[svtId]?.userCommandCodeIds
           .map((userCCId) => db.gameData.commandCodesById[userCommandCode[userCCId]?.commandCodeId]?.collectionNo)
           .toList(),
       cmdCardStrengthen: userSvtCommandCard[svtId]?.commandCardParam.map((e) => e ~/ 20).toList(),
       grandSvt: userSvtGrand.lookup.values.any((e) => e.userSvtId == userSvt.id),
     );
-    return status;
+    return status..validateBond(svt);
   }
 
   CraftStatus getSvtEquipStatus(UserServantEntity userSvt) {

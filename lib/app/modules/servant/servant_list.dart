@@ -896,6 +896,7 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
     }
 
     String additionalText = '';
+    String? extraLineText;
     switch (filterData.sortKeys.first) {
       case SvtCompare.atk:
         additionalText = '  ATK ${svt.atkMax}';
@@ -903,10 +904,12 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
       case SvtCompare.hp:
         additionalText = '  HP ${svt.hpMax}';
         break;
-      case SvtCompare.bondLv:
-        if (svt.status.favorite) {
-          additionalText = '  ${S.current.bond} ${svt.status.bond}';
+      case SvtCompare.bondLv || SvtCompare.bondNext:
+        if (status.favorite) {
+          extraLineText =
+              '${S.current.bond} Lv.${status.bond}/${status.cur.bondLimit} NEXT ${status.bondNext(svt)?.formatSep() ?? '-'}';
         }
+        break;
       default:
         break;
     }
@@ -918,6 +921,13 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
         children: <Widget>[
           if (!Language.isJP) Text(svt.lAscName.jp, maxLines: 1),
           Text('No.${svt.collectionNo} ${Transl.svtClassId(svt.classId).l}  $additionalText', maxLines: 1),
+          if (extraLineText != null)
+            Text(
+              extraLineText,
+              style: Theme.of(context).textTheme.bodySmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
         ],
       ),
       trailing: db.onUserData((context, snapshot) => getStatusText(context) ?? const SizedBox()),

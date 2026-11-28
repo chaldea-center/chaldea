@@ -12,6 +12,7 @@ import '../exp/master_exp_page.dart';
 import '_hidden.dart';
 import 'aa_explorer_preview.dart';
 import 'admin_tools.dart';
+import 'bond_overview_page.dart';
 import 'bond_table.dart';
 import 'chara_figure/chara_figure_marker.dart';
 import 'chara_figure/custom_chara_figure.dart';
@@ -50,6 +51,7 @@ class ToolListPage extends StatelessWidget {
             children: [
               buildOne('Master Level', const MasterExpPage()),
               buildOne('${S.current.bond} (${S.current.total})', const BondTotalTable()),
+              buildOne(S.current.info_bond_points, const BondOverviewPage()),
               buildOne(S.current.custom_chara_figure, const CustomCharaFigureIntro()),
               buildOne('Event Servant Filter', const RealtimeSvtFilterPage()),
               buildOne('Event Fatigues', const EventFatigueListPage()),

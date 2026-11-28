@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:chaldea/app/modules/effect_search/util.dart';
 import 'package:chaldea/models/gamedata/effect.dart';
 import 'package:chaldea/models/gamedata/gamedata.dart';
+import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/utils/utils.dart';
 
 import '../../app/modules/ffo/schema.dart';
@@ -350,9 +351,15 @@ class SvtFilterData with FilterDataMixin {
     user ??= db.curUser;
 
     keys ??= [];
+
+    // Pad keys to keep ordering stable when callers only pass a primary sort key.
+    if (keys.length == 1 && keys.first == SvtCompare.bondLv) {
+      keys = [...keys, SvtCompare.bondNext];
+    }
     if (!keys.contains(SvtCompare.collectionNo)) {
       keys = [...keys, SvtCompare.collectionNo];
     }
+
     int _classSortKey(int clsId) {
       if (db.gameData.constData.classInfo.isNotEmpty) {
         return -(db.gameData.constData.classInfo[clsId]?.priority ?? 0);
@@ -363,7 +370,7 @@ class SvtFilterData with FilterDataMixin {
 
     for (final (i, key) in keys.indexed) {
       int r;
-      switch (keys[i]) {
+      switch (key) {
         case SvtCompare.collectionNo:
           r = (aa?.originalCollectionNo ?? 0) - (bb?.originalCollectionNo ?? 0);
           if (r == 0) r = a.collectionNo - b.collectionNo;
@@ -392,6 +399,17 @@ class SvtFilterData with FilterDataMixin {
         case SvtCompare.bondLv:
           final aa = user.svtStatusOf(a.collectionNo).bond, bb = user.svtStatusOf(b.collectionNo).bond;
           r = aa - bb;
+          break;
+        case SvtCompare.bondNext:
+          int? bondNext(BasicServant servant) {
+            final status = user!.servants[servant.collectionNo];
+            if (status == null || !status.favorite) return 0;
+            return servant is Servant ? status.bondNext(servant) : null;
+          }
+
+          final aNext = bondNext(a), bNext = bondNext(b);
+          if ((aNext == null) != (bNext == null)) return aNext == null ? 1 : -1;
+          r = (aNext ?? 0).compareTo(bNext ?? 0);
           break;
       }
       if (r != 0) {
@@ -959,7 +977,8 @@ enum SvtCompare {
   hp(true),
   priority(true),
   tdLv(true),
-  bondLv(true);
+  bondLv(true),
+  bondNext(false);
 
   const SvtCompare(this.defaultReversed);
   final bool defaultReversed;
@@ -977,6 +996,7 @@ enum SvtCompare {
       SvtCompare.priority => S.current.priority,
       SvtCompare.tdLv => '${S.current.np_short} Lv',
       SvtCompare.bondLv => '${S.current.bond} Lv',
+      SvtCompare.bondNext => '${S.current.bond}${Language.isZH || Language.isJP ? '' : ' '}NEXT',
     };
   }
 

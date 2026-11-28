@@ -1,4 +1,3 @@
-import 'package:chaldea/app/modules/battle/formation/formation_card.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/faker/shared/agent.dart';
 import 'package:chaldea/utils/utils.dart';
@@ -59,7 +58,7 @@ class _EventRaidsPageState extends State<EventRaidsPage> with SingleTickerProvid
   Widget buildRaid(EventRaidInfoRecord raid) {
     final mstRaid = raid.eventRaid;
     final totalRaid = raid.totalRaid;
-    final record = raid.history.lastOrNull;
+    final raidInfo = raid.history.lastOrNull?.raidInfo;
     String _fmt(int? v) => v?.format(compact: false, groupSeparator: ',') ?? v.toString();
     String _time(int v) => v.sec2date().toCustomString(year: false, second: false);
     List<(String, String)> extraInfos = [
@@ -81,13 +80,15 @@ class _EventRaidsPageState extends State<EventRaidsPage> with SingleTickerProvid
         ListTile(
           dense: true,
           selected: widget.day != null && widget.day == mstRaid?.day,
-          title: Text('${S.current.progress} ${_fmt(record?.raidInfo.totalDamage)} / ${_fmt(record?.raidInfo.maxHp)}'),
-          trailing: record == null ? null : Text(record.raidInfo.rate.format(percent: true)),
+          title: Text('${S.current.progress} ${_fmt(raidInfo?.totalDamage)} / ${_fmt(raidInfo?.maxHp)}'),
+          trailing: raidInfo == null ? null : Text(raidInfo.rate.format(percent: true)),
         ),
-        if (record != null)
-          Padding(
+        if (raidInfo != null)
+          LevelProgressBar(
+            elapsed: raidInfo.totalDamage,
+            total: raidInfo.maxHp,
+            minHeight: 4,
             padding: .symmetric(horizontal: 16),
-            child: BondProgress(value: record.raidInfo.totalDamage, total: record.raidInfo.maxHp, minHeight: 4),
           ),
         if (mstRaid != null) ...[
           if (extraInfos.isNotEmpty)

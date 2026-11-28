@@ -159,11 +159,12 @@ class FormationCard extends StatelessWidget {
           if ((storedData.equip3?.id ?? 0) != 0) _buildCeIcon(context, storedData, SvtEquipTarget.reward),
         ],
         if (showBond && bondData != null)
-          BondProgress(
-            value: bondData.elapsed,
+          LevelProgressBar(
+            elapsed: bondData.elapsed,
             total: bondData.total,
-            padding: EdgeInsets.only(top: 1.5),
+            atLimit: svtCollection?.isReachBondLimit,
             minHeight: 3,
+            padding: const EdgeInsets.only(top: 1.5),
           ),
       ],
     );
@@ -275,28 +276,5 @@ class FormationCard extends StatelessWidget {
     }
 
     return Flexible(flex: mcIcons.length > 1 ? 12 : 8, child: child);
-  }
-}
-
-class BondProgress extends StatelessWidget {
-  final int value;
-  final int total;
-  final double? minHeight;
-  final EdgeInsetsGeometry? padding;
-  const BondProgress({super.key, required this.value, required this.total, this.padding, this.minHeight});
-
-  @override
-  Widget build(BuildContext context) {
-    final highlight = value == 0 || value == total || total == 0;
-    Widget child = LinearProgressIndicator(
-      minHeight: minHeight,
-      value: total == 0 ? 1 : value / total,
-      color: highlight ? Colors.green : Colors.blue,
-      backgroundColor: highlight ? Colors.amber.shade800 : Colors.red,
-    );
-    if (padding != null) {
-      child = Padding(padding: padding!, child: child);
-    }
-    return child;
   }
 }

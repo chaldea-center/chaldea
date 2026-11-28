@@ -613,7 +613,12 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
       );
       if (expTotal > 0) {
         children.add(
-          BondProgress(value: exp, total: expTotal, padding: const EdgeInsets.symmetric(horizontal: 16), minHeight: 4),
+          LevelProgressBar(
+            elapsed: exp,
+            total: expTotal,
+            minHeight: 4,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+          ),
         );
       }
 
@@ -929,20 +934,20 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
     Widget? title, subtitle;
     if (eventId != null && day != null) {
       final mstRaid = mstData.mstEventRaid[EventRaidEntity.createPK(eventId, day)];
-      final record = runtime.agentData.getRaidRecord(eventId, day).history.lastOrNull;
+      final raidInfo = runtime.agentData.getRaidRecord(eventId, day).history.lastOrNull?.raidInfo;
       title = Text(
         [
           'Raid day $day ${mstRaid?.name ?? ""}',
-          if (record != null)
-            '${record.raidInfo.totalDamage.format(compact: false, groupSeparator: ",")}'
-                '/${record.raidInfo.maxHp.format(compact: false, groupSeparator: ",")}'
-                '  (${record.raidInfo.rate.format(percent: true)})',
+          if (raidInfo != null)
+            '${raidInfo.totalDamage.format(compact: false, groupSeparator: ",")}'
+                '/${raidInfo.maxHp.format(compact: false, groupSeparator: ",")}'
+                '  (${raidInfo.rate.format(percent: true)})',
         ].join('\n'),
       );
-      if (record != null) {
-        subtitle = BondProgress(
-          value: record.raidInfo.totalDamage,
-          total: max(record.raidInfo.maxHp, record.raidInfo.maxHp),
+      if (raidInfo != null) {
+        subtitle = LevelProgressBar(
+          elapsed: raidInfo.totalDamage,
+          total: raidInfo.maxHp,
           minHeight: 4,
         );
       }
@@ -2525,11 +2530,13 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
             final int pos = index + 1 + kSvtNumPerRow * row;
             final collection = mstData.userSvtCollection[mstData.userSvt[svtsMap[pos]?.userSvtId]?.svtId];
             final svt = db.gameData.servantsById[collection?.svtId];
-            if (collection == null || svt == null || svt.bondGrowth.length < collection.friendshipRank + 1) {
+            if (collection == null ||
+                svt == null ||
+                (!collection.isReachBondLimit && svt.bondGrowth.length <= collection.friendshipRank)) {
               return const Expanded(flex: 10, child: SizedBox.shrink());
             }
             final bondData = svt.getCurLvBondData(collection.friendshipRank, collection.friendship);
-            final bool reachBondLimit = bondData.next == 0;
+            final reachBondLimit = collection.isReachBondLimit;
 
             String bondText =
                 'Lv.${collection.friendshipRank}/${collection.maxFriendshipRank}'
@@ -2555,11 +2562,12 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
                     maxLines: bondText.count('\n') + 1,
                     style: reachBondLimit ? TextStyle(color: Theme.of(context).colorScheme.error) : null,
                   ),
-                  BondProgress(
-                    value: bondData.elapsed,
+                  LevelProgressBar(
+                    elapsed: bondData.elapsed,
                     total: bondData.total,
-                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    atLimit: reachBondLimit,
                     minHeight: 4,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                   ),
                 ],
               ),

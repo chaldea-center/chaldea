@@ -11,7 +11,6 @@ import 'package:chaldea/packages/packages.dart';
 import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
-import '../../modules/battle/formation/formation_card.dart';
 import '../_shared/faker_ui.dart';
 import '../_shared/select_svt_equip.dart';
 import '../runtime.dart';
@@ -85,6 +84,7 @@ class _SvtEquipCombinePageState extends State<SvtEquipCombinePage> with FakerRun
   Widget get headerInfo {
     final baseUserSvt = mstData.userSvt[options.targetUserSvtId];
     final ce = baseUserSvt?.dbCE;
+    final maxLv = baseUserSvt?.maxLv;
     final expData = ce?.getCurLvExpData(baseUserSvt?.lv ?? 0, baseUserSvt?.exp ?? 0);
 
     final userGame = mstData.user ?? agent.user.userGame;
@@ -110,10 +110,15 @@ class _SvtEquipCombinePageState extends State<SvtEquipCombinePage> with FakerRun
             ),
             if (baseUserSvt != null) ...[
               Text(
-                '${baseUserSvt.isLocked() ? "🔐 " : ""}Lv.${baseUserSvt.lv}/${baseUserSvt.maxLv}'
+                '${baseUserSvt.isLocked() ? "🔐 " : ""}Lv.${baseUserSvt.lv}/$maxLv'
                 ' limit ${baseUserSvt.limitCount}/4   exp next ${expData?.next.formatSep()}',
               ),
-              if (expData != null) BondProgress(value: expData.elapsed, total: expData.total),
+              if (expData != null)
+                LevelProgressBar(
+                  elapsed: expData.elapsed,
+                  total: expData.total,
+                  atLimit: maxLv == null ? null : baseUserSvt.lv >= maxLv,
+                ),
             ],
             //
           ],

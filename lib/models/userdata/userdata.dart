@@ -273,15 +273,13 @@ class User {
       plans.add(UserPlan());
     }
     curSvtPlanNo = curSvtPlanNo.clamp2(0, plans.length - 1);
+    Servant? findServant(int no) => db.gameData.servantsNoDup[dupServantMapping[no] ?? no];
     for (final (collectionNo, status) in servants.items) {
-      status.validate(db.gameData.servantsWithDup[collectionNo]);
-    }
-    for (final key in servants.keys) {
-      servants[key]!.validate(db.gameData.servantsWithDup[key]);
+      status.validate(findServant(collectionNo));
     }
     for (final group in plans) {
       for (final plan in group.servants.entries) {
-        plan.value.validate(servants[plan.key]?.cur, db.gameData.servantsWithDup[plan.key]);
+        plan.value.validate(servants[plan.key]?.cur, findServant(plan.key));
       }
     }
     craftEssences.forEach((key, value) {
@@ -345,8 +343,11 @@ class SvtStatus {
   SvtPlan cur;
   int priority; //1-5
 
-  /// current bond, 5.5=5
+  /// Current bond level, rounded down.
   int bond;
+
+  /// Cumulative points. Older saves are filled in once the servant's curve is loaded.
+  int bondValue;
   List<int?> equipCmdCodes;
   // 0~25 -> 0~500
   List<int>? cmdCardStrengthen;
@@ -356,6 +357,7 @@ class SvtStatus {
     SvtPlan? cur,
     this.priority = 1,
     this.bond = 0,
+    this.bondValue = 0,
     List<int?>? equipCmdCodes,
     List<int>? cmdCardStrengthen,
     this.grandSvt = false,
@@ -371,10 +373,37 @@ class SvtStatus {
 
   bool get isReachBondLimit => bond >= cur.bondLimit;
 
+  static int bondLimitForLevel(int level, int preferredLimit) {
+    final minLimit = max(level, kBondLvDefaultMax);
+    final maxLimit = min(kBondLvMax, max(level + 1, kBondLvDefaultMax));
+    return preferredLimit.clamp(minLimit, maxLimit);
+  }
+
+  int? bondNext(Servant svt) {
+    if (bond >= kBondLvMax) return 0;
+    final threshold = svt.bondValueAtLevel(bond + 1);
+    if (threshold == null || threshold <= bondValue) return null;
+    return threshold - bondValue;
+  }
+
+  void validateBond([Servant? svt]) {
+    bond = bond.clamp(0, kBondLvMax);
+    cur.bondLimit = bondLimitForLevel(bond, cur.bondLimit);
+    if (svt == null || svt.bondGrowth.isEmpty) return;
+    final minValue = svt.bondValueAtLevel(bond);
+    if (minValue == null) return;
+    final nextValue = bond < kBondLvMax ? svt.bondValueAtLevel(bond + 1) : null;
+    final limitValue = svt.bondValueAtLevel(cur.bondLimit);
+    if (bondValue < minValue ||
+        (nextValue != null && bondValue >= nextValue) ||
+        (limitValue != null && bondValue > limitValue)) {
+      bondValue = minValue;
+    }
+  }
+
   void validate([Servant? svt]) {
-    bond = bond.clamp2(0, kBondLvMax);
+    validateBond(svt);
     priority = priority.clamp2(1, 5);
-    cur.bondLimit = cur.bondLimit.clamp2(max(bond, kBondLvDefaultMax), kBondLvMax);
     cur.validate(null, svt);
     // equipCmdCodes
     if (cmdCardStrengthen != null) {

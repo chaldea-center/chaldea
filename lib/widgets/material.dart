@@ -170,3 +170,49 @@ class _FutureBuilder2State<K, V> extends State<FutureBuilder2<K, V>> {
         : widget.onFailed?.call(context) ?? const SizedBox();
   }
 }
+
+class LevelProgressBar extends StatelessWidget {
+  final int elapsed;
+  final int total;
+
+  /// Whether the level cap is reached. When null, it is inferred from progress.
+  ///
+  /// Inferred cap means [elapsed] has reached [total]; a zero [total] stays
+  /// "not reached" because no progress can be measured.
+  final bool? atLimit;
+  final double? minHeight;
+  final EdgeInsetsGeometry? padding;
+
+  const LevelProgressBar({
+    super.key,
+    required this.elapsed,
+    required this.total,
+    this.atLimit,
+    this.minHeight,
+    this.padding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final reachedLimit = atLimit ?? (total > 0 && elapsed >= total);
+    final progress = reachedLimit ? 1.0 : (total == 0 ? 0.0 : (elapsed / total).clamp(0.0, 1.0));
+
+    // Previous palette
+    // - At cap: Colors.green
+    // - At 0%: Colors.red
+    // - In progress: Colors.blue fill, Colors.red track
+    // Current palette
+    // - At cap: Colors.green
+    // - At 0%: Colors.amber
+    // - In progress: Colors.blue fill, colorScheme.surfaceContainerHighest track
+    final indicator = LinearProgressIndicator(
+      minHeight: minHeight,
+      value: progress,
+      color: reachedLimit ? Colors.green : Colors.blue,
+      backgroundColor: progress == 0 ? Colors.amber : Theme.of(context).colorScheme.surfaceContainerHighest,
+      stopIndicatorRadius: 0,
+      trackGap: 0,
+    );
+    return padding == null ? indicator : Padding(padding: padding!, child: indicator);
+  }
+}

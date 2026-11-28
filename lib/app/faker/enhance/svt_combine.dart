@@ -10,7 +10,6 @@ import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
-import '../../modules/battle/formation/formation_card.dart';
 import '../_shared/faker_ui.dart';
 import '../_shared/select_svt.dart';
 import '../runtime.dart';
@@ -87,6 +86,7 @@ class _SvtCombinePageState extends State<SvtCombinePage> with FakerRuntimeStateM
     final baseUserSvt = mstData.userSvt[options.baseUserSvtId];
     final collection = mstData.userSvtCollection[baseUserSvt?.svtId];
     final svt = baseUserSvt?.dbSvt;
+    final maxLv = baseUserSvt?.maxLv;
     final expData = svt?.getCurLvExpData(baseUserSvt?.lv ?? 0, baseUserSvt?.exp ?? 0);
     final bondData = svt?.getCurLvBondData(collection?.friendshipRank ?? 0, collection?.friendship ?? 0);
 
@@ -111,15 +111,25 @@ class _SvtCombinePageState extends State<SvtCombinePage> with FakerRuntimeStateM
             ),
             if (baseUserSvt != null) ...[
               Text(
-                '${baseUserSvt.isLocked() ? "🔐 " : ""}Lv.${baseUserSvt.lv}/${baseUserSvt.maxLv}'
+                '${baseUserSvt.isLocked() ? "🔐 " : ""}Lv.${baseUserSvt.lv}/$maxLv'
                 ' limit ${[baseUserSvt.limitCount, if (baseUserSvt.exceedCount > 0) baseUserSvt.exceedCount].join("+")}'
                 ' NP${baseUserSvt.treasureDeviceLv1} exp next ${expData?.next.formatSep()}',
               ),
-              if (expData != null) BondProgress(value: expData.elapsed, total: expData.total),
+              if (expData != null)
+                LevelProgressBar(
+                  elapsed: expData.elapsed,
+                  total: expData.total,
+                  atLimit: maxLv != null && baseUserSvt.lv >= maxLv,
+                ),
               Text(
                 'bond ${collection?.friendshipRank}/${collection?.maxFriendshipRank}  next ${bondData?.next.formatSep()}',
               ),
-              if (bondData != null) BondProgress(value: bondData.elapsed, total: bondData.total),
+              if (bondData != null)
+                LevelProgressBar(
+                  elapsed: bondData.elapsed,
+                  total: bondData.total,
+                  atLimit: collection?.isReachBondLimit,
+                ),
               Text(
                 'skill ${baseUserSvt.skillLv1}/${baseUserSvt.skillLv2}/${baseUserSvt.skillLv3} '
                 ' append ${mstData.getSvtAppendSkillLvs(baseUserSvt).join("/")}',
