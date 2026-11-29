@@ -96,7 +96,13 @@ class DataVals {
         return null;
       }
     }
-    return (v as List<dynamic>).map((e) => (e as List<dynamic>).cast<T>()).toList();
+    if (v is! List || v.any((e) => e is! List)) {
+      assert(() {
+        throw FormatException('[DataVals]: decode 2d list "$key"($T) failed, received "$v"(${v.runtimeType})');
+      }());
+      return null;
+    }
+    return v.map((e) => (e as List<dynamic>).cast<T>()).toList();
   }
 
   /// Mirrors `DataVals.isParam`: key presence only, a present key may hold 0.
@@ -108,13 +114,18 @@ class DataVals {
   /// Mirrors `isParam` + `GetParam`: absent → [whenAbsent], present → value != 0.
   bool getParamBool(String key, [bool whenAbsent = false]) => hasParam(key) ? getParam(key) != 0 : whenAbsent;
 
-  /// Mirrors `DataVals.GetParamArray`: list as-is, `"1/2"` split, `n >= 1` wrapped, else null.
-  List<int>? getParamList(String key) {
+  /// Mirrors `DataVals.GetValsList`: list as-is, `"1/2"` split, non-zero int wrapped, else null.
+  List<int>? getValsList(String key) => _paramList(key, dropNegative: false);
+
+  /// Mirrors `DataVals.GetParamArray`: same as [getValsList] but a non-positive int yields null.
+  List<int>? getParamArray(String key) => _paramList(key, dropNegative: true);
+
+  List<int>? _paramList(String key, {required bool dropNegative}) {
     final v = _vals[key];
     if (v is List) return v.cast<int>();
     if (v is String) return [for (final part in v.split('/')) ?int.tryParse(part.trim())];
     final n = _get<int>(key);
-    return n == null || n < 1 ? null : [n];
+    return n == null || n == 0 || (dropNegative && n < 0) ? null : [n];
   }
 
   List<T>? _parseObjList<T>(String key, T Function(Map<String, dynamic> json) fromJson) {
@@ -234,7 +245,7 @@ class DataVals {
   List<int>? get DamageRates => _list('DamageRates');
   List<int>? get OnPositions => _list('OnPositions');
   List<int>? get OffPositions => _list('OffPositions');
-  int? get TargetIndiv => _get('TargetIndiv');
+  List<int>? get TargetIndiv => getValsList('TargetIndiv');
   bool get isIncludeIgnoreIndividuality => getParam('IncludeIgnoreIndividuality') == 1;
   bool get isEvenIfWinDie => getParam('EvenIfWinDie') == 1;
   int? get CallSvtEffectId => _get('CallSvtEffectId');
@@ -269,8 +280,11 @@ class DataVals {
   int? get Priority => _get('Priority');
   List<int>? get AddIndividualityEx => _list('AddIndividualityEx');
   bool get isIgnoreResistance => hasParam('IgnoreResistance');
-  int? get GainNpTargetPassiveIndividuality => _get('GainNpTargetPassiveIndividuality');
-  int? get HpReduceToRegainIndiv => _get('HpReduceToRegainIndiv');
+
+  /// The game passes the raw value as the gain-NP `activeOnly` argument and compares
+  /// it there (`< 1`); this flag expresses `GetParam(117) >= 1`.
+  bool get isGainNpTargetPassiveIndividuality => getParam('GainNpTargetPassiveIndividuality') >= 1;
+  List<int>? get HpReduceToRegainIndiv => getParamArray('HpReduceToRegainIndiv');
   bool get isDisplayActualRecoveryHpFlag => hasParam('DisplayActualRecoveryHpFlag');
   int? get ShiftDeckIndex => _get('ShiftDeckIndex');
   String? get PopValueText => _get('PopValueText');
@@ -339,7 +353,7 @@ class DataVals {
   bool get isPriorityBg => hasParam('PriorityBg');
   bool get isResetPriorityBgmAtWaveStart => hasParam('ResetPriorityBgmAtWaveStart');
   bool get isControlOtherBgmAtOverStageBgm_Priority => hasParam('ControlOtherBgmAtOverStageBgm_Priority');
-  int? get ControlOtherBgmAtOverStageBgm_Target => _get('ControlOtherBgmAtOverStageBgm_Target');
+  List<int>? get ControlOtherBgmAtOverStageBgm_Target => getParamArray('ControlOtherBgmAtOverStageBgm_Target');
   bool get isExtendBuffHalfTurnInOpponentTurn => hasParam('ExtendBuffHalfTurnInOpponentTurn');
   bool get isShortenBuffHalfTurnInOpponentTurn => hasParam('ShortenBuffHalfTurnInOpponentTurn');
   bool get isExtendBuffHalfTurnInPartyTurn => hasParam('ExtendBuffHalfTurnInPartyTurn');

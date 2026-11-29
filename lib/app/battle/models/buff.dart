@@ -450,7 +450,7 @@ class BuffData {
   bool checkHpReduceToRegainIndiv(List<int>? selfTraits) {
     final hpReduceToRegainIndiv = vals.HpReduceToRegainIndiv;
     return hpReduceToRegainIndiv == null ||
-        Individuality.checkSignedIndivPartialMatch(self: selfTraits, signedTarget: [hpReduceToRegainIndiv]);
+        Individuality.checkSignedIndivPartialMatch(self: selfTraits, signedTarget: hpReduceToRegainIndiv);
   }
 
   bool checkTargetFunctionIndividuality(List<NiceFunction>? functions) {

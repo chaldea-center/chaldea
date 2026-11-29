@@ -29,7 +29,7 @@ class GainNpTargetSum {
               (svt) => Individuality.checkSignedIndivPartialMatch(
                 self: svt.getTraits(
                   addTraits: svt.getBuffTraits(
-                    activeOnly: dataVals.GainNpTargetPassiveIndividuality != 1,
+                    activeOnly: !dataVals.isGainNpTargetPassiveIndividuality,
                     ignoreIndivUnreleaseable: false,
                     includeIgnoreIndiv: false,
                   ),

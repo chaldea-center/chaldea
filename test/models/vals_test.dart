@@ -26,18 +26,23 @@ void main() {
       expect(vals.getParamBool('BehaveAsFamilyBuff', true), isTrue);
     });
 
-    test('getParamList handles list, joined string, scalar and zero', () {
+    test('getValsList keeps negatives, getParamArray drops non-positive', () {
       final vals = DataVals({
         'TargetList': [1, 2],
         'DamageRates': '300/600',
         'StartingPosition': 3,
         'BackStepTargets': 0,
+        'TargetIndiv': -5,
+        'HpReduceToRegainIndiv': 7,
       });
-      expect(vals.getParamList('TargetList'), [1, 2]);
-      expect(vals.getParamList('DamageRates'), [300, 600]);
-      expect(vals.getParamList('StartingPosition'), [3]);
-      expect(vals.getParamList('BackStepTargets'), isNull);
-      expect(vals.getParamList('FieldIndividuality'), isNull);
+      expect(vals.getValsList('TargetList'), [1, 2]);
+      expect(vals.getValsList('DamageRates'), [300, 600]);
+      expect(vals.getValsList('StartingPosition'), [3]);
+      expect(vals.getValsList('BackStepTargets'), isNull);
+      expect(vals.getValsList('FieldIndividuality'), isNull);
+      expect(vals.getValsList('TargetIndiv'), [-5], reason: 'negative individuality ids are valid');
+      expect(vals.getParamArray('TargetIndiv'), isNull, reason: 'GetParamArray drops non-positive');
+      expect(vals.getParamArray('HpReduceToRegainIndiv'), [7]);
     });
   });
 

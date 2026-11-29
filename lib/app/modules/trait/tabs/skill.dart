@@ -22,11 +22,7 @@ class _TraitSkillTabState extends State<TraitSkillTab> {
         final sval = func.svals.getOrNull(0);
         if (sval == null) continue;
         for (final val in <List<int>?>[
-          ...<int?>[
-            sval.Individuality,
-            sval.CardIndividuality,
-            sval.GainNpTargetPassiveIndividuality,
-          ].nonNulls.map((e) => [e]),
+          ...<int?>[sval.Individuality, sval.CardIndividuality].nonNulls.map((e) => [e]),
           ...<List<int>?>[
             sval.getAddIndividuality(),
             sval.ParamAddOpIndividuality,

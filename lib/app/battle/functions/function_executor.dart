@@ -860,7 +860,7 @@ class FunctionExecutor {
               targetIndiv == null ||
               Individuality.checkSignedIndivPartialMatch(
                 self: svt.getTraits(addTraits: svt.getBuffTraits(includeIgnoreIndiv: includeIgnoredIndiv)),
-                signedTarget: [targetIndiv],
+                signedTarget: targetIndiv,
               );
           return svt != activator && targetIndivCheck;
         });
@@ -876,7 +876,7 @@ class FunctionExecutor {
               targetIndiv == null ||
               Individuality.checkSignedIndivPartialMatch(
                 self: svt.getTraits(addTraits: svt.getBuffTraits(includeIgnoreIndiv: includeIgnoredIndiv)),
-                signedTarget: [targetIndiv],
+                signedTarget: targetIndiv,
               );
           return svt != activator && targetIndivCheck;
         });

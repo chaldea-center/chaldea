@@ -90,7 +90,7 @@ class GainNp {
         for (final countTarget in countTargets) {
           count += countTarget.countBuffWithTrait(
             targetTraits,
-            activeOnly: dataVals.GainNpTargetPassiveIndividuality != 1,
+            activeOnly: !dataVals.isGainNpTargetPassiveIndividuality,
             ignoreIndivUnreleaseable: false,
             includeIgnoreIndiv: false,
           );
@@ -120,7 +120,7 @@ class GainNp {
       int change = dataVals.Value!;
       int count = target.countBuffWithTrait(
         targetTraits,
-        activeOnly: dataVals.GainNpTargetPassiveIndividuality != 1,
+        activeOnly: !dataVals.isGainNpTargetPassiveIndividuality,
         ignoreIndivUnreleaseable: false,
         includeIgnoreIndiv: false,
       );
