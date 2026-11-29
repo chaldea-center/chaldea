@@ -638,6 +638,8 @@ class SvtPlan {
     if (svt != null && svt.type == SvtType.enemyCollectionDetail) {
       favorite = false;
     }
+    // A transform can share the base servant's plan while omitting its progression data.
+    if (svt?.collectionNo == 0) svt = null;
     ascension = ascension.clamp2(lower?.ascension ?? 0, 4);
     for (int i = 0; i < skills.length; i++) {
       skills[i] = skills[i].clamp2(lower?.skills[i] ?? 1, 10);
@@ -646,7 +648,8 @@ class SvtPlan {
       appendSkills[i] = appendSkills[i].clamp2(lower?.appendSkills[i] ?? 0, 10);
     }
     if (svt != null) {
-      costumes.removeWhere((key, value) => !svt.costumesForPlan.keys.contains(key));
+      final availableCostumes = svt.costumesForPlan;
+      costumes.removeWhere((key, value) => !availableCostumes.containsKey(key));
     }
     for (final id in costumes.keys.toList()) {
       costumes[id] = costumes[id] == 1 ? 1 : 0;

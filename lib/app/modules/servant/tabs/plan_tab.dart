@@ -233,6 +233,7 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
         children.add(TileGroup(header: S.current.costume_unlock, children: dressWidgets));
       }
     }
+    final grailLevels = db.gameData.constData.svtGrailCost[svt.rarity]?.keys;
     final extraParts1 = [
       if (showDetail(SvtPlanDetail.coin) && svt.coin != null)
         ListTile(
@@ -266,7 +267,7 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
             ),
           ),
         ),
-      if (showDetail(SvtPlanDetail.grail))
+      if (showDetail(SvtPlanDetail.grail) && svt.lvMax > 0 && grailLevels != null && grailLevels.isNotEmpty)
         buildPlanRow(
           inputMode: inputMode,
           leading: Item.iconBuilder(context: context, item: null, itemId: Items.grailId, width: 33),
@@ -274,7 +275,7 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
           start: curVal.grail,
           end: targetVal.grail,
           minVal: 0,
-          maxVal: Maths.max(db.gameData.constData.svtGrailCost[svt.rarity]!.keys, 0),
+          maxVal: Maths.max(grailLevels),
           labelFormatter: (v) => svt.grailedLv(v).toString(),
           trailingLabelFormatter: (a, b) =>
               '${svt.grailedLv(a)}→'
