@@ -7,6 +7,12 @@
         "paths": [
           "*"
         ]
+      },
+      {
+        "appID": "93A7JJRP6B.cc.narumi.chaldea",
+        "paths": [
+          "*"
+        ]
       }
     ]
   }
