@@ -61,14 +61,58 @@ class ClassBoardListPageState extends State<ClassBoardListPage>
       leading: db.getIconImage(board.btnIcon, width: 40, aspectRatio: 1),
       title: AutoSizeText(board.dispName, maxLines: 1),
       subtitle: Text('No.${board.id}'),
-      trailing: IconButton(
-        icon: Icon(DirectionalIcons.keyboard_arrow_forward(context)),
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 2),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        onPressed: () => _onTapCard(board, true),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          db.onUserData((context, _) => _buildProgress(context, board)),
+          IconButton(
+            icon: Icon(DirectionalIcons.keyboard_arrow_forward(context)),
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 2),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            onPressed: () => _onTapCard(board, true),
+          ),
+        ],
       ),
       selected: SplitRoute.isSplit(context) && selected == board,
       onTap: () => _onTapCard(board),
+    );
+  }
+
+  Widget _buildProgress(BuildContext context, ClassBoard board) {
+    final status = db.curUser.classBoards[board.id];
+    var enhanced = 0, enhanceTotal = 0, unlocked = 0, unlockTotal = 0;
+    for (final square in board.squares) {
+      if (square.flags.contains(ClassBoardSquareFlag.blank)) continue;
+      if (square.items.isNotEmpty) {
+        enhanceTotal++;
+        if (status != null && status.enhancedSquares.contains(square.id)) enhanced++;
+      }
+      if (square.lock?.items.isNotEmpty == true) {
+        unlockTotal++;
+        if (status != null && status.unlockedSquares.contains(square.id)) unlocked++;
+      }
+    }
+
+    final style = Theme.of(context).textTheme.bodySmall;
+    final hasUnlocks = unlockTotal > 0;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        Text(
+          '${S.current.enhance}${hasUnlocks ? '\n${S.current.unlock}' : ''}',
+          style: style,
+          textAlign: TextAlign.left,
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 36),
+          child: Text(
+            '$enhanced/$enhanceTotal${hasUnlocks ? '\n$unlocked/$unlockTotal' : ''}',
+            style: style,
+            textAlign: TextAlign.right,
+          ),
+        ),
+      ],
     );
   }
 

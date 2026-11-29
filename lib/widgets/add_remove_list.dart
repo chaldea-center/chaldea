@@ -91,7 +91,13 @@ class AddRemoveList<T> extends StatelessWidget {
     }
     final confirmed = await SimpleConfirmDialog(
       title: Text(S.current.remove),
-      content: IgnorePointer(child: itemBuilder(context, item)),
+      // AlertDialog stretches its content; keep the item at the start as in the list.
+      content: Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
+        heightFactor: 1,
+        child: IgnorePointer(child: itemBuilder(context, item)),
+      ),
     ).showDialog(context);
     if (confirmed == true && context.mounted) onRemove(item);
   }

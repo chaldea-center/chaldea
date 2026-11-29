@@ -48,51 +48,51 @@ class _GalleryPageState extends State<GalleryPage> {
                 router.push(child: AccountPage());
               },
             ),
-          if (!PlatformU.isMobile && db.settings.carousel.enabled)
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: S.current.tooltip_refresh_sliders,
-              onPressed: () async {
-                router.showDialog(
-                  builder: (context) {
-                    return SimpleDialog(
-                      title: Text(S.current.update),
-                      children: [
-                        ListTile(
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                          title: Text(S.current.carousel),
-                          subtitle: Text(db.settings.carousel.updateTime?.toDateTimeString() ?? '-'),
-                          onTap: () async {
-                            Navigator.pop(context);
-                            EasyLoading.showToast('${S.current.tooltip_refresh_sliders} ...');
-                            await AppNewsCarousel.resolveSliderImageUrls(true);
-                            if (mounted) setState(() {});
-                          },
-                        ),
-                        ListTile(
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                          title: Text(S.current.gamedata),
-                          subtitle: Text(db.gameData.version.dateTime.toStringShort()),
-                          onTap: () async {
-                            Navigator.pop(context);
-                            EasyLoading.showToast('${S.current.update_dataset} ...');
-                            final data = await GameDataLoader.instance.reload();
-                            if (data == null || !data.isValid) {
-                              return;
-                            }
-                            EasyLoading.showSuccess('${S.current.success}\n${data.version.text()}');
-                            db.gameData = data;
-                            if (mounted) setState(() {});
-                          },
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-            ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: S.current.tooltip_refresh_sliders,
+            onPressed: () async {
+              router.showDialog(
+                builder: (context) {
+                  return SimpleDialog(
+                    title: Text(S.current.update),
+                    children: [
+                      ListTile(
+                        dense: true,
+                        enabled: db.settings.carousel.enabled,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        title: Text(S.current.carousel),
+                        subtitle: Text(db.settings.carousel.updateTime?.toDateTimeString() ?? '-'),
+                        onTap: () async {
+                          Navigator.pop(context);
+                          EasyLoading.showToast('${S.current.tooltip_refresh_sliders} ...');
+                          await AppNewsCarousel.resolveSliderImageUrls(true);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                      ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        title: Text(S.current.gamedata),
+                        subtitle: Text(db.gameData.version.dateTime.toStringShort()),
+                        onTap: () async {
+                          Navigator.pop(context);
+                          EasyLoading.showToast('${S.current.update_dataset} ...');
+                          final data = await GameDataLoader.instance.reload();
+                          if (data == null || !data.isValid) {
+                            return;
+                          }
+                          EasyLoading.showSuccess('${S.current.success}\n${data.version.text()}');
+                          db.gameData = data;
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
         ],
       ),
       body: db.settings.carousel.enabled

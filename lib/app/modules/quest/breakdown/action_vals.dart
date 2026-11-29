@@ -3,6 +3,7 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:chaldea/app/api/atlas.dart';
 import 'package:chaldea/app/modules/common/filter_group.dart';
 import 'package:chaldea/models/models.dart';
+import 'package:chaldea/packages/json_viewer/json_viewer.dart';
 import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/region_based.dart';
@@ -16,6 +17,7 @@ class _ResultData {
   List<ActionVal> questAfterVals = [];
   List<ActionVal> phaseBeforeVals = [];
   List<ActionVal> phaseAfterVals = [];
+  Map phaseScript = {};
 }
 
 class QuestActionValsPage extends StatefulWidget {
@@ -33,8 +35,6 @@ class _QuestActionValsPageState extends State<QuestActionValsPage>
   late final questId = widget.questId;
   late int phase = widget.phase;
   late List<int> phases = db.gameData.quests[widget.questId]?.phases.toList() ?? [];
-
-  _ResultData result = _ResultData();
 
   @override
   void initState() {
@@ -64,7 +64,8 @@ class _QuestActionValsPageState extends State<QuestActionValsPage>
         ..questBeforeVals = parseVals(entity?["mstQuest"]?["beforeActionVals"])
         ..questAfterVals = parseVals(entity?["mstQuest"]?["afterActionVals"])
         ..phaseBeforeVals = parseVals(entity?["mstQuestPhaseDetail"]?["beforeActionVals"])
-        ..phaseAfterVals = parseVals(entity?["mstQuestPhaseDetail"]?["afterActionVals"]);
+        ..phaseAfterVals = parseVals(entity?["mstQuestPhaseDetail"]?["afterActionVals"])
+        ..phaseScript = Map.from(entity?['mstQuestPhase']?['script'] ?? {});
       return _result;
     } catch (e, s) {
       EasyLoading.showError(e.toString());
@@ -115,45 +116,60 @@ class _QuestActionValsPageState extends State<QuestActionValsPage>
   Widget buildContent(BuildContext context, _ResultData data) {
     return ListView(
       children: [
+        if (data.phaseScript.isNotEmpty) buildGroup('script', const [], phaseScript: data.phaseScript),
         if (phase != 0) ...[
-          buildGroup('[phase] Before', data.phaseBeforeVals),
-          buildGroup('[phase] After', data.phaseAfterVals),
+          buildGroup('[phase] ${data.phaseBeforeVals.length} Before', data.phaseBeforeVals),
+          buildGroup('[phase] ${data.phaseAfterVals.length} After', data.phaseAfterVals),
         ],
-        buildGroup('[quest] Before', data.questBeforeVals),
-        buildGroup('[quest] After', data.questAfterVals),
+        buildGroup('[quest] ${data.questBeforeVals.length} Before', data.questBeforeVals),
+        buildGroup('[quest] ${data.questAfterVals.length} After', data.questAfterVals),
       ],
     );
   }
 
-  Widget buildGroup(String title, List<ActionVal> vals) {
-    return Card(
-      margin: const EdgeInsets.all(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListTile(title: Text(title)),
-            if (vals.isNotEmpty) kDefaultDivider,
-            ...divideList([
-              for (final (index, val) in vals.indexed)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${index + 1}. ${val.command.name}'),
-                      const SizedBox(height: 4),
-                      Text('     ${val.value}', style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ),
+  Widget buildGroup(String title, List<ActionVal> vals, {Map phaseScript = const {}}) {
+    return SimpleAccordion(
+      expanded: phaseScript.isNotEmpty,
+      headerBuilder: (context, _) {
+        return ListTile(dense: true, title: Text(title));
+      },
+      contentBuilder: (context) {
+        if (vals.isNotEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  dense: true,
+                  title: Text(title, style: TextStyle(fontWeight: .bold)),
                 ),
-            ], kIndentDivider),
-          ],
-        ),
-      ),
+                if (vals.isNotEmpty) kDefaultDivider,
+                ...divideList([
+                  for (final (index, val) in vals.indexed)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${index + 1}. ${val.command.name}'),
+                          const SizedBox(height: 4),
+                          Text('     ${val.value}', style: Theme.of(context).textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                ], kIndentDivider),
+              ],
+            ),
+          );
+        }
+        if (phaseScript.isNotEmpty) {
+          return JsonViewer.card(phaseScript, margin: const EdgeInsets.symmetric(horizontal: 16));
+        }
+        return const SizedBox.shrink();
+      },
     );
   }
 }
