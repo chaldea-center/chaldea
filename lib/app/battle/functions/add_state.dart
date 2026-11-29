@@ -36,9 +36,9 @@ class AddState {
     // skillInfoType != null means it's from a proper skill. Otherwise the concept of passive doesn't apply
     // e.g. from trigger buffs
     bool isPassiveSkill = skillType == SkillType.passive && skillInfoType != null;
-    if (dataVals.ProcActive == 1) {
+    if (dataVals.isProcActive) {
       isPassiveSkill = false;
-    } else if (dataVals.ProcPassive == 1) {
+    } else if (dataVals.isProcPassive) {
       isPassiveSkill = true;
     }
 
@@ -74,11 +74,11 @@ class AddState {
 
       final isOpponentTurn = target.isPlayer != battleData.isPlayerTurn;
       if (isOpponentTurn) {
-        if (dataVals.ExtendBuffHalfTurnInOpponentTurn == 1) buffData.logicTurn += 1;
-        if (dataVals.ShortenBuffHalfTurnInOpponentTurn == 1) buffData.logicTurn -= 1;
+        if (dataVals.isExtendBuffHalfTurnInOpponentTurn) buffData.logicTurn += 1;
+        if (dataVals.isShortenBuffHalfTurnInOpponentTurn) buffData.logicTurn -= 1;
       } else {
-        if (dataVals.ExtendBuffHalfTurnInPartyTurn == 1) buffData.logicTurn += 1;
-        if (dataVals.ShortenBuffHalfTurnInPartyTurn == 1) buffData.logicTurn -= 1;
+        if (dataVals.isExtendBuffHalfTurnInPartyTurn) buffData.logicTurn += 1;
+        if (dataVals.isShortenBuffHalfTurnInPartyTurn) buffData.logicTurn -= 1;
       }
 
       // Processing special logic for certain buff types
@@ -95,7 +95,7 @@ class AddState {
       } else if (buff.type == BuffType.overwriteBattleclass) {
         // it is unclear what this will do for now, the only example is when TargetEnemyClass is set to 1
         final targetEnemyClassId = battleData.getTargetedEnemy(target)?.logicalClassId;
-        if (dataVals.TargetEnemyClass == 1) {
+        if (dataVals.isTargetEnemyClass) {
           if (targetEnemyClassId == target.logicalClassId ||
               !ConstData.constantStr.enableOverwriteClassIds.contains(targetEnemyClassId)) {
             continue;
@@ -165,11 +165,11 @@ class AddState {
     bool isCommandCode,
     bool isPassiveSkillInfo,
   ) async {
-    if (dataVals.ForceAddState == 1 || isCommandCode) {
+    if (dataVals.isForceAddState || isCommandCode) {
       return true;
     }
 
-    if (dataVals.ApplySupportSvt == 0 && activator?.playerSvtData?.supportType.isSupport == true) {
+    if (!dataVals.isSatisfySupportSvt(activator?.playerSvtData?.supportType.isSupport ?? false)) {
       return false;
     }
 

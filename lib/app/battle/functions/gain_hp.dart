@@ -50,7 +50,7 @@ class GainHP {
     if (functionRate < battleData.options.threshold) {
       return;
     }
-    final battleWinCheck = !battleData.isBattleWin || dataVals.EvenIfWinDie == 1;
+    final battleWinCheck = !battleData.isBattleWin || dataVals.isEvenIfWinDie;
     final isLethal = lethalFuncTypes.contains(funcType) && battleWinCheck;
     final isPercent = percentFuncTypes.contains(funcType);
 

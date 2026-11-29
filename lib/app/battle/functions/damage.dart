@@ -109,7 +109,7 @@ class Damage {
           final countTarget = dataVals.Target! == 1 ? target : activator;
           final requiredTraits = dataVals.TargetList!;
           final damageNpSEDecision = battleData.delegate?.damageNpSE?.call(activator, damageFunction, dataVals);
-          final ignoreIndivUnreleaseable = dataVals.IgnoreIndivUnreleaseable == 1;
+          final ignoreIndivUnreleaseable = dataVals.isIgnoreIndivUnreleaseable;
 
           int useCount =
               countTarget.countBuffWithTrait(requiredTraits, ignoreIndivUnreleaseable: ignoreIndivUnreleaseable) +
@@ -143,7 +143,7 @@ class Damage {
           }
         } else if (funcType == FuncType.damageNpStateIndividualFix) {
           final damageNpSEDecision = battleData.delegate?.damageNpSE?.call(activator, damageFunction, dataVals);
-          final includeIgnoreIndividuality = dataVals.IncludeIgnoreIndividuality == 1;
+          final includeIgnoreIndividuality = dataVals.isIncludeIgnoreIndividuality;
 
           final useCorrection =
               damageNpSEDecision?.useCorrection ??

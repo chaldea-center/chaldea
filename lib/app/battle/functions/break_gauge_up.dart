@@ -13,7 +13,7 @@ class BreakGaugeUp {
   ) async {
     final isDown = funcType == FuncType.breakGaugeDown;
     int value = dataVals.Value ?? 0;
-    final changeMaxGauge = dataVals.ChangeMaxBreakGauge == 1;
+    final changeMaxGauge = dataVals.isChangeMaxBreakGauge;
     if (isDown) {
       value *= -1;
     }

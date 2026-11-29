@@ -49,10 +49,10 @@ class BuffTurnCount {
 
     bool changed = false;
 
-    final ignoreIndivUnreleaseable = dataVals.IgnoreIndivUnreleaseable == 1;
+    final ignoreIndivUnreleaseable = dataVals.isIgnoreIndivUnreleaseable;
     final buffs = svt.getBuffsWithTraits(targetIndiv, ignoreIndivUnreleaseable: ignoreIndivUnreleaseable);
     for (final buff in buffs) {
-      final minValue = dataVals.AllowRemoveBuff == 1 ? 0 : 1;
+      final minValue = dataVals.isAllowRemoveBuff ? 0 : 1;
       if (isTurn && buff.logicTurn > 0) {
         buff.logicTurn = max(buff.logicTurn + changeValue, minValue);
         changed = true;

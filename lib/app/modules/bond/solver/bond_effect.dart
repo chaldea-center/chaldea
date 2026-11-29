@@ -86,7 +86,7 @@ class CeBondEffect {
           continue;
         }
         final vals = support ? (func.followerVals?.firstOrNull ?? func.svals.firstOrNull) : func.svals.firstOrNull;
-        if (vals == null || (support && vals.ApplySupportSvt == 0)) continue;
+        if (vals == null || !vals.isSatisfySupportSvt(support)) continue;
         if (vals.EventId != null && vals.EventId != 0 && vals.EventId != eventId) continue;
         final rate = vals.RateCount ?? 0;
         final value = vals.AddCount ?? 0;

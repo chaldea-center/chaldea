@@ -53,7 +53,7 @@ class SubState {
           } else {
             removedBuffs.add(listToInspect.removeAt(index));
             removeCount += 1;
-            if (buff.vals.BehaveAsFamilyBuff == 1 && buff.vals.AddLinkageTargetIndividualty != null) {
+            if (buff.vals.AddLinkageTargetIndividualty != null && buff.vals.isBehaveAsFamilyBuff) {
               removedFamilyIndiv.add(buff.vals.AddLinkageTargetIndividualty!);
             }
           }
@@ -74,7 +74,7 @@ class SubState {
 
       listToInspect.removeWhere((buff) {
         final shouldRemove =
-            buff.vals.BehaveAsFamilyBuff == 1 &&
+            buff.vals.isBehaveAsFamilyBuff &&
             buff.vals.getAddIndividuality().any((indiv) => removedFamilyIndiv.contains(indiv));
         if (shouldRemove) {
           removedBuffs.add(buff);
@@ -104,9 +104,9 @@ class SubState {
       return false;
     }
 
-    if (buff.vals.IgnoreIndividuality == 1 || buff.vals.UnSubStateWhileLinkedToOthers == 1) return false;
-    if (buff.vals.UnSubState == 1 && dataVals.ForceSubState != 1) return false;
-    if (dataVals.ForceSubState == 1) return true;
+    if (buff.vals.isIgnoreIndividuality || buff.vals.isUnSubStateWhileLinkedToOthers) return false;
+    if (buff.vals.isUnSubState && !dataVals.isForceSubState) return false;
+    if (dataVals.isForceSubState) return true;
 
     final toleranceSubState = await target.getBuffValue(
       battleData,

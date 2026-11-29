@@ -306,7 +306,7 @@ class NiceFunction with RouteInfo implements BaseFunction {
     if (triggers == null) return;
     for (final trigger in triggers) {
       final detail = trigger(func.svals.first);
-      final SkillOrTd? skill = func.svals.first.UseTreasureDevice == 1
+      final SkillOrTd? skill = func.svals.first.isUseTreasureDevice
           ? gameData.baseTds[detail.skill]
           : gameData.baseSkills[detail.skill];
       if (skill == null) continue;

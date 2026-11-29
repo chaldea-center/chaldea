@@ -378,7 +378,7 @@ class _BattleSvtDetailState extends State<BattleSvtDetail> with SingleTickerProv
         ),
     ];
     if (valueSpans.isEmpty) valueSpans.add(const TextSpan(text: ' - '));
-    final bool showActor = buff.vals.OnField == 1;
+    final bool showActor = buff.vals.isOnField;
     final buffName = buff.buff.name.isEmpty
         ? FuncDescriptor.buildBasicFuncText(
             NiceFunction(
@@ -507,7 +507,7 @@ class BattleBuffIcon extends StatelessWidget {
     }
 
     child = Container(
-      decoration: buff.irremovable || buff.vals.SetPassiveFrame == 1
+      decoration: buff.irremovable || buff.vals.isSetPassiveFrame
           ? BoxDecoration(
               border: Border.all(color: Theme.of(context).hintColor),
               borderRadius: BorderRadius.circular(size * 0.1),

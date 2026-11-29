@@ -707,7 +707,7 @@ class FuncDescriptor extends StatelessWidget {
     }
 
     // FuncType.breakGaugeUp
-    if (vals?.ChangeMaxBreakGauge == 1) {
+    if (vals != null && vals.isChangeMaxBreakGauge) {
       funcText.write('(.ChangeMaxBreakGauge)');
     }
 
@@ -800,7 +800,7 @@ class FuncDescriptor extends StatelessWidget {
     String? _iconUrl = func.funcPopupIcon ?? buff?.icon;
     if (_iconUrl != null) {
       icon = db.getIconImage(_iconUrl, width: 18);
-      if (vals?.SetPassiveFrame == 1 || vals?.ProcPassive == 1) {
+      if (vals != null && (vals.isSetPassiveFrame || vals.isProcPassive)) {
         icon = DecoratedBox(
           decoration: BoxDecoration(
             border: Border.all(color: Theme.of(context).hintColor),
@@ -1144,7 +1144,7 @@ class FuncDescriptor extends StatelessWidget {
     if (func.funcType == FuncType.transformServant) {
       final transformId = vals?.Value,
           transformLimit = vals?.SetLimitCount,
-          useUserSpecifiedLimitCount = vals?.UseUserSpecifiedLimitCount;
+          useUserSpecifiedLimitCount = vals?.isUseUserSpecifiedLimitCount ?? false;
       if (transformId != null) {
         final transformSvt = db.gameData.servantsById[transformId] ?? db.gameData.entities[transformId];
         if (transformSvt != null) {
@@ -1163,11 +1163,9 @@ class FuncDescriptor extends StatelessWidget {
         spans.add(
           SharedBuilder.textButtonSpan(
             context: context,
-            text: transformLimit == null
+            text: transformLimit == null || useUserSpecifiedLimitCount
                 ? ' $transformId '
-                : useUserSpecifiedLimitCount == null
-                ? ' $transformId[${S.current.ascension_short}$transformLimit] '
-                : ' $transformId ', // limitCount unchanged
+                : ' $transformId[${S.current.ascension_short}$transformLimit] ',
             onTap: () {
               router.push(url: Routes.servantI(transformId));
             },
@@ -1210,15 +1208,20 @@ class FuncDescriptor extends StatelessWidget {
       }
     }
 
-    if (vals?.AddLinkageTargetIndividualty != null && vals?.BehaveAsFamilyBuff == 1) {
+    if (vals != null && vals.AddLinkageTargetIndividualty != null && vals.isBehaveAsFamilyBuff) {
       final color = Theme.of(context).textTheme.bodySmall?.color;
       spans.add(const TextSpan(text: '('));
       spans.add(CenterWidgetSpan(child: FaIcon(FontAwesomeIcons.link, size: 12, color: color)));
-      if (vals?.UnSubStateWhileLinkedToOthers == 1) {
+      if (vals.isUnSubStateWhileLinkedToOthers) {
         spans.add(CenterWidgetSpan(child: FaIcon(FontAwesomeIcons.linkSlash, size: 12, color: color)));
       }
-      spans.add(TextSpan(text: '${vals?.AddLinkageTargetIndividualty}'));
+      spans.add(TextSpan(text: '${vals.AddLinkageTargetIndividualty}'));
       spans.add(const TextSpan(text: ')'));
+    }
+
+    if (vals != null && vals.ApplySupportSvt != null) {
+      final notSupport = vals.ApplySupportSvt == 0 ? '${Transl.special.not()} ' : '';
+      spans.add(TextSpan(text: '($notSupport${S.current.support_servant_short})'));
     }
     //
 
@@ -1575,10 +1578,10 @@ class FuncDescriptor extends StatelessWidget {
       }
     }
 
-    if (func.funcType == FuncType.lastUsePlayerSkillCopy) {
-      final buffTypes = vals?.CopyTargetBuffType ?? [];
-      final funcTypes = vals?.CopyTargetFunctionType ?? [];
-      final ptOnly = vals?.CopyFunctionTargetPTOnly == 1;
+    if (func.funcType == FuncType.lastUsePlayerSkillCopy && vals != null) {
+      final buffTypes = vals.CopyTargetBuffType ?? [];
+      final funcTypes = vals.CopyTargetFunctionType ?? [];
+      final ptOnly = vals.isCopyFunctionTargetPTOnly;
       if (buffTypes.isNotEmpty) {
         _condSpans.add([
           TextSpan(text: Transl.misc2('Function', 'CopyTargetBuffType')),
@@ -1784,9 +1787,9 @@ class FuncDescriptor extends StatelessWidget {
 
       if (noLevel) detail.level = null;
 
-      final isNp = vals?.UseTreasureDevice == 1;
+      final isNp = vals?.isUseTreasureDevice ?? false;
       Widget triggerChild;
-      if (func.buff?.type == BuffType.counterFunction && vals?.UseAttack == 1) {
+      if (func.buff?.type == BuffType.counterFunction && (vals?.isUseAttack ?? false)) {
         final cardId = vals?.CounterId ?? 0;
         final textStyle = Theme.of(context).textTheme.bodySmall;
         String prefix = '[${Transl.buffType(func.buff!.type).l}] ${S.current.battle_command_card} ';

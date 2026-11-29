@@ -734,7 +734,7 @@ class BattleServantData {
     // buff.vals.UseTreasureDevice: =0 means skill?
     final buff = battleBuff.validBuffs.lastWhereOrNull((buff) => buff.vals.CounterId != null);
     if (buff == null) return null;
-    if (buff.vals.UseTreasureDevice == 1) {
+    if (buff.vals.isUseTreasureDevice) {
       final tdId = buff.vals.CounterId ?? 0;
       final tdLv = buff.vals.CounterLv ?? 1;
       NiceTd? td = niceSvt?.noblePhantasms.firstWhereOrNull((e) => e.id == tdId);
@@ -769,7 +769,7 @@ class BattleServantData {
         npGain: td.npGain.np[tdLv - 1],
         traits: td.getIndividuality(),
       );
-    } else if (buff.vals.UseAttack == 1) {
+    } else if (buff.vals.isUseAttack) {
       final cardId = buff.vals.CounterId ?? 0;
       final cardDetail = niceSvt?.cardDetails[cardId];
       if (cardDetail == null) return null;
@@ -1085,7 +1085,7 @@ class BattleServantData {
       case BuffAction.damageIndividualityActiveonly:
         results = opponent?.getBuffTraits(
           activeOnly: true,
-          ignoreIndivUnreleaseable: buff.vals.IgnoreIndivUnreleaseable == 1,
+          ignoreIndivUnreleaseable: buff.vals.isIgnoreIndivUnreleaseable,
         );
       case BuffAction.damageEventPoint:
         results = opponent?.getBuffTraits(activeOnly: true);
@@ -1261,7 +1261,7 @@ class BattleServantData {
   }) {
     final buffList = activeOnly ? battleBuff.getActiveList() : battleBuff.validBuffs;
     return buffList.where((buff) {
-      if (buff.vals.IgnoreIndividuality == 1 && !includeIgnoreIndiv) return false;
+      if (buff.vals.isIgnoreIndividuality && !includeIgnoreIndiv) return false;
       if (ignoreIndivUnreleaseable && buff.irremovable) return false;
       return Individuality.checkSignedIndivPartialMatch(self: buff.getTraits(), signedTarget: traits);
     }).toList();
@@ -1428,7 +1428,7 @@ class BattleServantData {
     niceSvt = targetSvt;
     final limitCount = dataVals.SetLimitCount;
     if (limitCount != null) {
-      if (dataVals.UseUserSpecifiedLimitCount == 1) {
+      if (dataVals.isUseUserSpecifiedLimitCount) {
         // limitCount unchanged
       } else {
         playerSvtData!.limitCount = limitCount;
@@ -2568,7 +2568,7 @@ class BattleServantData {
     }
 
     battleData.fieldBuffs.removeWhere(
-      (buff) => buff.vals.RemoveFieldBuffActorDeath == 1 && buff.activatorUniqueId == uniqueId,
+      (buff) => buff.vals.isRemoveFieldBuffActorDeath && buff.activatorUniqueId == uniqueId,
     );
     battleData.battleLogger.action('$lBattleName ${S.current.battle_death}');
     if (isPlayer) {

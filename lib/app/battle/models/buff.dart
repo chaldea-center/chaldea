@@ -53,7 +53,7 @@ class BattleBuff {
     ..._passiveList.where((buff) {
       final showState = buff.vals.ShowState ?? 0;
       if (showState == -1 || showState == -2) return false;
-      if (buff.vals.SetPassiveFrame == 1 || showState >= 1) return true;
+      if (buff.vals.isSetPassiveFrame || showState >= 1) return true;
       return false;
     }),
     ..._activeList.where((buff) {
@@ -137,7 +137,7 @@ class BuffData {
   int intervalTurn = -1;
 
   bool checkBuffClear(BattleData battleData) {
-    if (vals.SyncUsedSameIndivBuffActorOnField == 1 && vals.SameIndivBuffActorOnField != null) {
+    if (vals.isSyncUsedSameIndivBuffActorOnField && vals.SameIndivBuffActorOnField != null) {
       final sameIndivBuffActorOnField = vals.SameIndivBuffActorOnField!;
       final hasValidSameIndivBuff = battleData.nonnullAllActors
           .expand((svt) => svt.battleBuff.validBuffs)
@@ -161,7 +161,7 @@ class BuffData {
   bool passive = false;
   SkillInfoType? skillInfoType;
   bool get irremovable =>
-      passive || vals.UnSubState == 1 || vals.IgnoreIndividuality == 1 || vals.UnSubStateWhileLinkedToOthers == 1;
+      passive || vals.isUnSubState || vals.isIgnoreIndividuality || vals.isUnSubStateWhileLinkedToOthers;
 
   // ignore: unused_field
   // bool isDecide = false;
@@ -171,7 +171,7 @@ class BuffData {
   // int auraEffectId = -1;
   // bool isActiveCC = false;
 
-  bool get isOnField => vals.OnField == 1;
+  bool get isOnField => vals.isOnField;
 
   BuffData({
     required this.buff,
@@ -203,8 +203,8 @@ class BuffData {
     final paramAddValue = vals.ParamAddValue ?? vals.SnapShotParamAddValue;
     if (paramAddValue != null) {
       int addCount = 0;
-      final includeIgnoreIndividuality = vals.IncludeIgnoreIndividuality == 1;
-      final ignoreUnreleaseable = vals.IgnoreIndivUnreleaseable == 1;
+      final includeIgnoreIndividuality = vals.isIncludeIgnoreIndividuality;
+      final ignoreUnreleaseable = vals.isIgnoreIndivUnreleaseable;
 
       final targetType = vals.ParamAddIndividualityTargetType != null
           ? FuncTargetType.fromId(vals.ParamAddIndividualityTargetType!)
@@ -418,7 +418,7 @@ class BuffData {
       return false;
     }
 
-    if (vals.ExecOnce == 1 && triggeredSkillIds != null && param != 0 && triggeredSkillIds.contains(param)) {
+    if (vals.isExecOnce && triggeredSkillIds != null && param != 0 && triggeredSkillIds.contains(param)) {
       return false;
     }
 
@@ -564,10 +564,10 @@ class BuffData {
   void setUsed(BattleServantData owner, [BattleData? battleData]) {
     isUsed = true;
 
-    if (vals.BehaveAsFamilyBuff == 1 && vals.AddLinkageTargetIndividualty != null) {
+    if (vals.AddLinkageTargetIndividualty != null && vals.isBehaveAsFamilyBuff) {
       final targetIndividuality = vals.AddLinkageTargetIndividualty;
       for (final buff in owner.battleBuff.getAllBuffs()) {
-        if (buff.vals.getAddIndividuality().contains(targetIndividuality) && buff.vals.BehaveAsFamilyBuff == 1) {
+        if (buff.vals.getAddIndividuality().contains(targetIndividuality) && buff.vals.isBehaveAsFamilyBuff) {
           buff.isUsed = true;
         }
       }
@@ -577,7 +577,7 @@ class BuffData {
       intervalTurn = vals.IntervalTurn!;
     }
 
-    if (vals.SyncUsedSameIndivBuffActorOnField == 1 && vals.SameIndivBuffActorOnField != null && battleData != null) {
+    if (vals.isSyncUsedSameIndivBuffActorOnField && vals.SameIndivBuffActorOnField != null && battleData != null) {
       final sameIndivBuffActorOnField = vals.SameIndivBuffActorOnField!;
       final sameIndivBuff = battleData.nonnullActors
           .expand((svt) => svt.battleBuff.validBuffs)

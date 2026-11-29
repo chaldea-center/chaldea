@@ -69,7 +69,7 @@ class _FieldBuffDetailPageState extends State<FieldBuffDetailPage> {
         ),
     ];
     if (valueSpans.isEmpty) valueSpans.add(const TextSpan(text: ' - '));
-    final bool showActor = buff.vals.OnField == 1;
+    final bool showActor = buff.vals.isOnField;
     final buffName = buff.buff.name.isEmpty
         ? FuncDescriptor.buildBasicFuncText(
             NiceFunction(

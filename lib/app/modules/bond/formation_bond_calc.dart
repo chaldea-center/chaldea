@@ -146,7 +146,7 @@ extension FormationBondOptionCalc on FormationBondOption {
             SupportSvtType.friend || SupportSvtType.npc => func.followerVals?.firstOrNull ?? func.svals.firstOrNull,
           };
           if (vals == null) continue;
-          if (vals.ApplySupportSvt == 0 && deckSvt.supportType.isSupport) continue;
+          if (!vals.isSatisfySupportSvt(deckSvt.supportType.isSupport)) continue;
           if (vals.EventId != null && vals.EventId != 0 && vals.EventId != eventId) continue;
           final requipredIndiv = vals.Individuality ?? 0;
           if (requipredIndiv != 0 &&

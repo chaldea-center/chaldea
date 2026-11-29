@@ -46,7 +46,7 @@ class SkillChargeTurn {
     }
 
     final turns = dataVals.Value ?? 0;
-    final onlyAvailableSkill = dataVals.OnlyAvailableSkill == 1;
+    final onlyAvailableSkill = dataVals.isOnlyAvailableSkill;
     final maxTargetNum = dataVals.UserEquipSkillMaxTargetNum;
     int updatedSkillCount = 0;
 

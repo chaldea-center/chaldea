@@ -133,7 +133,7 @@ class FunctionExecutor {
             continue;
           }
         }
-        if (isTransform && dataVal.NotExecOnTransform == 1) {
+        if (isTransform && dataVal.isNotExecOnTransform) {
           continue;
         }
 
@@ -660,10 +660,7 @@ class FunctionExecutor {
     DataVals dataVals,
     int effectiveness,
   ) {
-    if (dataVals.Value == null ||
-        effectiveness == 1000 ||
-        dataVals.IgnoreValueUp == 1 ||
-        script?.IgnoreValueUp == true) {
+    if (dataVals.Value == null || effectiveness == 1000 || dataVals.isIgnoreValueUp || script?.IgnoreValueUp == true) {
       return dataVals;
     }
 
@@ -858,7 +855,7 @@ class FunctionExecutor {
       case FuncTargetType.ptSelfAnotherFirst:
         final firstOtherSelectable = aliveAllies.firstWhereOrNull((svt) {
           final targetIndiv = dataVals?.TargetIndiv;
-          final includeIgnoredIndiv = dataVals?.IncludeIgnoreIndividuality == 1;
+          final includeIgnoredIndiv = dataVals?.isIncludeIgnoreIndividuality ?? false;
           final targetIndivCheck =
               targetIndiv == null ||
               Individuality.checkSignedIndivPartialMatch(
@@ -874,7 +871,7 @@ class FunctionExecutor {
       case FuncTargetType.ptSelfAnotherLast:
         final lastOtherSelectable = aliveAllies.lastWhereOrNull((svt) {
           final targetIndiv = dataVals?.TargetIndiv;
-          final includeIgnoredIndiv = dataVals?.IncludeIgnoreIndividuality == 1;
+          final includeIgnoredIndiv = dataVals?.isIncludeIgnoreIndividuality ?? false;
           final targetIndivCheck =
               targetIndiv == null ||
               Individuality.checkSignedIndivPartialMatch(
@@ -1068,9 +1065,9 @@ class FunctionExecutor {
       dataVals: dataVals,
     );
 
-    final activeOnly = dataVals.IncludePassiveIndividuality != 1;
-    final includeIgnoreIndividuality = dataVals.IncludeIgnoreIndividuality == 1;
-    final excludeUnsubstate = dataVals.ExcludeUnSubStateIndiv == 1;
+    final activeOnly = !dataVals.isIncludePassiveIndividuality;
+    final includeIgnoreIndividuality = dataVals.isIncludeIgnoreIndividuality;
+    final excludeUnsubstate = dataVals.isExcludeUnSubStateIndiv;
     final List<int> selfTraits = [];
     for (final svt in traitTargets) {
       selfTraits.addAll(
@@ -1084,7 +1081,7 @@ class FunctionExecutor {
       );
     }
 
-    final includeField = dataVals.IsFuncCheckFieldIndividuality == 1;
+    final includeField = dataVals.isFuncCheckFieldIndividuality;
     if (includeField) {
       for (final buff in battleData.fieldBuffs) {
         selfTraits.addAll(buff.getTraits());
@@ -1127,10 +1124,10 @@ class FunctionExecutor {
     targets.retainWhere((svt) => svt.isAlive(battleData, function: function) || checkDead);
 
     final List<List<int>> overwriteTvals = function.getOverwriteTvalsList();
-    final activeOnly = dataVals.IncludePassiveIndividuality != 1;
-    final includeIgnoreIndividuality = dataVals.IncludeIgnoreIndividuality == 1;
-    final excludeUnsubstate = dataVals.ExcludeUnSubStateIndiv == 1;
-    final includeField = dataVals.IsFuncCheckFieldIndividuality == 1;
+    final activeOnly = !dataVals.isIncludePassiveIndividuality;
+    final includeIgnoreIndividuality = dataVals.isIncludeIgnoreIndividuality;
+    final excludeUnsubstate = dataVals.isExcludeUnSubStateIndiv;
+    final includeField = dataVals.isFuncCheckFieldIndividuality;
 
     final List<int> addBuffs = [];
     if (includeField) {
@@ -1199,7 +1196,7 @@ class FunctionExecutor {
     targets.retainWhere((target) => battlePointCheck(dataVals, target));
     targets.retainWhere((target) => battlePointRateCheck(dataVals, target));
 
-    if (dataVals.CheckDuplicate == 1) {
+    if (dataVals.isCheckDuplicate) {
       final Map<int, bool>? previousExecutionResults = battleData.checkDuplicateFuncData[funcIndex]?[function.funcId];
       if (previousExecutionResults != null) {
         for (final svt in targets) {

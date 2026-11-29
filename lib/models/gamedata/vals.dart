@@ -99,6 +99,24 @@ class DataVals {
     return (v as List<dynamic>).map((e) => (e as List<dynamic>).cast<T>()).toList();
   }
 
+  /// Mirrors `DataVals.isParam`: key presence only, a present key may hold 0.
+  bool hasParam(String key) => _vals.containsKey(key);
+
+  /// Mirrors `DataVals.GetParam(type, defaultValue)`.
+  int getParam(String key, [int defaultValue = 0]) => _get<int>(key) ?? defaultValue;
+
+  /// Mirrors `isParam` + `GetParam`: absent → [whenAbsent], present → value != 0.
+  bool getParamBool(String key, [bool whenAbsent = false]) => hasParam(key) ? getParam(key) != 0 : whenAbsent;
+
+  /// Mirrors `DataVals.GetParamArray`: list as-is, `"1/2"` split, `n >= 1` wrapped, else null.
+  List<int>? getParamList(String key) {
+    final v = _vals[key];
+    if (v is List) return v.cast<int>();
+    if (v is String) return [for (final part in v.split('/')) ?int.tryParse(part.trim())];
+    final n = _get<int>(key);
+    return n == null || n < 1 ? null : [n];
+  }
+
   List<T>? _parseObjList<T>(String key, T Function(Map<String, dynamic> json) fromJson) {
     final v = _vals[key];
     assert(v == null || v is List, '$key: $v');
@@ -135,10 +153,10 @@ class DataVals {
   int? get Correction => _get('Correction');
   int? get ParamAdd => _get('ParamAdd');
   int? get ParamMax => _get('ParamMax');
-  int? get HideMiss => _get('HideMiss');
-  int? get OnField => _get('OnField');
+  bool get isHideMiss => getParam('HideMiss') == 1;
+  bool get isOnField => getParam('OnField') > 0;
   int? get HideNoEffect => _get('HideNoEffect');
-  int? get Unaffected => _get('Unaffected');
+  bool get isUnaffected => getParam('Unaffected') == 1;
   // SHOW_STATE = 1;
   // HIDE_STATE = -1;
   // SHOW_DEFF_STATE = -2;
@@ -148,68 +166,68 @@ class DataVals {
   int? get AuraEffectId => _get('AuraEffectId');
   int? get ActSet => _get('ActSet');
   int? get ActSetWeight => _get('ActSetWeight');
-  int? get ShowQuestNoEffect => _get('ShowQuestNoEffect');
+  bool get isShowQuestNoEffect => getParamBool('ShowQuestNoEffect');
   int? get CheckDead => _get('CheckDead');
   int? get RatioHPHigh => _get('RatioHPHigh');
   int? get RatioHPLow => _get('RatioHPLow');
-  int? get SetPassiveFrame => _get('SetPassiveFrame');
-  int? get SetPlayerSideBg => _get('SetPlayerSideBg');
-  int? get SetEnemySideBg => _get('SetEnemySideBg');
-  int? get ProcPassive => _get('ProcPassive');
-  int? get ProcActive => _get('ProcActive');
-  int? get HideParam => _get('HideParam');
+  bool get isSetPassiveFrame => hasParam('SetPassiveFrame');
+  bool get isSetPlayerSideBg => getParam('SetPlayerSideBg') == 1;
+  bool get isSetEnemySideBg => getParam('SetEnemySideBg') == 1;
+  bool get isProcPassive => hasParam('ProcPassive');
+  bool get isProcActive => hasParam('ProcActive');
+  bool get isHideParam => hasParam('HideParam');
   int? get SkillID => _get('SkillID');
   int? get SkillLV => _get('SkillLV');
-  int? get ShowCardOnly => _get('ShowCardOnly');
-  int? get EffectSummon => _get('EffectSummon');
+  bool get isShowCardOnly => getParamBool('ShowCardOnly');
+  bool get isEffectSummon => getParamBool('EffectSummon');
   int? get RatioHPRangeHigh => _get('RatioHPRangeHigh');
   int? get RatioHPRangeLow => _get('RatioHPRangeLow');
   List<int>? get TargetList => _list('TargetList');
-  int? get OpponentOnly => _get('OpponentOnly');
+  bool get isOpponentOnly => getParamBool('OpponentOnly');
   int? get StatusEffectId => _get('StatusEffectId');
-  int? get EndBattle => _get('EndBattle');
-  int? get LoseBattle => _get('LoseBattle');
+  bool get isEndBattle => getParamBool('EndBattle');
+  bool get isLoseBattle => getParamBool('LoseBattle');
   List<int>? get AddIndividualtyList => _list('AddIndividualtyList'); // an array version of `AddIndividualty`
   int? get AddLinkageTargetIndividualty => _get('AddLinkageTargetIndividualty');
   int? get SameBuffLimitTargetIndividuality => _get('SameBuffLimitTargetIndividuality');
   int? get SameBuffLimitNum => _get('SameBuffLimitNum');
-  int? get CheckDuplicate => _get('CheckDuplicate');
+  bool get isCheckDuplicate => getParam('CheckDuplicate') > 0;
   int? get OnFieldCount => _get('OnFieldCount');
   List<int>? get TargetRarityList => _list('TargetRarityList');
   int? get DependFuncId => _get('DependFuncId');
-  int? get InvalidHide => _get('InvalidHide');
+  bool get isInvalidHide => getParam('InvalidHide') > 0;
   int? get OutEnemyNpcId => _get('OutEnemyNpcId');
   int? get InEnemyNpcId => _get('InEnemyNpcId');
   int? get OutEnemyPosition => _get('OutEnemyPosition');
-  int? get IgnoreIndividuality => _get('IgnoreIndividuality');
+  bool get isIgnoreIndividuality => getParam('IgnoreIndividuality') > 0;
   int? get StarHigher => _get('StarHigher');
-  int? get ChangeTDCommandType => _get('ChangeTDCommandType');
+  bool get isChangeTDCommandType => getParamBool('ChangeTDCommandType');
   int? get ShiftNpcId => _get('ShiftNpcId');
   int? get DisplayLastFuncInvalidType => _get('DisplayLastFuncInvalidType');
   List<int>? get AndCheckIndividualityList => _list('AndCheckIndividualityList');
   List<List<int>>? get AndOrCheckIndividualityList => _2dList('AndOrCheckIndividualityList');
-  int? get WinBattleNotRelatedSurvivalStatus => _get('WinBattleNotRelatedSurvivalStatus');
-  int? get ForceSelfInstantDeath => _get('ForceSelfInstantDeath');
-  int? get ChangeMaxBreakGauge => _get('ChangeMaxBreakGauge');
+  bool get isWinBattleNotRelatedSurvivalStatus => getParamBool('WinBattleNotRelatedSurvivalStatus');
+  bool get isForceSelfInstantDeath => getParam('ForceSelfInstantDeath') > 0;
+  bool get isChangeMaxBreakGauge => getParam('ChangeMaxBreakGauge') > 0;
   int? get ParamAddMaxValue => _get('ParamAddMaxValue');
   int? get ParamAddMaxCount => _get('ParamAddMaxCount');
-  int? get LossHpChangeDamage => _get('LossHpChangeDamage');
-  int? get IncludePassiveIndividuality => _get('IncludePassiveIndividuality');
+  bool get isLossHpChangeDamage => getParam('LossHpChangeDamage') > 0;
+  bool get isIncludePassiveIndividuality => getParam('IncludePassiveIndividuality') > 0;
   int? get MotionChange => _get('MotionChange');
   int? get PopLabelDelay => _get('PopLabelDelay');
-  int? get NoTargetNoAct => _get('NoTargetNoAct');
+  bool get isNoTargetNoAct => getParam('NoTargetNoAct') > 0;
   int? get CardIndex => _get('CardIndex');
   int? get CardIndividuality => _get('CardIndividuality');
-  int? get WarBoardTakeOverBuff => _get('WarBoardTakeOverBuff');
+  bool get isWarBoardTakeOverBuff => getParam('WarBoardTakeOverBuff') > 0;
   List<int>? get ParamAddSelfIndividuality => _list('ParamAddSelfIndividuality');
   List<int>? get ParamAddOpIndividuality => _list('ParamAddOpIndividuality');
   List<int>? get ParamAddFieldIndividuality => _list('ParamAddFieldIndividuality'); // quest field indiv
   int? get ParamAddValue => _get('ParamAddValue');
   int? get MultipleGainStar => _get('MultipleGainStar');
-  int? get NoCheckIndividualityIfNotUnit => _get('NoCheckIndividualityIfNotUnit');
-  int? get ForcedEffectSpeedOne => _get('ForcedEffectSpeedOne');
+  bool get isNoCheckIndividualityIfNotUnit => hasParam('NoCheckIndividualityIfNotUnit');
+  bool get isForcedEffectSpeedOne => getParamBool('ForcedEffectSpeedOne');
   int? get SetLimitCount => _get('SetLimitCount');
-  int? get CheckEnemyFieldSpace => _get('CheckEnemyFieldSpace');
+  bool get isCheckEnemyFieldSpace => getParam('CheckEnemyFieldSpace') == 1;
   int? get TriggeredFuncPosition => _get('TriggeredFuncPosition');
   int? get TriggeredFuncPositionDisp => _get('TriggeredFuncPositionDisp'); // custom, for display
   int? get DamageCount => _get('DamageCount');
@@ -217,49 +235,52 @@ class DataVals {
   List<int>? get OnPositions => _list('OnPositions');
   List<int>? get OffPositions => _list('OffPositions');
   int? get TargetIndiv => _get('TargetIndiv');
-  int? get IncludeIgnoreIndividuality => _get('IncludeIgnoreIndividuality');
-  int? get EvenIfWinDie => _get('EvenIfWinDie');
+  bool get isIncludeIgnoreIndividuality => getParam('IncludeIgnoreIndividuality') == 1;
+  bool get isEvenIfWinDie => getParam('EvenIfWinDie') == 1;
   int? get CallSvtEffectId => _get('CallSvtEffectId');
-  int? get ForceAddState => _get('ForceAddState');
-  int? get UnSubState => _get('UnSubState');
-  int? get IsStun2WaitMode => _get('IsStun2WaitMode');
-  int? get ForceSubState => _get('ForceSubState');
-  int? get IgnoreIndivUnreleaseable => _get('IgnoreIndivUnreleaseable');
-  int? get OnParty => _get('OnParty');
+  bool get isForceAddState => hasParam('ForceAddState');
+  bool get isUnSubState => getParam('UnSubState') > 0;
+  bool get isStun2WaitMode => getParam('IsStun2WaitMode') == 1;
+  bool get isForceSubState => hasParam('ForceSubState');
+  bool get isIgnoreIndivUnreleaseable => getParam('IgnoreIndivUnreleaseable') > 0;
+  bool get isOnParty => getParam('OnParty') == 1;
   int? get CounterId => _get('CounterId');
   int? get CounterLv => _get('CounterLv');
   int? get CounterOc => _get('CounterOc');
-  int? get UseTreasureDevice => _get('UseTreasureDevice');
-  int? get SkillReaction => _get('SkillReaction');
-  int? get BehaveAsFamilyBuff => _get('BehaveAsFamilyBuff');
-  int? get UnSubStateWhileLinkedToOthers => _get('UnSubStateWhileLinkedToOthers');
+  bool get isUseTreasureDevice => getParam('UseTreasureDevice') == 1;
+  bool get isSkillReaction => getParam('SkillReaction') == 1;
+
+  /// Absent means true. Only meaningful when the func has a linked unit
+  /// (game: `HasLinkedFuncUnit && IsBehaveAsFamilyBuff`).
+  bool get isBehaveAsFamilyBuff => getParamBool('BehaveAsFamilyBuff', true);
+  bool get isUnSubStateWhileLinkedToOthers => hasParam('UnSubStateWhileLinkedToOthers');
   // int? get AllowSubBgmPlaying => _get('AllowSubBgmPlaying');
-  int? get NotAccompanyWhenLinkedTargetMoveState => _get('NotAccompanyWhenLinkedTargetMoveState');
+  bool get isNotAccompanyWhenLinkedTargetMoveState => hasParam('NotAccompanyWhenLinkedTargetMoveState');
   List<int>? get NotTargetSkillIdArray => _list('NotTargetSkillIdArray');
-  int? get ShortTurn => _get('ShortTurn');
+  bool get isShortTurn => hasParam('ShortTurn');
   List<int>? get FieldIndividuality => _list('FieldIndividuality');
   int? get BGId => _get('BGId');
   int? get BGType => _get('BGType');
   int? get BgmId => _get('BgmId');
-  int? get TakeOverFieldState => _get('TakeOverFieldState');
-  int? get TakeOverNextWaveBGAndBGM => _get('TakeOverNextWaveBGAndBGM');
-  int? get RemoveFieldBuffActorDeath => _get('RemoveFieldBuffActorDeath');
+  bool get isTakeOverFieldState => hasParam('TakeOverFieldState');
+  bool get isTakeOverNextWaveBGAndBGM => getParam('TakeOverNextWaveBGAndBGM') > 0;
+  bool get isRemoveFieldBuffActorDeath => hasParam('RemoveFieldBuffActorDeath');
   int? get FieldBuffGrantType => _get('FieldBuffGrantType');
   int? get Priority => _get('Priority');
   List<int>? get AddIndividualityEx => _list('AddIndividualityEx');
-  int? get IgnoreResistance => _get('IgnoreResistance');
+  bool get isIgnoreResistance => hasParam('IgnoreResistance');
   int? get GainNpTargetPassiveIndividuality => _get('GainNpTargetPassiveIndividuality');
   int? get HpReduceToRegainIndiv => _get('HpReduceToRegainIndiv');
-  int? get DisplayActualRecoveryHpFlag => _get('DisplayActualRecoveryHpFlag');
+  bool get isDisplayActualRecoveryHpFlag => hasParam('DisplayActualRecoveryHpFlag');
   int? get ShiftDeckIndex => _get('ShiftDeckIndex');
   String? get PopValueText => _get('PopValueText');
-  int? get IsLossHpPerNow => _get('IsLossHpPerNow');
+  bool get isLossHpPerNow => hasParam('IsLossHpPerNow');
   List<int>? get CopyTargetFunctionType => _list('CopyTargetFunctionType');
-  int? get CopyFunctionTargetPTOnly => _get('CopyFunctionTargetPTOnly');
-  int? get IgnoreValueUp => _get('IgnoreValueUp');
+  bool get isCopyFunctionTargetPTOnly => getParam('CopyFunctionTargetPTOnly') == 1;
+  bool get isIgnoreValueUp => hasParam('IgnoreValueUp');
   // skill 964295 ["Value", "Value2"]
   List<String>? get ApplyValueUp => _list('ApplyValueUp');
-  int? get ActNoDamageBuff => _get('ActNoDamageBuff');
+  bool get isActNoDamageBuff => getParam('ActNoDamageBuff') == 1;
   int? get ActSelectIndex => _get('ActSelectIndex');
   List<int>? get CopyTargetBuffType => _list('CopyTargetBuffType');
   List<int>? get NotSkillCopyTargetFuncIds => _list('NotSkillCopyTargetFuncIds');
@@ -292,43 +313,43 @@ class DataVals {
     return v;
   }
 
-  int? get ExcludeUnSubStateIndiv => _get('ExcludeUnSubStateIndiv');
-  int? get ProgressTurnOnBoard => _get('ProgressTurnOnBoard');
-  int? get CheckTargetResurrectable => _get('CheckTargetResurrectable');
-  int? get CancelTransform => _get('CancelTransform');
-  int? get UnSubStateWhenContinue => _get('UnSubStateWhenContinue');
-  int? get CheckTargetHaveDefeatPoint => _get('CheckTargetHaveDefeatPoint');
+  bool get isExcludeUnSubStateIndiv => hasParam('ExcludeUnSubStateIndiv');
+  bool get isProgressTurnOnBoard => getParam('ProgressTurnOnBoard') == 1;
+  bool get isCheckTargetResurrectable => hasParam('CheckTargetResurrectable');
+  bool get isCancelTransform => hasParam('CancelTransform');
+  bool get isUnSubStateWhenContinue => getParam('UnSubStateWhenContinue') > 0;
+  bool get isCheckTargetHaveDefeatPoint => hasParam('CheckTargetHaveDefeatPoint');
   int? get NPFixedDamageValue => _get('NPFixedDamageValue');
-  int? get IgnoreShiftSafeDamage => _get('IgnoreShiftSafeDamage');
-  int? get ActAttackFunction => _get('ActAttackFunction');
-  int? get DelayRemoveBuffExpiredOnPlayerTurn => _get('DelayRemoveBuffExpiredOnPlayerTurn');
-  int? get AllowRemoveBuff => _get('AllowRemoveBuff');
-  int? get NotExecFunctionIfKeepAliveOnWarBoard => _get('NotExecFunctionIfKeepAliveOnWarBoard');
+  bool get isIgnoreShiftSafeDamage => getParam('IgnoreShiftSafeDamage') == 1;
+  bool get isActAttackFunction => getParam('ActAttackFunction') > 0;
+  bool get isDelayRemoveBuffExpiredOnPlayerTurn => getParam('DelayRemoveBuffExpiredOnPlayerTurn') > 0;
+  bool get isAllowRemoveBuff => hasParam('AllowRemoveBuff');
+  bool get isNotExecFunctionIfKeepAliveOnWarBoard => getParam('NotExecFunctionIfKeepAliveOnWarBoard') > 0;
   List<int>? get SnapShotParamAddSelfIndv => _list('SnapShotParamAddSelfIndv');
   List<int>? get SnapShotParamAddOpIndv => _list('SnapShotParamAddOpIndv');
   List<int>? get SnapShotParamAddFieldIndv => _list('SnapShotParamAddFieldIndv');
   int? get SnapShotParamAddValue => _get('SnapShotParamAddValue');
   int? get SnapShotParamAddMaxValue => _get('SnapShotParamAddMaxValue');
   int? get SnapShotParamAddMaxCount => _get('SnapShotParamAddMaxCount');
-  int? get NotExecOnTransform => _get('NotExecOnTransform');
-  int? get NotRemoveOnTransform => _get('NotRemoveOnTransform');
+  bool get isNotExecOnTransform => getParam('NotExecOnTransform') == 1;
+  bool get isNotRemoveOnTransform => getParam('NotRemoveOnTransform') == 1;
   int? get PriorityBgm => _get('PriorityBgm');
-  int? get BgmAllowSubPlaying => _get('BgmAllowSubPlaying');
+  bool get isBgmAllowSubPlaying => getParam('BgmAllowSubPlaying') == 1;
   int? get BgPriority => _get('BgPriority');
-  int? get PriorityBg => _get('PriorityBg');
-  int? get ResetPriorityBgmAtWaveStart => _get('ResetPriorityBgmAtWaveStart');
-  int? get ControlOtherBgmAtOverStageBgm_Priority => _get('ControlOtherBgmAtOverStageBgm_Priority');
+  bool get isPriorityBg => hasParam('PriorityBg');
+  bool get isResetPriorityBgmAtWaveStart => hasParam('ResetPriorityBgmAtWaveStart');
+  bool get isControlOtherBgmAtOverStageBgm_Priority => hasParam('ControlOtherBgmAtOverStageBgm_Priority');
   int? get ControlOtherBgmAtOverStageBgm_Target => _get('ControlOtherBgmAtOverStageBgm_Target');
-  int? get ExtendBuffHalfTurnInOpponentTurn => _get('ExtendBuffHalfTurnInOpponentTurn');
-  int? get ShortenBuffHalfTurnInOpponentTurn => _get('ShortenBuffHalfTurnInOpponentTurn');
-  int? get ExtendBuffHalfTurnInPartyTurn => _get('ExtendBuffHalfTurnInPartyTurn');
-  int? get ShortenBuffHalfTurnInPartyTurn => _get('ShortenBuffHalfTurnInPartyTurn');
-  int? get LinkageBuffGrantSuccessEvenIfOtherFailed => _get('LinkageBuffGrantSuccessEvenIfOtherFailed');
+  bool get isExtendBuffHalfTurnInOpponentTurn => hasParam('ExtendBuffHalfTurnInOpponentTurn');
+  bool get isShortenBuffHalfTurnInOpponentTurn => hasParam('ShortenBuffHalfTurnInOpponentTurn');
+  bool get isExtendBuffHalfTurnInPartyTurn => hasParam('ExtendBuffHalfTurnInPartyTurn');
+  bool get isShortenBuffHalfTurnInPartyTurn => hasParam('ShortenBuffHalfTurnInPartyTurn');
+  bool get isLinkageBuffGrantSuccessEvenIfOtherFailed => hasParam('LinkageBuffGrantSuccessEvenIfOtherFailed');
   String? get DisplayNoEffectCauses => _get('DisplayNoEffectCauses');
   int? get BattlePointId => _get('BattlePointId');
   int? get BattlePointValue => _get('BattlePointValue');
   int? get BattlePointUiUpdateType => _get('BattlePointUiUpdateType');
-  int? get BattlePointOverwrite => _get('BattlePointOverwrite');
+  bool get isBattlePointOverwrite => getParamBool('BattlePointOverwrite');
   // [CheckOverChargeStageRange]: 0~4 => OC1~5
   List<String>? get CheckOverChargeStageRange => _list('CheckOverChargeStageRange');
   List<ValCheckBattlePointPhaseRange>? get CheckBattlePointPhaseRange =>
@@ -340,11 +361,11 @@ class DataVals {
   int? get ParamAddBattlePointPhaseId => _get('ParamAddBattlePointPhaseId');
   int? get ParamAddBattlePointPhaseValue => _get('ParamAddBattlePointPhaseValue');
   List<int>? get ShortenMaxCountEachSkill => _list('ShortenMaxCountEachSkill');
-  int? get ChargeHpMaxBeforeBreakGaugeUp => _get('ChargeHpMaxBeforeBreakGaugeUp');
+  bool get isChargeHpMaxBeforeBreakGaugeUp => getParam('ChargeHpMaxBeforeBreakGaugeUp') == 1;
   List<int>? get TargetFunctionIndividuality => _list('TargetFunctionIndividuality');
   List<int>? get TargetBuffIndividuality => _list('TargetBuffIndividuality');
 
-  int? get TargetEnemyClass => _get('TargetEnemyClass');
+  bool get isTargetEnemyClass => getParam('TargetEnemyClass') == 1;
   int? get ParamAddIndividualityTargetType => _get('ParamAddIndividualityTargetType'); // default -1
   List<int>? get TriggeredFuncIndexAndCheckList => _list('TriggeredFuncIndexAndCheckList');
   int? get FuncCheckTargetIndividualityTargetType => _get('FuncCheckTargetIndividualityTargetType');
@@ -362,22 +383,23 @@ class DataVals {
   int? get EnemyCountChangeTime => _get('EnemyCountChangeTime');
   int? get EnemyCountChangeEffectId => _get('EnemyCountChangeEffectId');
   int? get EnemyCountWaitTimeAfterMessage => _get('EnemyCountWaitTimeAfterMessage');
-  int? get WaitMessageEnd => _get('WaitMessageEnd');
+  bool get isWaitMessageEnd => getParam('WaitMessageEnd') > 0;
   int? get MessageStartDelayTime => _get('MessageStartDelayTime');
-  int? get ContinueDisplayMessage => _get('ContinueDisplayMessage');
+  bool get isContinueDisplayMessage => getParam('ContinueDisplayMessage') > 0;
   int? get StartIntervalTurn => _get('StartIntervalTurn');
   int? get StartIntervalCount => _get('StartIntervalCount');
   int? get CommonReleaseId => _get('CommonReleaseId');
-  int? get ForceTurnProgressIfTimingIsOverInPartyTurn => _get('ForceTurnProgressIfTimingIsOverInPartyTurn');
-  int? get ForceTurnProgressIfTimingIsOverInOpponentTurn => _get('ForceTurnProgressIfTimingIsOverInOpponentTurn');
+  bool get isForceTurnProgressIfTimingIsOverInPartyTurn => getParam('ForceTurnProgressIfTimingIsOverInPartyTurn') == 1;
+  bool get isForceTurnProgressIfTimingIsOverInOpponentTurn =>
+      getParam('ForceTurnProgressIfTimingIsOverInOpponentTurn') == 1;
   int? get OverwriteFuncInvalidType => _get('OverwriteFuncInvalidType');
   int? get BgmFadeTime => _get('BgmFadeTime');
-  int? get KeepChangeModelAfterContinue => _get('KeepChangeModelAfterContinue');
+  bool get isKeepChangeModelAfterContinue => getParamBool('KeepChangeModelAfterContinue');
   int? get DefenceDamageHigher => _get('DefenceDamageHigher');
   int? get SameIndivBuffActorOnField => _get('SameIndivBuffActorOnField');
-  int? get SyncUsedSameIndivBuffActorOnField => _get('SyncUsedSameIndivBuffActorOnField');
+  bool get isSyncUsedSameIndivBuffActorOnField => getParam('SyncUsedSameIndivBuffActorOnField') > 0;
   int? get OnlyMaxFuncGroupId => _get('OnlyMaxFuncGroupId');
-  int? get UseAttack => _get('UseAttack');
+  bool get isUseAttack => getParam('UseAttack') == 1;
   int? get CondParamAddType => _get('CondParamAddType');
   int? get CondParamAddValue => _get('CondParamAddValue');
   int? get CondParamAddMaxValue => _get('CondParamAddMaxValue');
@@ -386,26 +408,28 @@ class DataVals {
   int? get CondParamRangeMaxCount => _get('CondParamRangeMaxCount');
   int? get CondParamRangeMaxValue => _get('CondParamRangeMaxValue');
   List<int>? get CondParamRangeTargetId => _list('CondParamRangeTargetId');
-  int? get ExecOnce => _get('ExecOnce');
+  bool get isExecOnce => getParam('ExecOnce') == 1;
   List<List<int>>? get ApplyBuffIndividuality => _2dList('ApplyBuffIndividuality');
-  int? get ExecWhenCanNotAttack => _get('ExecWhenCanNotAttack');
-  int? get ExecEvenCardSelectState => _get('ExecEvenCardSelectState');
+  bool get isExecWhenCanNotAttack => getParam('ExecWhenCanNotAttack') == 1;
+  bool get isExecEvenCardSelectState => getParam('ExecEvenCardSelectState') == 1;
   int? get IgnoredCheckBuffType => _get('IgnoredCheckBuffType');
   int? get OverwriteShift => _get('OverwriteShift');
-  int? get IgnoreShiftWhiteFade => _get('IgnoreShiftWhiteFade');
+  bool get isIgnoreShiftWhiteFade => getParam('IgnoreShiftWhiteFade') == 1;
   List<int>? get BackStepTargets => _list('BackStepTargets');
   List<int>? get ReplacePositionTargets => _list('ReplacePositionTargets');
+
+  /// 3-state: absent applies to every svt, 1 support only, 0 non-support only.
   int? get ApplySupportSvt => _get('ApplySupportSvt');
   int? get ApplyHighestValueInFieldGroup => _get('ApplyHighestValueInFieldGroup');
-  int? get IsClassIconChangeSaveGrand => _get('IsClassIconChangeSaveGrand');
+  bool get isClassIconChangeSaveGrand => getParam('IsClassIconChangeSaveGrand') > 0;
   int? get ExecuteEffectId => _get('ExecuteEffectId');
   int? get PriorityUpHate => _get('PriorityUpHate');
-  int? get JudgeUseEveryTime => _get('JudgeUseEveryTime');
-  int? get IgnoreDeathRate => _get('IgnoreDeathRate');
+  bool get isJudgeUseEveryTime => getParam('JudgeUseEveryTime') == 1;
+  bool get isIgnoreDeathRate => getParam('IgnoreDeathRate') == 1;
   int? get SubstituteRate => _get('SubstituteRate');
   int? get SubstituteResist => _get('SubstituteResist');
-  int? get UseSvtResistRate => _get('UseSvtResistRate');
-  int? get UseBuffResistRate => _get('UseBuffResistRate');
+  bool get isUseSvtResistRate => getParam('UseSvtResistRate') == 1;
+  bool get isUseBuffResistRate => getParam('UseBuffResistRate') == 1;
   int? get SubstituteSkillId => _get('SubstituteSkillId');
   int? get SubstituteSkillLv => _get('SubstituteSkillLv');
   int? get ResistSkillId => _get('ResistSkillId');
@@ -416,33 +440,33 @@ class DataVals {
   int? get ResistPopupIconId => _get('ResistPopupIconId');
   List<int>? get SubstituteEffectList => _list('SubstituteEffectList');
   List<int>? get ResistEffectList => _list('ResistEffectList');
-  int? get EnablePassiveBuffConvert => _get('EnablePassiveBuffConvert');
+  bool get isEnablePassiveBuffConvert => getParam('EnablePassiveBuffConvert') > 0;
   int? get FieldBuffApplyTarget => _get('FieldBuffApplyTarget'); // enum FieldBuffApplyTargetType
   int? get MaxGainNp => _get('MaxGainNp');
   int? get MaxHastenNpTurn => _get('MaxHastenNpTurn');
   int? get FunctionTriggerActorTargetFlag =>
       _get('FunctionTriggerActorTargetFlag'); // flag list, enum FuncTriggerActorTargetFlag
-  int? get IsTurnProgressWithoutGrantActor => _get('IsTurnProgressWithoutGrantActor');
-  int? get IsFuncCheckFieldIndividuality => _get('IsFuncCheckFieldIndividuality');
-  int? get IgnoreTargetFuncResult => _get('IgnoreTargetFuncResult');
-  int? get ExecuteWhenHideText => _get('ExecuteWhenHideText');
-  int? get SkipCheckAlive => _get('SkipCheckAlive');
+  bool get isTurnProgressWithoutGrantActor => getParam('IsTurnProgressWithoutGrantActor') > 0;
+  bool get isFuncCheckFieldIndividuality => hasParam('IsFuncCheckFieldIndividuality');
+  bool get isIgnoreTargetFuncResult => getParam('IgnoreTargetFuncResult') == 1;
+  bool get isExecuteWhenHideText => getParam('ExecuteWhenHideText') == 1;
+  bool get isSkipCheckAlive => getParam('SkipCheckAlive') == 1;
   int? get CallServantPosition => _get('CallServantPosition');
-  int? get NotActIfAlreadyAvoidStateBuff => _get('NotActIfAlreadyAvoidStateBuff');
-  int? get AvoidFieldBuff => _get('AvoidFieldBuff');
-  int? get UseUserSpecifiedLimitCount => _get('UseUserSpecifiedLimitCount');
-  int? get ParamAddOpCheckDead => _get('ParamAddOpCheckDead');
+  bool get isNotActIfAlreadyAvoidStateBuff => getParam('NotActIfAlreadyAvoidStateBuff') == 1;
+  bool get isAvoidFieldBuff => getParam('AvoidFieldBuff') == 1;
+  bool get isUseUserSpecifiedLimitCount => getParam('UseUserSpecifiedLimitCount') == 1;
+  bool get isParamAddOpCheckDead => getParam('ParamAddOpCheckDead') == 1;
   int? get ResultAggregateGroupId => _get('ResultAggregateGroupId');
   int? get SelfTurnProgressGroup => _get('SelfTurnProgressGroup');
   int? get EnemyCountWaitTimeAfterEffect => _get('EnemyCountWaitTimeAfterEffect');
   List<ValTriggeredTargetBattlePointRateRange>? get TriggeredTargetBattlePointRateRange =>
       _parseObjList('TriggeredTargetBattlePointRateRange', ValTriggeredTargetBattlePointRateRange.fromJson);
-  int? get OnlyAvailableSkill => _get('OnlyAvailableSkill');
+  bool get isOnlyAvailableSkill => getParam('OnlyAvailableSkill') == 1;
   int? get UserEquipSkillMaxTargetNum => _get('UserEquipSkillMaxTargetNum');
-  int? get ShowMasterPopupDuringNoblePhantasm => _get('ShowMasterPopupDuringNoblePhantasm');
+  bool get isShowMasterPopupDuringNoblePhantasm => getParam('ShowMasterPopupDuringNoblePhantasm') == 1;
   List<List<int>>? get TypeIndividualityEachFunc => _2dList('TypeIndividualityEachFunc');
-  int? get NotRemoveOnShift => _get('NotRemoveOnShift');
-  int? get ExecuteForEachTargetFuncExecution => _get('ExecuteForEachTargetFuncExecution');
+  bool get isNotRemoveOnShift => getParam('NotRemoveOnShift') == 1;
+  bool get isExecuteForEachTargetFuncExecution => getParam('ExecuteForEachTargetFuncExecution') > 0;
 
   //
   int? get Individuality => _get('Individuality');
@@ -458,6 +482,12 @@ class DataVals {
 
   List<int> getAddIndividuality() {
     return [...?AddIndividualtyList, ...?AddIndividualityEx];
+  }
+
+  /// Mirrors `FunctionUnitCheck.IsSatisfySupportSvtExec(isSupport)`.
+  bool isSatisfySupportSvt(bool isSupport) {
+    final v = ApplySupportSvt;
+    return v == null || (v < 1) != isSupport;
   }
 
   static final _rangeClausePattern = RegExp(r'^(?:(<=|>=|!=|<>|==|=|<|>)\s*(\d+)|(\d+)\s*(<=|>=|<|>)?)$');

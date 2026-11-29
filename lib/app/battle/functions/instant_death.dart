@@ -22,7 +22,7 @@ class InstantDeath {
     for (final target in targets) {
       final params = InstantDeathParameters();
       final previousHp = target.hp;
-      final isForceInstantDeath = force || (activator == target && dataVals.ForceSelfInstantDeath == 1);
+      final isForceInstantDeath = force || (activator == target && dataVals.isForceSelfInstantDeath);
 
       final substituteInstantDeath = await target.getBuff(battleData, BuffAction.substituteInstantDeath);
       if (await shouldInstantDeath(
@@ -121,7 +121,7 @@ class InstantDeath {
     final grantInstantDeath =
         await activator?.getBuffValue(battleData, BuffAction.grantInstantdeath, opponent: target, card: card) ?? 0;
 
-    final deathRate = substituteRate ?? (dataVals.IgnoreDeathRate == 1 ? 1000 : target.deathRate);
+    final deathRate = substituteRate ?? (dataVals.isIgnoreDeathRate ? 1000 : target.deathRate);
     final functionRate = dataVals.Rate ?? 1000;
     final resistRate = resistInstantDeath - nonResistInstantDeath;
     final buffRate = grantInstantDeath - resistRate - substituteResist;
