@@ -89,10 +89,7 @@ class FakerRuntimeCombine extends FakerRuntimeBase {
     for (final card in mstData.userSvt) {
       inventoryBySvtId.putIfAbsent(card.svtId, () => []).add(card);
     }
-    final ownedMaxLimitSvtIds = {
-      for (final card in mstData.userSvtAndStorage)
-        if (card.limitCount == 4) card.svtId,
-    };
+    final ownedMaxLimitSvtIds = mstData.ownedMaxLimitSvtIds;
     final groups = <SvtEquipLimitBreakGroup>[];
     for (final inventory in inventoryBySvtId.values) {
       final ce = inventory.first.dbCE;
@@ -227,16 +224,12 @@ class FakerRuntimeCombine extends FakerRuntimeBase {
     bool includeExp4 = false,
   }) {
     const minExpCopies = 3;
-    final ownedMaxLimitSvtIds = <int>{};
+    final ownedMaxLimitSvtIds = mstData.ownedMaxLimitSvtIds;
     final remainingExpCopies = <int, int>{};
     for (final card in mstData.userSvtAndStorage) {
       final ce = card.dbCE;
-      if (ce == null) continue;
-      if (ce.flags.contains(SvtFlag.svtEquipExp)) {
-        remainingExpCopies.update(card.svtId, (count) => count + 1, ifAbsent: () => 1);
-      } else if (card.limitCount == 4) {
-        ownedMaxLimitSvtIds.add(card.svtId);
-      }
+      if (ce == null || !ce.flags.contains(SvtFlag.svtEquipExp)) continue;
+      remainingExpCopies.update(card.svtId, (count) => count + 1, ifAbsent: () => 1);
     }
 
     final candidates = mstData.userSvt.where((userSvt) {

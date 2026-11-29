@@ -220,6 +220,14 @@ class MasterDataManager extends MasterDataManagerBase {
   Iterable<UserServantEntity> get userSvtAndStorage => userSvt.followedBy(userSvtStorage);
   UserServantEntity? getUserSvt(int userSvtId) => userSvt[userSvtId] ?? userSvtStorage[userSvtId];
 
+  /// svtIds owning at least one max limit-break copy. Withdrawn copies are
+  /// excluded: they are not valid combine material, so they must not count as
+  /// an existing max-limit instance when protecting copies from being consumed.
+  Set<int> get ownedMaxLimitSvtIds => {
+    for (final card in userSvtAndStorage)
+      if (card.limitCount == 4 && !card.isWithdraw()) card.svtId,
+  };
+
   /// Group-wide: true even for a copy already at NP5. A `svtMaterialTd` id is
   /// resolved to its base servant first.
   bool hasTdUpgradeCopy(int svtId) {
