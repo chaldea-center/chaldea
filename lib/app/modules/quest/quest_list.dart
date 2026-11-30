@@ -234,7 +234,11 @@ class _QuestListPageState extends State<QuestListPage> {
       return ListTile(
         leading: leading,
         // minLeadingWidth: 16,
-        title: Text(title, textScaler: const TextScaler.linear(0.85)),
+        title: Text(
+          title,
+          style: TextStyle(color: quest.highlightColor(context)),
+          textScaler: const TextScaler.linear(0.85),
+        ),
         subtitle: subtitle.isEmpty && owner == null
             ? null
             : Text.rich(
@@ -249,7 +253,6 @@ class _QuestListPageState extends State<QuestListPage> {
         trailing: trailing,
         contentPadding: leading == null ? null : const EdgeInsetsDirectional.fromSTEB(4, 0, 16, 0),
         horizontalTitleGap: 8,
-        selected: quest.is90PlusFree && quest.warId > 2000,
         onLongPress: onLongPress,
         onTap: () {
           router.push(
