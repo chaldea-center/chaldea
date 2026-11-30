@@ -125,7 +125,7 @@ class _ItemObtainEventFreeTabState extends State<ItemObtainEventFreeTab> {
           List<InlineSpan> subtitles = [
             TextSpan(
               text: 'Lv.${quest.recommendLv} ${quest.consume}${quest.consumeType.unit}.  ',
-              style: quest.is90PlusFree ? TextStyle(color: Theme.of(context).colorScheme.primary) : null,
+              style: TextStyle(color: quest.highlightColor(context)),
             ),
             TextSpan(
               text: sortType == _SortType.dropRate

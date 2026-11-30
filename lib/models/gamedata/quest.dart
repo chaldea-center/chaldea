@@ -277,7 +277,19 @@ class Quest with RouteInfo {
 
   bool get is90PlusFree =>
       (isAnyFree || isRepeatRaid) &&
-      ((recommendLv.startsWith('90') && recommendLv != '90') || recommendLv.startsWith('100'));
+      ((recommendLv.startsWith('90') && recommendLv != '90') || recommendLevel.level > 90);
+
+  Color? highlightColor(BuildContext context) {
+    if (is90PlusFree) {
+      if (recommendLevel.level < 120) {
+        return Theme.of(context).colorScheme.primary;
+      } else {
+        return Theme.of(context).colorScheme.error;
+      }
+    }
+
+    return null;
+  }
 
   bool isUseUserEventDeck() => flags.contains(QuestFlag.userEventDeck) || flags.contains(QuestFlag.eventDeckNoSupport);
 

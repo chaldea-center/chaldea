@@ -159,7 +159,7 @@ class _FQSelectDropdownState extends State<FQSelectDropdown> {
           child: Text.rich(
             TextSpan(children: spans),
             maxLines: 1,
-            style: TextStyle(fontSize: 12, color: quest.is90PlusFree ? Theme.of(context).colorScheme.primary : null),
+            style: TextStyle(fontSize: 12, color: quest.highlightColor(context)),
             overflow: TextOverflow.ellipsis,
           ),
         );

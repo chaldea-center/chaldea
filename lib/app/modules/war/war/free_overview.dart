@@ -239,7 +239,7 @@ class _FreeQuestOverviewState extends State<FreeQuestOverview> {
       name = quest.lName.l;
     }
 
-    final highlightStyle = TextStyle(color: quest.is90PlusFree ? Theme.of(context).colorScheme.primary : null);
+    final highlightStyle = TextStyle(color: quest.highlightColor(context));
 
     cells.add(
       DataCell(
