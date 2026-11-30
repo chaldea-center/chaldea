@@ -32,6 +32,18 @@ class SvtEquipLimitBreakGroup {
 class FakerRuntimeCombine extends FakerRuntimeBase {
   FakerRuntimeCombine(super.runtime);
 
+  bool isInStorage(UserServantEntity card) => mstData.userSvtStorage.containsKey(card.id);
+
+  int get svtEquipMainRemaining {
+    final capacity = mstData.user?.svtEquipKeep ?? runtime.gameData.timerData.constants.maxUserSvtEquip;
+    return capacity - mstData.countSvtKeep().svtEquipCount;
+  }
+
+  List<int> storageTakeoutIds(Iterable<UserServantEntity> cards) => [
+    for (final card in cards)
+      if (isInStorage(card)) card.id,
+  ];
+
   Future<void> svtEquipCombine({
     required int targetUserSvtId,
     required List<int> combineMaterials,
@@ -84,9 +96,9 @@ class FakerRuntimeCombine extends FakerRuntimeBase {
     await agent.servantEquipCombine(baseUserSvtId: targetUserSvtId, materialSvtIds: combineMaterials.toList());
   }
 
-  List<SvtEquipLimitBreakGroup> getSvtEquipLimitBreakGroups() {
+  List<SvtEquipLimitBreakGroup> getSvtEquipLimitBreakGroups({bool includeStorage = false}) {
     final inventoryBySvtId = <int, List<UserServantEntity>>{};
-    for (final card in mstData.userSvt) {
+    for (final card in includeStorage ? mstData.userSvtAndStorage : mstData.userSvt) {
       inventoryBySvtId.putIfAbsent(card.svtId, () => []).add(card);
     }
     final ownedMaxLimitSvtIds = mstData.ownedMaxLimitSvtIds;
@@ -103,6 +115,8 @@ class FakerRuntimeCombine extends FakerRuntimeBase {
         if (a.isLocked() != b.isLocked()) return a.isLocked() ? -1 : 1;
         final limit = b.limitCount.compareTo(a.limitCount);
         if (limit != 0) return limit;
+        // main-slot target avoids a storage takeout
+        if (isInStorage(a) != isInStorage(b)) return isInStorage(a) ? 1 : -1;
         final level = b.lv.compareTo(a.lv);
         if (level != 0) return level;
         return a.createdAt.compareTo(b.createdAt);
@@ -114,6 +128,8 @@ class FakerRuntimeCombine extends FakerRuntimeBase {
         final isMaterialA = SvtEquipLimitBreakGroup._canUseAsMaterial(a);
         final isMaterialB = SvtEquipLimitBreakGroup._canUseAsMaterial(b);
         if (isMaterialA != isMaterialB) return isMaterialA ? -1 : 1;
+        // consume main-slot copies first: fewer takeouts are needed
+        if (isInStorage(a) != isInStorage(b)) return isInStorage(a) ? 1 : -1;
         if (a.isLocked() != b.isLocked()) return a.isLocked() ? 1 : -1;
         return b.createdAt.compareTo(a.createdAt);
       });
@@ -133,16 +149,36 @@ class FakerRuntimeCombine extends FakerRuntimeBase {
     return groups;
   }
 
-  Future<void> svtEquipLimitBreak({required SvtEquipLimitBreakGroup preview, required Set<int> materialIds}) async {
-    final current = getSvtEquipLimitBreakGroups().firstWhereOrNull(
-      (group) => group.target.svtId == preview.target.svtId,
-    );
+  Future<void> svtEquipLimitBreak({
+    required SvtEquipLimitBreakGroup preview,
+    required Set<int> materialIds,
+    bool includeStorage = false,
+  }) async {
+    final current = getSvtEquipLimitBreakGroups(includeStorage: includeStorage)
+        .firstWhereOrNull((group) => group.target.svtId == preview.target.svtId);
     if (current == null || current.target.id != preview.target.id) {
       throw SilentException('礼装状态已变化，请刷新后重新选择强化');
     }
     final selected = current.selectedFrom(materialIds);
     if (selected.length != materialIds.length || selected.isEmpty) {
       throw SilentException('强化材料已变化，请刷新后重新选择强化');
+    }
+
+    final takeoutIds = storageTakeoutIds([current.target, ...selected]);
+    if (takeoutIds.isNotEmpty) {
+      final remaining = svtEquipMainRemaining;
+      if (takeoutIds.length > remaining) {
+        throw SilentException('所持剩余 $remaining，需移出 ${takeoutIds.length} 张');
+      }
+      await agent.storageTakeout(userSvtIds: takeoutIds);
+      runtime.update();
+      // verify the move landed: combine would fail on a storage card
+      final stuck = takeoutIds
+          .where((id) => !mstData.userSvt.containsKey(id) || mstData.userSvtStorage.containsKey(id))
+          .toList();
+      if (stuck.isNotEmpty) {
+        throw SilentException('移出后状态异常: ${stuck.join(", ")}');
+      }
     }
 
     if (!current.target.isLocked()) {
