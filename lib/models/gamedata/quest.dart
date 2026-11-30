@@ -281,11 +281,7 @@ class Quest with RouteInfo {
 
   Color? highlightColor(BuildContext context) {
     if (is90PlusFree) {
-      if (recommendLevel.level < 120) {
-        return Theme.of(context).colorScheme.primary;
-      } else {
-        return Theme.of(context).colorScheme.error;
-      }
+      return recommendLevel.highlightColor(context);
     }
 
     return null;
@@ -2158,6 +2154,7 @@ class QuestLevel implements Comparable<QuestLevel> {
   static const unknown = QuestLevel(9999, '', 0);
 
   static const kSuffixValues = <String, int>{'': -3, '+': -2, '★': -1};
+  static const kMaxSuffixCount = 3;
 
   static int compareSuffix(String a, String b) {
     int? aa = kSuffixValues[a], bb = kSuffixValues[b];
@@ -2174,6 +2171,52 @@ class QuestLevel implements Comparable<QuestLevel> {
         return a.compareTo(b);
       }
     }
+  }
+
+  int get _suffixStep {
+    final c = suffixCount.clamp(0, kMaxSuffixCount);
+    if (suffix == '+') return c;
+    if (suffix == '★') return kMaxSuffixCount + c;
+    return 0;
+  }
+
+  Color? highlightColor(BuildContext context) {
+    if (level < 90) return null;
+    if (level == 90 && _suffixStep == 0) return null;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final double hueStart, hueEnd, satStart, satEnd, percent;
+    percent = (_suffixStep) / (kMaxSuffixCount * (kSuffixValues.length - 1));
+    if (level < 100) {
+      // 90+ ~ 90***: blue -> purple
+      hueStart = 210;
+      hueEnd = 275;
+      satStart = 0.65;
+      satEnd = 0.8;
+    } else if (level < 110) {
+      // 100 ~ 100***: amber -> red
+      hueStart = 45;
+      hueEnd = 8;
+      satStart = 0.85;
+      satEnd = 1.0;
+    } else if (level < 120) {
+      // 110***: red
+      hueStart = 360;
+      hueEnd = 335;
+      satStart = satEnd = 0.95;
+    } else {
+      // 120***: pink
+      hueStart = 330;
+      hueEnd = 310;
+      satStart = satEnd = 0.95;
+    }
+
+    final hue = hueStart + (hueEnd - hueStart) * percent;
+    final sat = satStart + (satEnd - satStart) * percent;
+
+    final lightness = isDark ? 0.68 : 0.40;
+    return HSLColor.fromAHSL(1, hue % 360, sat, lightness).toColor();
   }
 
   @override
