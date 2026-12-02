@@ -377,6 +377,7 @@ DisplaySettings _$DisplaySettingsFromJson(Map json) => $checkedCreate('DisplaySe
     enableSplitView: $checkedConvert('enableSplitView', (v) => v as bool? ?? true),
     splitMasterRatio: $checkedConvert('splitMasterRatio', (v) => (v as num?)?.toInt()),
     showAccountAtHome: $checkedConvert('showAccountAtHome', (v) => v as bool? ?? true),
+    chaldeaReportLayout: $checkedConvert('chaldeaReportLayout', (v) => v as String?),
     classFilterStyle: $checkedConvert(
       'classFilterStyle',
       (v) => $enumDecodeNullable(_$SvtListClassFilterStyleEnumMap, v) ?? SvtListClassFilterStyle.auto,
@@ -430,6 +431,7 @@ Map<String, dynamic> _$DisplaySettingsToJson(DisplaySettings instance) => <Strin
   'enableSplitView': instance.enableSplitView,
   'splitMasterRatio': instance.splitMasterRatio,
   'showAccountAtHome': instance.showAccountAtHome,
+  'chaldeaReportLayout': instance.chaldeaReportLayout,
   'classFilterStyle': _$SvtListClassFilterStyleEnumMap[instance.classFilterStyle]!,
   'svtPlanInputMode': _$SvtPlanInputModeEnumMap[instance.svtPlanInputMode]!,
   'autoTurnOnPlanNotReach': instance.autoTurnOnPlanNotReach,

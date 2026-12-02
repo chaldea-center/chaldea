@@ -1,0 +1,101 @@
+{
+  "url": "https://chaldea.center/view/chaldea-report/#v=1&kid=k1&d=uqUPofnkYirC9h8J_Ycjdl44b-vwsua22J4oYnWrhxoUWJJN8bpe9ymFDWrw26v4oFk8H6I5V9dVEyvimBDYCV5CIaWRF2o2C_dB9obcz498_MP0jjRM6GhZSBhEewJ-dhZrh8vRb_niMlJGepP3ym9DukdjVH2k1BGrtYyKGYAoD53rJUo_P-4vPv9NcUegFqgcG7sg6Hi4RLlZNW4069V-ZfJZ1rsJ86ZLbwYwnY8-pnSV9D89Lc98KiQNLwZ1HZZ5mHmdLO7gohCC47rRamrZqfgAIMMBy7B3ptd5iHMZ2uh82_-lIOkgYP3XcskTyiqSntzu72flSH5jQ9ddQSE8NfxCkD957KTeL14-5_h33MVTk1kICaWOIHr_ckQs4ibFdruI2wgTPL2FKkQkFSoRc6DdjBA7lkDZmY36xOAAYp0bTqnmS98asIMggyEywrV8oWoaExdQVM5pwBgVMpFYDZtSzHIed0PkqhMxtZLdjCUB8I3Xu85wmKgagR57MNGPQl6-V2hiHUkAkDxdYaiVDc_d3-cjT361Abz7fAFL-s-uLqlJty8M5H_7qbGZChmhElcpTYmOMYReIgjG1nIMu2nZtz8Bis1v8qNVssv-11gprTaYhM4y7cJ6xtQqFy5OHjJAGyfd7PVryVUPaV1yMUZz2DsRSEP4AdAVftFtRJmdaEwo9rcM0R1Uv-XC9ILNT1OZR09Tly0WCZw5bsBCs8Sq6ZTbjraBido2tiJgPhhetlJGZFF5_Gj0Twa-LROCoypn716F41g7Up2Wt7IIautrCUzcogT1zSEi65hQHrF0t7jwNZEUb9PhgG9mozqb2weQ9m9aExYw0hH5feIO",
+  "payload": {
+    "v": 1,
+    "page": "chaldea-report",
+    "lang": "en",
+    "region": "na",
+    "curYear": 2026,
+    "build": {
+      "appVer": "1.2.3",
+      "buildNumber": 123,
+      "generatedAt": 1796097600,
+      "serverTime": null
+    },
+    "master": {
+      "name": "立香 / Ritsuka",
+      "gender": 2,
+      "lv": 150,
+      "equipId": 0,
+      "friendCodeMasked": "123***789",
+      "createdAt": 1498380000,
+      "totalLogin": 700,
+      "ageDays": 3447,
+      "pushUserSvtId": 0,
+      "favoriteUserSvtId": 0
+    },
+    "svts": [],
+    "gachas": {
+      "pulls": 0,
+      "ssrs": 0,
+      "ssrRate": 0,
+      "luckyGrade": "notLucky",
+      "luckyBagCount": 0,
+      "luckyBags": [],
+      "top": [],
+      "topThisYear": []
+    },
+    "svtCollections": {
+      "owned": 0,
+      "released": 0,
+      "ssrTdLvSum": 0,
+      "byRarity": [],
+      "byClass": []
+    },
+    "bonds": {
+      "lv10Plus": 0,
+      "lv15Plus": 0,
+      "ceThisYear": 0,
+      "releasedBondEquipCount": 0,
+      "byLv": [],
+      "ceByYear": [],
+      "svts": []
+    },
+    "quests": {
+      "free": [],
+      "eventFree": [],
+      "raid": [],
+      "challengeFail": []
+    },
+    "items": {
+      "lantern": {
+        "used": 0,
+        "owned": 0
+      },
+      "greatLantern": {
+        "used": 0,
+        "owned": 0
+      },
+      "grail": {
+        "used": 0,
+        "owned": 0
+      },
+      "crystal": {
+        "usedActive": 0,
+        "usedAppend": 0,
+        "owned": 0
+      },
+      "svtAnonymous": {
+        "exchanges": 0,
+        "owned": 0
+      }
+    },
+    "warnings": [
+      {
+        "type": "unknownGacha"
+      },
+      {
+        "type": "appVer",
+        "params": {
+          "requiredAppVer": "2.7.0"
+        }
+      },
+      {
+        "type": "gameData",
+        "params": {
+          "dataTimestamp": 1795705200
+        }
+      }
+    ]
+  }
+}

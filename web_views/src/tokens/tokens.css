@@ -1,0 +1,76 @@
+:root {
+  --neutral-white: #fff;
+  --neutral-slate: #526271;
+  --neutral-border: #cbd5db;
+  --error-700: #a32739;
+  --ink-blue-900: #16304c;
+  --amber-300: #ffe09a;
+
+  --surface: var(--neutral-white);
+  --muted: var(--neutral-slate);
+  --line: var(--neutral-border);
+  --negative: var(--error-700);
+  --accent-contrast: var(--neutral-white);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-serif: "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+  --font-display-digits: Georgia, serif;
+  --body: var(--font-sans);
+  --heading: var(--font-sans);
+  --digits: var(--font-sans);
+  --stat-digits: var(--digits);
+
+  --text-xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-label: 0.875rem;
+  --text-base: 1rem;
+  --text-section: 1.5rem;
+  --leading-body: 1.55;
+  --leading-heading: 1.25;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-full: 50%;
+  --shadow-photo: 1px 3px 6px #34272221;
+
+  --page-gutter: clamp(16px, 4vw, 60px);
+  --section-gutter: clamp(14px, 2.8vw, 40px);
+  --motion-fast: 120ms;
+  --rule: 1px solid var(--line);
+  --tap-target: 44px;
+
+  --report-section-space: var(--space-6);
+  --record-row-space: var(--space-2);
+  --record-title-lines: 2;
+  --quest-title-lines: 1;
+  --gallery-gap: var(--space-3);
+  --report-control-radius: var(--radius-sm);
+  --pie-label-ink: var(--ink-blue-900);
+  --pie-divider: var(--ink-blue-900);
+}
+
+body {
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --focus-ring: 2px solid var(--accent);
+
+  margin: 0;
+  color: var(--fg);
+  background-color: var(--bg);
+  font-family: var(--body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; }
+}

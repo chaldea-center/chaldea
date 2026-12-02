@@ -117,11 +117,11 @@ class Atlas {
     return Uri.parse(url).replace(queryParameters: query).toString();
   }
 
-  static String asset(String path, [Region region = Region.jp]) {
+  static String asset(String path, [Region region = Region.jp, String? host]) {
     if (path.startsWith('/')) {
       path = path.substring(1);
     }
-    return '$assetHost/${region.upper}/$path';
+    return '${host ?? assetHost}/${region.upper}/$path';
   }
 
   static String classColor(int svtRarity) {

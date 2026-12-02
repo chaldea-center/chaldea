@@ -6,6 +6,10 @@
 
 Make sure your flutter version is compatible with the version used in production. Check the deploy workflow for [web](./.github/workflows/deploy-web.yml) and [Github Release](./.github/workflows/deploy-github-release.yml).
 
+### Bundled Report
+
+Before running or building Flutter on a fresh checkout, set up the [Web views toolchain](./web_views/README.md) and run `pnpm --dir web_views run build:report` from the repository root. The command generates the report HTML consumed by Flutter. CI generates the same asset for tests and releases.
+
 ### Formatting
 
 ```sh

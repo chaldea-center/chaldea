@@ -6,13 +6,28 @@ on:
       - '**'
     tags-ignore:
       - '**'
+  pull_request:
   workflow_dispatch:
 
 jobs:
+  verify-web-views:
+    name: Verify and build Web views
+    uses: ./.github/workflows/build-web-views.yml
+    with:
+      verify: true
+
   deploy-web:
+    needs: verify-web-views
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+
+      - name: Download bundled report
+        uses: actions/download-artifact@v8
+        with:
+          name: web-report-html
+          path: res/web
 
       - name: Extract branch name
         id: extract-branch-name
@@ -37,6 +52,12 @@ jobs:
           flutter build web --release -v --source-maps
           dart ./scripts/patch_web_build.dart
 
+      - name: Prepare report share pages and stage English version
+        run: |
+          dart ./scripts/patch_web_build.dart --prepare-report-share-pages
+          install -Dm644 build/report-share/en/chaldea-report.html build/web/view/chaldea-report/index.html
+          install -Dm644 build/report-share/en/chaldea-report.html build/web/view/chaldea-report.html
+
       - name: Publish to app repo ${{ steps.extract-branch-name.outputs.BRANCH_NAME }} branch
         uses: crazy-max/ghaction-github-pages@v5
         with:
@@ -54,6 +75,9 @@ jobs:
           access-key-id: ${{ secrets.OSS_ACCESS_KEY_ID }}
           access-key-secret: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
 
-      - name: Publish to OSS
+      - name: Stage Chinese report share pages and publish to OSS
         if: github.ref == 'refs/heads/main'
-        run: dart ./scripts/publish_oss.dart ${{ secrets.OSS_BUCKET_NAME }}
+        run: |
+          install -Dm644 build/report-share/zh/chaldea-report.html build/web/view/chaldea-report/index.html
+          install -Dm644 build/report-share/zh/chaldea-report.html build/web/view/chaldea-report.html
+          dart ./scripts/publish_oss.dart ${{ secrets.OSS_BUCKET_NAME }}

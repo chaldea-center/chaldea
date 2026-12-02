@@ -20,8 +20,12 @@ permissions:
   contents: read
 
 jobs:
+  build-web-views:
+    uses: ./.github/workflows/build-web-views.yml
+
   create-build:
     name: Create ${{ matrix.target }} build
+    needs: build-web-views
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -47,6 +51,12 @@ jobs:
     steps:
       - name: Checkout chaldea code
         uses: actions/checkout@v6
+
+      - name: Download bundled report
+        uses: actions/download-artifact@v8
+        with:
+          name: web-report-html
+          path: res/web
 
       - uses: subosito/flutter-action@v2
         with:
@@ -215,6 +225,8 @@ jobs:
         run: echo "date=$(/bin/date -u +"%Y/%m/%d %H:%M:%S %Z")" >> $GITHUB_OUTPUT
 
       - uses: actions/download-artifact@v8
+        with:
+          pattern: chaldea-*
       - name: Move to dist & create checksums
         run: |
           ls -l -R

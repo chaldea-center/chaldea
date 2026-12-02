@@ -1785,6 +1785,28 @@ class S {
     return Intl.message('Master for', name: 'chaldea_report_account_created', desc: '', locale: localeName, args: []);
   }
 
+  /// `Delete Old Data is enabled, or the loaded game data has already been trimmed. Turn it off in the app’s Game Data settings, reload the full data, then capture a new game response.`
+  String get chaldea_report_blocked_old_data {
+    return Intl.message(
+      'Delete Old Data is enabled, or the loaded game data has already been trimmed. Turn it off in the app’s Game Data settings, reload the full data, then capture a new game response.',
+      name: 'chaldea_report_blocked_old_data',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `The current filter for unreleased Servants affects report statistics. Set its server to JP in Game Data settings, reload the full data, then capture a new game response.`
+  String get chaldea_report_blocked_unreleased_data {
+    return Intl.message(
+      'The current filter for unreleased Servants affects report statistics. Set its server to JP in Game Data settings, reload the full data, then capture a new game response.',
+      name: 'chaldea_report_blocked_unreleased_data',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
   /// `Servant Collections`
   String get chaldea_report_compendium {
     return Intl.message(
@@ -1794,6 +1816,11 @@ class S {
       locale: localeName,
       args: [],
     );
+  }
+
+  /// `Copy Web Link`
+  String get chaldea_report_copy_web_link {
+    return Intl.message('Copy Web Link', name: 'chaldea_report_copy_web_link', desc: '', locale: localeName, args: []);
   }
 
   /// `Year {year}`
@@ -2027,6 +2054,83 @@ class S {
   /// `Servants`
   String get chaldea_report_total_svts {
     return Intl.message('Servants', name: 'chaldea_report_total_svts', desc: '', locale: localeName, args: []);
+  }
+
+  /// `This app version is out of date. Update to {requiredAppVer} or later, then generate a new report.`
+  String chaldea_report_warning_app_version(Object requiredAppVer) {
+    return Intl.message(
+      'This app version is out of date. Update to $requiredAppVer or later, then generate a new report.',
+      name: 'chaldea_report_warning_app_version',
+      desc: '',
+      locale: localeName,
+      args: [requiredAppVer],
+    );
+  }
+
+  /// `Banner data could not be downloaded. Summon statistics and banner rankings may be incomplete.`
+  String get chaldea_report_warning_gacha {
+    return Intl.message(
+      'Banner data could not be downloaded. Summon statistics and banner rankings may be incomplete.',
+      name: 'chaldea_report_warning_gacha',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `The installed game data is dated {dataDate}. Update Game Data in the app’s settings, then generate a new report.`
+  String chaldea_report_warning_game_data(Object dataDate) {
+    return Intl.message(
+      'The installed game data is dated $dataDate. Update Game Data in the app’s settings, then generate a new report.',
+      name: 'chaldea_report_warning_game_data',
+      desc: '',
+      locale: localeName,
+      args: [dataDate],
+    );
+  }
+
+  /// `Shop data could not be downloaded. Unregistered Spirit Origin usage may be inaccurate.`
+  String get chaldea_report_warning_shop {
+    return Intl.message(
+      'Shop data could not be downloaded. Unregistered Spirit Origin usage may be inaccurate.',
+      name: 'chaldea_report_warning_shop',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Banner details are missing for some summons. Those pulls still count toward total pulls and the all-time ranking. Banners with unverified dates are omitted from the yearly ranking.`
+  String get chaldea_report_warning_unknown_gacha {
+    return Intl.message(
+      'Banner details are missing for some summons. Those pulls still count toward total pulls and the all-time ranking. Banners with unverified dates are omitted from the yearly ranking.',
+      name: 'chaldea_report_warning_unknown_gacha',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Anyone with the link can view this report.`
+  String get chaldea_report_web_link_notice {
+    return Intl.message(
+      'Anyone with the link can view this report.',
+      name: 'chaldea_report_web_link_notice',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `This report link is too long. Share the report as an image instead.`
+  String get chaldea_report_web_link_too_long {
+    return Intl.message(
+      'This report link is too long. Share the report as an image instead.',
+      name: 'chaldea_report_web_link_too_long',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
   }
 
   /// `Please adjust window size`

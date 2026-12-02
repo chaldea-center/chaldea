@@ -1,0 +1,197 @@
+:root {
+  --report-art-c7dfe4: #c7dfe4;
+  --report-art-b6c8de: #b6c8de;
+  --report-art-eff4fa: #eff4fa;
+  --report-art-889bb1: #889bb1;
+  --report-art-8199b3: #8199b3;
+  --report-art-8ba5c4: #8ba5c4;
+  --report-art-fffef9: #fffef9;
+  --report-art-8ca9c5: #8ca9c5;
+  --report-art-f4f8ff: #f4f8ff;
+  --report-art-dbe6f4: #dbe6f4;
+  --report-art-c0d1e7: #c0d1e7;
+  --report-art-b1bfd2: #b1bfd2;
+  --report-art-fffdf7: #fffdf7;
+  --report-art-dcd7c7: #dcd7c7;
+  --report-art-e8e3d8: #e8e3d8;
+  --report-art-8c88a3: #8c88a3;
+  --report-art-d6d0c6: #d6d0c6;
+  --report-art-34272221: #34272221;
+  --report-art-e9e8ec: #e9e8ec;
+  --report-art-b6af9f: #b6af9f;
+  --report-art-d7d2c6: #d7d2c6;
+  --report-art-eaf1ed: #eaf1ed;
+  --report-art-d9e6e4: #d9e6e4;
+  --report-art-9bb6c9: #9bb6c9;
+  --report-art-eaf2f7: #eaf2f7;
+  --report-art-728fa2: #728fa2;
+  --report-art-c2d1df: #c2d1df;
+  --report-art-ddd4bd: #ddd4bd;
+  --report-art-e2ddd0: #e2ddd0;
+  --report-art-f0ebe0: #f0ebe0;
+  --report-art-eee8d9: #eee8d9;
+  --report-art-ece6d9: #ece6d9;
+  --report-art-d9d4c7: #d9d4c7;
+  --report-art-ebe4d5: #ebe4d5;
+  --report-art-dfd9cb: #dfd9cb;
+  --report-art-84969b: #84969b;
+  --report-art-a4bdcf: #a4bdcf;
+  --report-art-a2bbca: #a2bbca;
+  --report-art-e4edf2: #e4edf2;
+  --report-art-079db4: #079db4;
+  --report-art-e1f4f5: #e1f4f5;
+  --report-art-bbdcea: #bbdcea;
+  --report-art-f4f8fa: #f4f8fa;
+  --report-art-4797bf: #4797bf;
+  --report-art-aaa1c3: #aaa1c3;
+  --report-art-e9eaff: #e9eaff;
+  --report-art-ffe6a5: #ffe6a5;
+  --report-art-b68d43: #b68d43;
+  --report-art-fff1ce: #fff1ce;
+  --report-art-674d46: #674d46;
+  --report-art-baa78c: #baa78c;
+  --report-type-34-5-63: clamp(34px,5vw,63px);
+  --report-type-26-3-7-43: clamp(26px,3.7vw,43px);
+  --report-type-12: 12px;
+  --report-type-18-2-28: clamp(18px,2vw,28px);
+  --report-type-42-6-86: clamp(42px,6vw,86px);
+  --report-type-32-4-54: clamp(32px,4vw,54px);
+  --report-type-22-2-5-34: clamp(22px,2.5vw,34px);
+  --report-type-19: 19px;
+  --report-type-34-4-6-66: clamp(34px,4.6vw,66px);
+  --report-type-28-3-42: clamp(28px,3vw,42px);
+  --report-type-30-3-4-46: clamp(30px,3.4vw,46px);
+  --report-type-18: 18px;
+  --report-type-26-3-38: clamp(26px,3vw,38px);
+  --report-type-31-9-6-56: clamp(31px,9.6vw,56px);
+  --report-type-25-6-9-36: clamp(25px,6.9vw,36px);
+  --report-type-28-7-6-42: clamp(28px,7.6vw,42px);
+  --report-type-10: 10px;
+  --report-type-9: 9px;
+  --report-type-30: 30px;
+  --report-type-11-1-15: clamp(11px,1vw,15px);
+  --report-type-34-5-3-72: clamp(34px,5.3vw,72px);
+  --report-type-32-4-2-60: clamp(32px,4.2vw,60px);
+  --report-type-27-3-8-48: clamp(27px,3.8vw,48px);
+  --report-type-25-2-9-38: clamp(25px,2.9vw,38px);
+  --report-type-25-2-7-40: clamp(25px,2.7vw,40px);
+  --report-type-27-8-6-44: clamp(27px,8.6vw,44px);
+  --report-type-26-7-38: clamp(26px,7vw,38px);
+  --report-type-24-6-9-36: clamp(24px,6.9vw,36px);
+  --report-type-20-2-5-33: clamp(20px,2.5vw,33px);
+  --report-type-18-2-25: clamp(18px,2vw,25px);
+  --report-type-15: 15px;
+}
+
+body {
+  --chart-1: #a7c9d9;
+  --chart-2: #a6c9ba;
+  --chart-3: #e2b69a;
+  --chart-4: #b9b2d2;
+  --chart-5: #94bac4;
+  --chart-6: #c5ce9c;
+  --chart-7: #d9adb7;
+  --chart-8: #aabbd3;
+  --chart-9: #e4cc91;
+  --summon-curve-start: #fff5d6;
+  --summon-curve-light: #ffedaf;
+  --summon-curve-mid: #ffe184;
+  --summon-curve-rich: #ffd451;
+  --summon-curve-gold: #f7be24;
+  --summon-curve-ink: #886741;
+  --summon-marker-ink: #9a681e;
+  --pool-caption-shade: linear-gradient(0deg,#102537d9,#10253799 45%,#10253700);
+  --pool-caption-meta: #d8e6ef;
+  --pool-caption-shadow: 0 1px 2px #102537;
+  --pool-medal-shadow: 0 1px 3px #10253799;
+}
+
+.pool-list li:first-child {
+  --medal-light: #fff2b3;
+  --medal-metal: #daa045;
+  --medal-ink: #53350f;
+  --medal-ribbon: #a43730;
+  --medal-ribbon-light: #e57554;
+}
+
+.pool-list li:nth-child(2) {
+  --medal-light: #f5faff;
+  --medal-metal: #aebdce;
+  --medal-ink: #314356;
+  --medal-ribbon: #38628b;
+  --medal-ribbon-light: #79a7cc;
+}
+
+.pool-list li:nth-child(3) {
+  --medal-light: #ffdfc3;
+  --medal-metal: #cd8b60;
+  --medal-ink: #5b2d1e;
+  --medal-ribbon: #8c5343;
+  --medal-ribbon-light: #d88a64;
+}
+
+/* Entry prompts use the base blue palette regardless of the saved report layout. */
+body[data-report-layout="master-portrait"],
+body[data-report-layout="chaldea-star-chart"] {
+  --chart-1: #73c8ff;
+  --chart-2: #76ddd6;
+  --chart-3: #ffb79d;
+  --chart-4: #b5a5ef;
+  --chart-5: #69b5de;
+  --chart-6: #abdba6;
+  --chart-7: #f5a9c5;
+  --chart-8: #98b8ff;
+  --chart-9: #ffda86;
+}
+
+body[data-report-layout="master-portrait"],
+.report-entry {
+  --paper: #f5fcff;
+  --ink: #123752;
+  --accent: #006aab;
+  --wash: #d1f2ff;
+}
+
+body[data-report-layout="master-portrait"] {
+  --history: #36829d;
+  --ink-blue: #006b93;
+  --heading: var(--font-serif);
+  --stat-digits: var(--font-display-digits);
+  --content-max: 1190px;
+  --hero-art: linear-gradient(153deg, transparent 14%, #b2eff9 14.2% 38%, #72ceff 38.2% 83%, #d7f7ff 83.2% 89%, transparent 89.2%);
+}
+
+body[data-report-layout="chaldea-star-chart"] {
+  --paper: #f6faff;
+  --ink: #162f56;
+  --accent: #155db8;
+  --wash: #d9eeff;
+  --history: #4a78aa;
+  --night: #204e91;
+  --sky-panel: #dcedff;
+  --sky-rule: #92c1eb;
+  --content-max: 1270px;
+}
+
+body[data-report-layout="companion-album"] {
+  --paper: #fbf8f1;
+  --ink: #353d43;
+  --accent: #435e72;
+  --wash: #e5e8e4;
+  --history: #766e60;
+  --heading: var(--font-serif);
+  --stat-digits: var(--font-display-digits);
+  --content-max: 1150px;
+  --album-mat: #faf7ef;
+  --album-photo: #e1e5df;
+  --album-photo-edge: #afa99a;
+  --album-photo-light: #eef0e8;
+  --album-photo-sky: #a2b6ba;
+  --album-photo-sun: #ffdf9f;
+  --album-photo-ring: #fff7df;
+  --album-mount: #a69d8a;
+}
+
+.bond-levels div {
+  --bond-cell-fill: rgb(63 178 242 / var(--tone));
+}

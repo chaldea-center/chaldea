@@ -1,0 +1,181 @@
+.report-entry {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: var(--space-6) var(--page-gutter);
+  color: var(--ink);
+  background: var(--paper);
+  font: var(--text-base)/var(--leading-body) var(--font-sans);
+}
+
+.report-entry-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30.5rem;
+  padding: clamp(var(--space-5), 5vw, var(--space-8));
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.report-entry-heading,
+.report-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.report-entry-heading {
+  margin-block-end: var(--space-5);
+}
+
+.report-entry-brand {
+  flex: 1 1 auto;
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-weight: 650;
+}
+
+.report-entry-card .report-entry-title {
+  margin: 0;
+  color: var(--ink);
+  font: 700 var(--text-section)/var(--leading-heading) var(--font-sans);
+  letter-spacing: normal;
+}
+
+.report-entry-card .report-entry-error {
+  color: var(--negative);
+}
+
+.report-entry-card .report-entry-test {
+  margin: var(--space-5) 0 0;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--rule);
+  font: 650 var(--text-label)/var(--leading-heading) var(--font-sans);
+}
+
+.report-entry-translation {
+  display: block;
+  margin-block-start: var(--space-1);
+  font-size: var(--text-base);
+}
+
+.report-entry-card .report-entry-copy,
+.report-entry-card .report-entry-detail {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+
+.report-entry-card .report-entry-detail,
+.report-entry-requirements {
+  font-size: var(--text-sm);
+}
+
+.report-entry-requirements {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--rule);
+}
+
+.report-entry-requirements dt {
+  font-weight: 650;
+}
+
+.report-entry-requirements dd {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+
+.report-entry-actions {
+  margin-block-start: var(--space-5);
+}
+
+.report-entry .report-entry-file,
+.report-entry .report-entry-example,
+.report-entry .report-entry-language {
+  box-sizing: border-box;
+  min-height: var(--tap-target);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: var(--rule);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.report-entry .report-entry-language {
+  padding-inline: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.report-entry .report-entry-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  background: var(--accent);
+  font-weight: 650;
+}
+
+.report-entry-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.report-entry .report-entry-file:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.report-entry .report-entry-example:hover {
+  background: var(--paper);
+}
+
+.report-entry .report-entry-file:focus-within,
+.report-entry .report-entry-example:focus-visible,
+.report-entry .report-entry-language:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.report-entry-progress {
+  width: calc(var(--space-8) * 3);
+  height: var(--space-1);
+  margin-block-start: var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+}
+
+.report-entry-progress::after {
+  display: block;
+  width: var(--space-8);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .report-entry-progress::after {
+    animation: report-entry-loading 900ms ease-in-out infinite alternate;
+  }
+}
+
+@keyframes report-entry-loading {
+  to { transform: translateX(calc(var(--space-8) * 2)); }
+}

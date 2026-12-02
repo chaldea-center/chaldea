@@ -697,12 +697,7 @@ class ImportHttpPageState extends State<ImportHttpPage> {
               child: Text(S.current.statistics_title),
             ),
             FilledButton.tonal(
-              onPressed: mstData == null
-                  ? null
-                  : () async {
-                      final region = await getDecidedRegion();
-                      router.pushPage(FgoAnnualReportPage(mstData: mstData!, region: region, serverTime: serverTime));
-                    },
+              onPressed: mstData == null ? null : _openReport,
               child: Text(Language.isZH ? '统计报告' : 'Report'),
             ),
             FilledButton.tonal(
@@ -713,6 +708,34 @@ class ImportHttpPageState extends State<ImportHttpPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _openReport() async {
+    final data = mstData;
+    if (data == null) return;
+    final bool? web = FgoAnnualReportPage.supportsWebReport
+        ? await showDialog<bool>(
+            context: context,
+            useRootNavigator: false,
+            builder: (context) => SimpleDialog(
+              title: Text(S.current.chaldea_report_title),
+              children: [
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(Language.isZH ? '旧版报告' : 'Classic report'),
+                ),
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(Language.isZH ? '新版报告' : 'New report'),
+                ),
+              ],
+            ),
+          )
+        : false;
+    if (!mounted || web == null || !identical(data, mstData)) return;
+    final region = await getDecidedRegion();
+    if (!mounted || !identical(data, mstData)) return;
+    router.pushPage(FgoAnnualReportPage(mstData: data, region: region, serverTime: serverTime, web: web));
   }
 
   Widget buildStatDialog(BuildContext context, MasterDataManager _mstData) {

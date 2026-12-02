@@ -590,7 +590,7 @@ extension SvtClassX on SvtClass {
 
   String icon(int svtRarity) => clsIcon(value, svtRarity, iconId);
 
-  static String clsIcon(int clsId, int svtRarity, [int? iconId]) {
+  static String clsIcon(int clsId, int svtRarity, [int? iconId, String? assetHost]) {
     if (clsId >= SvtClass.grandSaber.value && clsId <= SvtClass.grandBerserker.value) {
       if (!db.gameData.grandGraphDetails.values.any((e) => e.grandClassId == clsId)) {
         return 'https://static.atlasacademy.io/file/aa-fgo-extract-jp/GrandServantList/DownloadGrandServantListAtlas1/'
@@ -606,7 +606,7 @@ extension SvtClassX on SvtClass {
       iconId = 12;
       rarity = 2;
     }
-    return Atlas.asset('ClassIcons/class${rarity}_${iconId ?? 12}.png');
+    return Atlas.asset('ClassIcons/class${rarity}_${iconId ?? 12}.png', Region.jp, assetHost);
   }
 
   static void routeTo(int id) {

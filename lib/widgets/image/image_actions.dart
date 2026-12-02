@@ -55,6 +55,12 @@ class ImageActions {
     } catch (e) {
       //
     }
+    final imageFormat = data == null ? null : img_util.findFormatForData(data);
+    final imageMeta = [
+      if (image != null) 'Size ${image.width}×${image.height}',
+      if (imageFormat != null && imageFormat != img_util.ImageFormat.invalid) imageFormat.name.toUpperCase(),
+      if (data != null) formatBytes(data.length),
+    ].join(' · ');
     // Built-in sheet + DraggableScrollableSheet.
     //
     // The sheet-level drag gesture always loses the gesture arena to any
@@ -82,7 +88,7 @@ class ImageActions {
                 ),
               ),
             ),
-          if (image != null) ListTile(dense: true, title: Text('Size ${image.width}×${image.height}')),
+          if (imageMeta.isNotEmpty) ListTile(dense: true, title: Text(imageMeta)),
           if (url != null)
             ListTile(
               dense: true,

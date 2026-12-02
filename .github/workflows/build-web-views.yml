@@ -1,0 +1,50 @@
+name: Build Web views
+
+on:
+  workflow_call:
+    inputs:
+      verify:
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web_views
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: web_views/.nvmrc
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: web_views/package.json
+
+      - name: Install Web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Web views
+        if: inputs.verify
+        run: |
+          pnpm run lint
+          pnpm run typecheck
+          node --test tests/report-share.test.mjs
+
+      - name: Build Web views
+        run: pnpm run build
+
+      - name: Upload bundled report
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-report-html
+          path: res/web/chaldea-report.html
+          if-no-files-found: error

@@ -73,6 +73,10 @@ class MethodChannelChaldea {
     return null;
   }
 
+  static Future<void> setMacOSWebViewPageZoom(int webViewIdentifier, double zoom) {
+    return kMethodChannel.invokeMethod<void>('setWebViewPageZoom', {'id': webViewIdentifier, 'zoom': zoom});
+  }
+
   /// Reads the manifest declaration, user grant and manufacturer without prompting.
   static Future<InstallCapability?> getInstallCapability() async {
     assert(PlatformU.isAndroid);

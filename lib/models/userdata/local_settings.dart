@@ -500,6 +500,7 @@ class DisplaySettings {
   int? splitMasterRatio;
 
   bool showAccountAtHome;
+  String? chaldeaReportLayout;
 
   SvtListClassFilterStyle classFilterStyle;
 
@@ -535,6 +536,7 @@ class DisplaySettings {
     this.enableSplitView = true,
     this.splitMasterRatio,
     this.showAccountAtHome = true,
+    this.chaldeaReportLayout,
     this.classFilterStyle = SvtListClassFilterStyle.auto,
     this.svtPlanInputMode = SvtPlanInputMode.dropdown,
     this.autoTurnOnPlanNotReach = false,

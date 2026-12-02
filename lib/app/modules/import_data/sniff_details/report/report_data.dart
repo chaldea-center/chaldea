@@ -3,17 +3,26 @@ import 'package:chaldea/app/faker/runtime.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/gamedata/mst_data.dart';
 import 'package:chaldea/models/models.dart';
-import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/utils/utils.dart';
 
 typedef UserQuestStat = ({UserQuestEntity userQuest, Quest quest, int count});
 
-enum ErrorType { appVer, gameData, gacha, shop }
+enum ErrorType { appVer, gameData, gacha, shop, unknownGacha }
 
 class ErrorDetail {
   final ErrorType type;
-  final String message;
-  ErrorDetail(this.type, this.message);
+  final String? requiredAppVer;
+  final int? dataTimestamp;
+
+  const ErrorDetail(this.type, {this.requiredAppVer, this.dataTimestamp});
+
+  String get message => switch (type) {
+    .appVer => S.current.chaldea_report_warning_app_version(requiredAppVer!),
+    .gameData => S.current.chaldea_report_warning_game_data(dataTimestamp!.sec2date().toDateString()),
+    .gacha => S.current.chaldea_report_warning_gacha,
+    .shop => S.current.chaldea_report_warning_shop,
+    .unknownGacha => S.current.chaldea_report_warning_unknown_gacha,
+  };
 }
 
 class FgoAnnualReportData {
@@ -56,7 +65,8 @@ class FgoAnnualReportData {
   Map<int, MstShop> mstShops = {};
   Map<int, UserGachaEntity> userStoneGachas = {};
   List<UserGachaEntity> luckyBagGachas = [];
-  bool hasUnknownGacha = false;
+  bool get hasSummonData =>
+      userStoneGachas.isNotEmpty || mstGachas.isNotEmpty || !errors.any((error) => error.type == .gacha);
   int summonSsrCount = 0;
   int summonPullCount = 0;
   double summonSsrRate = 0; // 0~100, or NaN
@@ -95,6 +105,18 @@ class FgoAnnualReportData {
     //
   });
 
+  static List<String> blockingReasons(Region? reportRegion) {
+    final filters = db.settings.filters;
+    final gameData = db.gameData;
+    return [
+      if (filters.removeOldDataRegion != null || gameData.removeOldDataRegion != null)
+        S.current.chaldea_report_blocked_old_data,
+      if (gameData.spoilerRegion?.isJP == false ||
+          (reportRegion != null && !filters.spoilerRegion.isJP && filters.spoilerRegion != reportRegion))
+        S.current.chaldea_report_blocked_unreleased_data,
+    ];
+  }
+
   static Future<FgoAnnualReportData> parse({
     FakerRuntime? runtime,
     required MasterDataManager mstData,
@@ -111,20 +133,15 @@ class FgoAnnualReportData {
     );
     final dataRequiredAppVer = db.runtimeData.dataRequiredAppVer;
     if (dataRequiredAppVer != null) {
-      report.errors.add(
-        ErrorDetail(.appVer, S.current.error_required_app_version(dataRequiredAppVer.versionString, '')),
-      );
+      report.errors.add(ErrorDetail(.appVer, requiredAppVer: dataRequiredAppVer.versionString));
     }
     final upgradableDataVersion = db.runtimeData.upgradableDataVersion;
+    final installedTimestamp = db.gameData.version.timestamp;
     if (upgradableDataVersion != null &&
-        upgradableDataVersion.timestamp > db.gameData.version.timestamp &&
-        upgradableDataVersion.timestamp > DateTime.now().timestamp - 7 * kSecsPerDay) {
-      report.errors.add(
-        ErrorDetail(
-          .gameData,
-          '${S.current.gamedata}(${db.gameData.version.dateTime.toDateString()}) ${S.current.outdated}: ${S.current.settings_general}->${S.current.gamedata}->${S.current.update}',
-        ),
-      );
+        upgradableDataVersion.timestamp > installedTimestamp &&
+        (upgradableDataVersion.timestamp > DateTime.now().timestamp - 7 * kSecsPerDay ||
+            upgradableDataVersion.timestamp > installedTimestamp + 10 * kSecsPerDay)) {
+      report.errors.add(ErrorDetail(.gameData, dataTimestamp: installedTimestamp));
     }
 
     report.totalLogin = mstData.userLogin.first.totalLoginCount;
@@ -213,12 +230,7 @@ class FgoAnnualReportData {
     final _extraGachas = await AtlasApi.rawGachasExtra(region: region, expireAfter: expireAfter);
     print('_rawGachas=${_rawGachas?.length}, _extraGachas=${_extraGachas?.length}');
     if (_rawGachas == null || _extraGachas == null) {
-      report.errors.add(
-        ErrorDetail(
-          .gacha,
-          Language.isZH ? '卡池数据下载失败，卡池统计结果不准确' : 'Gacha data download failed, gacha statistics may be incorrect',
-        ),
-      );
+      report.errors.add(const ErrorDetail(.gacha));
     }
 
     report.mstGachas = {
@@ -227,29 +239,24 @@ class FgoAnnualReportData {
 
     final _shops = await AtlasApi.rawShops(region: region, expireAfter: expireAfter);
     if (_shops == null) {
-      report.errors.add(
-        ErrorDetail(
-          .shop,
-          Language.isZH
-              ? '商店数据下载失败，无记名灵基统计可能不准确'
-              : 'Shop data download failed, Unregistered Spirit Origin data may be incorrect',
-        ),
-      );
+      report.errors.add(const ErrorDetail(.shop));
     } else {
       report.mstShops = {for (final shop in _shops) shop.id: shop};
     }
 
+    var hasUnknownGacha = false;
     for (final userGacha in mstData.userGacha) {
       final gacha = report.mstGachas[userGacha.gachaId];
       if (gacha != null && gacha.isFpGacha) continue; // skip FP summon
       if (userGacha.gachaId < 100) continue;
-      if (gacha == null) report.hasUnknownGacha = true;
+      if (gacha == null) hasUnknownGacha = true;
       report.userStoneGachas[userGacha.gachaId] = userGacha;
       if (gacha != null && gacha.isLuckyBag) {
         report.luckyBagGachas.add(userGacha);
       }
       report.summonPullCount += userGacha.num;
     }
+    if (hasUnknownGacha) report.errors.add(const ErrorDetail(.unknownGacha));
 
     final _userGachas = report.userStoneGachas.values.toList();
     _userGachas.sort2((e) => -e.num);

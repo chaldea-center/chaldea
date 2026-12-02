@@ -1,0 +1,246 @@
+/* Reading order and emphasis for the complete report. */
+.report-root .section-head {
+  align-items: center;
+  margin-block-end: var(--space-4);
+}
+
+.report-root .section-head h2 {
+  gap: var(--space-2);
+  font-size: var(--text-section);
+}
+
+.report-root .data-subhead {
+  margin-block: var(--space-4) var(--space-2);
+  font-size: var(--text-label);
+}
+
+.report-root .pool-group .data-subhead {
+  margin-block: 0 var(--space-2);
+  padding: 0;
+  border: 0;
+}
+
+.collection-summary > :first-child,
+.bond-summary > :first-child {
+  margin-block-start: 0;
+}
+
+.collection-summary > :last-child,
+.bond-summary > :last-child {
+  margin-block-end: 0;
+}
+
+.report-root .stat {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-1);
+  color: var(--muted);
+}
+
+.report-root .stat > span {
+  font: 500 var(--text-sm)/var(--leading-heading) var(--body);
+}
+
+.owner-leaf .stats {
+  grid-template-columns: repeat(3,minmax(min-content,1fr));
+}
+
+.owner-leaf .stat {
+  align-items: center;
+}
+
+.report-root .report-milestones dt,
+.report-root .quest .roles,
+.report-root .resource-totals thead th {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.report-root .report-milestones .report-value {
+  font-size: var(--report-type-18-2-25);
+}
+
+.report-root .stat strong,
+.report-root .report-milestones .report-primary-value {
+  font-size: var(--report-type-26-3-38);
+}
+
+.report-root .stat strong,
+.report-root .report-milestones .report-value,
+.report-root .servant-label .meta strong,
+.report-root .resource-totals td:last-child {
+  color: var(--ink);
+}
+
+.report-root .summon-rate dd {
+  font-family: var(--stat-digits);
+}
+
+.report-root .summon-totals {
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-top: var(--rule);
+}
+
+.report-root .report-milestones > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.report-root .report-milestones dt {
+  flex: 1;
+}
+
+.report-root .bond-milestones {
+  /* SnapDOM fixes the rendered height, so a new flex row would overlap the progress bar. */
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min-content,1fr);
+}
+
+.report-root .summon-totals > div {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+.report-root .bond-milestones dd,
+.report-root .summon-totals dd {
+  white-space: nowrap;
+}
+
+.report-root .rarity {
+  gap: var(--space-2);
+}
+
+.report-root .rarity .track {
+  height: var(--space-1);
+  border-radius: 0;
+}
+
+.report-root .rarity-label > span:first-child {
+  color: var(--muted);
+}
+
+.report-root .collection-overview .class-pie {
+  margin-block-start: 0;
+}
+
+.report-root .pool-count small {
+  font-size: var(--text-xs);
+}
+
+.report-root .stat strong small {
+  font-size: var(--text-sm);
+}
+
+.report-root .photo-leaf .block {
+  padding-block: 0;
+  border: 0;
+}
+
+.report-root .photo-leaf .servant-label {
+  gap: var(--space-1);
+}
+
+/* Collection columns are narrow both on phones and inside a tablet spread. */
+@media (max-width: 980px) {
+  .report-root .collection-overview {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .collection-overview > div + div {
+    display: contents;
+  }
+
+  .collection-overview > div:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .collection-overview > div + div > * {
+    grid-column: 2;
+    margin-block: 0;
+  }
+
+  .collection-overview .by-rarity {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    column-gap: var(--space-4);
+  }
+
+  .collection-overview > div + div > .data-subhead,
+  .collection-overview > div + div > .by-rarity {
+    grid-column: 1/-1;
+  }
+}
+
+@media (min-width: 701px) {
+  .issue-features > :only-child,
+  .observatory > :only-child,
+  .album-statistics > :only-child {
+    grid-column: 1/-1;
+  }
+
+  .album-statistics .block,
+  .issue-columns .block {
+    height: 100%;
+  }
+
+  .album-statistics {
+    grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr);
+  }
+
+  .album-bonds .block {
+    display: grid;
+    grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr);
+    column-gap: var(--gutter);
+    align-content: start;
+    align-items: start;
+  }
+
+  .album-bonds .block > * {
+    grid-column: 1;
+  }
+
+  .album-bonds .section-head {
+    grid-column: 1/-1;
+  }
+
+  .album-bonds .bond-summary {
+    grid-row: 2;
+  }
+
+  .album-bonds .block > .album-years {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  /* Let the left column size a single plot row. Multirow plots keep their own height. */
+  .album-bonds .fit-bond-summary {
+    position: relative;
+    align-self: stretch;
+    min-block-size: calc(2 * var(--space-10) + var(--space-5));
+  }
+
+  .album-bonds .fit-bond-summary svg {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+  }
+}
+
+@media (max-width: 700px) {
+  .report-root .stat > span,
+  .report-root .identity .minor,
+  .report-root header .masthead-type span {
+    font-size: var(--text-xs);
+  }
+
+  .report-root .summon-totals {
+    gap: var(--space-2);
+  }
+}

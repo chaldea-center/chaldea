@@ -1,0 +1,20 @@
+{
+  "items": {
+    "lantern": 1000,
+    "greatLantern": 1001,
+    "grail": 7999,
+    "crystal": 6999,
+    "svtAnonymous": 17
+  },
+  "classes": {
+    "saber": 1,
+    "archer": 2,
+    "lancer": 3,
+    "rider": 4,
+    "caster": 5,
+    "assassin": 6,
+    "berserker": 7,
+    "EXTRA1": 1004,
+    "EXTRA2": 1005
+  }
+}

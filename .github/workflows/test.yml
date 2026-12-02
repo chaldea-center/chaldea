@@ -8,12 +8,22 @@ on:
     - cron: "0 16 * * 6"
 
 jobs:
+  build-web-views:
+    uses: ./.github/workflows/build-web-views.yml
+
   test:
     name: Test on linux
+    needs: build-web-views
     runs-on: ubuntu-latest
     steps:
       - name: Checkout chaldea code
         uses: actions/checkout@v6
+
+      - name: Download bundled report
+        uses: actions/download-artifact@v8
+        with:
+          name: web-report-html
+          path: res/web
 
       - uses: subosito/flutter-action@v2
         with:

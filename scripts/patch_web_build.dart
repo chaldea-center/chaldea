@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'report_share_pages.dart';
+
 const _buildDir = 'build/web';
 
 class _FileInfo {
@@ -27,7 +29,12 @@ class _FileInfo {
   }
 }
 
-void main() {
+void main(List<String> args) {
+  if (args.length == 1 && args.single == '--prepare-report-share-pages') {
+    ReportSharePages.prepare();
+    return;
+  }
+
   // if any library uses differ loading... wtf
 
   final mainJs = _FileInfo('main.dart.js'),

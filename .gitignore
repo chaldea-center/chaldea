@@ -3,6 +3,7 @@
 lib/test.dart
 /adb
 .cookies/
+/res/web/*.html
 
 # Miscellaneous
 *.class

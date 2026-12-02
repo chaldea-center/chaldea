@@ -1,5 +1,7 @@
 import Cocoa
 import FlutterMacOS
+import WebKit
+import webview_flutter_wkwebview
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
@@ -35,6 +37,22 @@ class MainFlutterWindow: NSWindow {
               result(true);
             }
             break
+          case "setWebViewPageZoom":
+            guard let arguments = call.arguments as? [String: Any],
+                  let identifier = arguments["id"] as? Int64,
+                  let zoom = arguments["zoom"] as? Double,
+                  zoom.isFinite, zoom > 0, zoom <= 1 else {
+              result(FlutterError(code: "invalid_page_zoom", message: "Invalid WebView identifier or zoom", details: nil))
+              return
+            }
+            guard let webView = FWFWebViewFlutterWKWebViewExternalAPI.webView(
+              forIdentifier: identifier, withPluginRegistry: controller
+            ) else {
+              result(FlutterError(code: "web_view_unavailable", message: "WKWebView was not found", details: nil))
+              return
+            }
+            webView.pageZoom = CGFloat(zoom)
+            result(nil)
           default:
             result(FlutterMethodNotImplemented)
       }
