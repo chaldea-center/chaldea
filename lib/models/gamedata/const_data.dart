@@ -1635,3 +1635,6 @@ const kFuncValPercentType = <FuncType, int>{
   FuncType.gainHpPer: 10,
   FuncType.qpDropUp: 10,
 };
+
+const kCoinMaxOutCutoff = 900;
+const kCoinHighCutOff = 540;

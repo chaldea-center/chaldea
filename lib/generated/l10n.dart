@@ -2136,6 +2136,31 @@ class S {
     return Intl.message('Clear Data', name: 'clear_data', desc: '', locale: localeName, args: []);
   }
 
+  /// `Coins`
+  String get coin_chart_coin_per_servant {
+    return Intl.message('Coins', name: 'coin_chart_coin_per_servant', desc: '', locale: localeName, args: []);
+  }
+
+  /// `After 9th Anni`
+  String get coin_chart_new {
+    return Intl.message('After 9th Anni', name: 'coin_chart_new', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Before 9th Anni`
+  String get coin_chart_old {
+    return Intl.message('Before 9th Anni', name: 'coin_chart_old', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Copies`
+  String get coin_chart_svt_obtain_count {
+    return Intl.message('Copies', name: 'coin_chart_svt_obtain_count', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Obtainable Coin Chart`
+  String get coin_chart_title {
+    return Intl.message('Obtainable Coin Chart', name: 'coin_chart_title', desc: '', locale: localeName, args: []);
+  }
+
   /// `Summon Coins`
   String get coin_summon_num {
     return Intl.message('Summon Coins', name: 'coin_summon_num', desc: '', locale: localeName, args: []);

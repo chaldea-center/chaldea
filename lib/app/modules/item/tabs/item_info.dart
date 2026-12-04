@@ -252,11 +252,12 @@ class _ItemInfoTabState extends State<ItemInfoTab> {
             isHeader: true,
             child: Text.rich(
               TextSpan(
-                text: 'coins/NP & NP range',
+                text: S.current.coin_chart_title,
+                style: const TextStyle(fontWeight: FontWeight.bold),
                 children: [
                   const TextSpan(text: ': '),
                   TextSpan(
-                    text: 'NEW(≥9th)',
+                    text: S.current.coin_chart_new,
                     style: _useNewBondCoinRewards ? TextStyle(color: Theme.of(context).colorScheme.primary) : null,
                     recognizer: TapGestureRecognizer()
                       ..onTap = () {
@@ -265,9 +266,9 @@ class _ItemInfoTabState extends State<ItemInfoTab> {
                         });
                       },
                   ),
-                  const TextSpan(text: '/'),
+                  const TextSpan(text: ' / '),
                   TextSpan(
-                    text: 'OLD',
+                    text: S.current.coin_chart_old,
                     style: !_useNewBondCoinRewards ? TextStyle(color: Theme.of(context).colorScheme.primary) : null,
                     recognizer: TapGestureRecognizer()
                       ..onTap = () {
@@ -286,32 +287,35 @@ class _ItemInfoTabState extends State<ItemInfoTab> {
       SizedBox(
         height: 36,
         child: CustomTableRow.fromChildren(
-          children: List.generate(
-            validSummonCoins.length,
-            (index) => InkWell(
-              onTap: () {
-                setState(() {
-                  _summonCoin = validSummonCoins[index];
-                });
-              },
-              child: SizedBox.expand(
-                child: Center(
-                  child: AutoSizeText(
-                    '${validSummonCoins[index]}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: _summonCoin == validSummonCoins[index] ? Theme.of(context).colorScheme.error : null,
-                      fontWeight: _summonCoin == validSummonCoins[index] ? FontWeight.bold : null,
-                      decoration: svtCoinOwner?.coin?.summonNum == validSummonCoins[index]
-                          ? TextDecoration.underline
-                          : null,
+          children: [
+            AutoSizeText(S.current.coin_chart_coin_per_servant),
+            ...List.generate(
+              validSummonCoins.length,
+              (index) => InkWell(
+                onTap: () {
+                  setState(() {
+                    _summonCoin = validSummonCoins[index];
+                  });
+                },
+                child: SizedBox.expand(
+                  child: Center(
+                    child: AutoSizeText(
+                      '${validSummonCoins[index]}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: _summonCoin == validSummonCoins[index] ? Theme.of(context).colorScheme.error : null,
+                        fontWeight: _summonCoin == validSummonCoins[index] ? FontWeight.bold : null,
+                        decoration: svtCoinOwner?.coin?.summonNum == validSummonCoins[index]
+                            ? TextDecoration.underline
+                            : null,
+                      ),
+                      maxLines: 1,
                     ),
-                    maxLines: 1,
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
       SizedBox(
@@ -319,8 +323,8 @@ class _ItemInfoTabState extends State<ItemInfoTab> {
         child: CustomTableRow.fromChildren(
           defaults: TableCellData(padding: const EdgeInsets.symmetric(vertical: 4)),
           children: [
-            const Text('Range'),
-            ...List.generate(6, (index) {
+            AutoSizeText(S.current.coin_chart_svt_obtain_count),
+            ...List.generate(7, (index) {
               int baseNp = 1 + 5 * (index + max(0, _offsetNp));
               return InkWell(
                 onTap: () {
@@ -361,9 +365,9 @@ class _ItemInfoTabState extends State<ItemInfoTab> {
             int coins = Maths.sum(bondCoins.sublist(0, index)) + (np + _baseNp - 1) * _summonCoin;
             return TableCellData(
               text: coins.toString(),
-              style: coins > 660
+              style: coins > kCoinMaxOutCutoff
                   ? TextStyle(color: Theme.of(context).hintColor, fontStyle: FontStyle.italic)
-                  : coins > 480
+                  : coins > kCoinHighCutOff
                   ? const TextStyle(fontWeight: FontWeight.w300)
                   : const TextStyle(fontWeight: FontWeight.bold),
               maxLines: 1,
