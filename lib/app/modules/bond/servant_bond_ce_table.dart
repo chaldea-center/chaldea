@@ -10,6 +10,9 @@ import 'package:chaldea/models/models.dart';
 import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
+import '../common/filter_group.dart';
+import 'bond_rules.dart';
+
 class ServantBondCETableTab extends StatefulWidget {
   final List<Servant> initialSvts;
   const ServantBondCETableTab({super.key, this.initialSvts = const []});
@@ -24,7 +27,11 @@ class _ServantBondCETableTabState extends State<ServantBondCETableTab> with Auto
     _ServantWrap(), // An empty _ServantWrap is a selection placeholder.
   ];
   late List<CraftEssence> bondCEs;
+  final List<CraftEssence> _classBondCEs = [];
+  bool _classBondCEsExpanded = true;
   final hovered = ValueNotifier<String?>(null);
+  Region? _region;
+  bool _useCostumeTraitForRegion = true;
 
   @override
   bool get wantKeepAlive => true;
@@ -37,7 +44,14 @@ class _ServantBondCETableTabState extends State<ServantBondCETableTab> with Auto
   @override
   void initState() {
     super.initState();
-    bondCEs = _getBondCraftEssences();
+    bondCEs = [];
+    for (final ce in _getBondCraftEssences()) {
+      if (_isClassBondCE(ce)) {
+        _classBondCEs.add(ce);
+      } else {
+        bondCEs.add(ce);
+      }
+    }
   }
 
   @override
@@ -75,8 +89,24 @@ class _ServantBondCETableTabState extends State<ServantBondCETableTab> with Auto
     return ces;
   }
 
-  Set<int> _getSvtAllLimits(Servant svt) {
-    return {...range(5), ...svt.costume.keys, ...svt.ascensionAdd.individuality2.all.keys};
+  bool _isClassBondCE(CraftEssence ce) {
+    final functions = ce
+        .getActivatedSkills(true)
+        .values
+        .expand((skills) => skills)
+        .expand((skill) => skill.functions)
+        .where(
+          (func) =>
+              func.funcType == FuncType.servantFriendshipUp &&
+              (func.svals.firstOrNull?.EventId ?? 0) == 0 &&
+              (func.svals.firstOrNull?.RateCount ?? 0) > 0,
+        )
+        .toList();
+    return functions.isNotEmpty &&
+        functions.every((func) {
+          final groups = func.getResultTvalsList();
+          return groups.isNotEmpty && groups.every((traits) => traits.length == 1 && Trait.isSvtClass(traits.single));
+        });
   }
 
   Map<int, bool> _svtMatchesCE(_ServantWrap svtWrap, CraftEssence ce) {
@@ -97,8 +127,21 @@ class _ServantBondCETableTabState extends State<ServantBondCETableTab> with Auto
 
     _matchCache[cacheKey] = {};
 
-    for (final limit in _getSvtAllLimits(svt)) {
-      final svtIndivs = svt.getIndividuality(0, limit);
+    final releasedCostumes = BondReleaseRules.releasedCostumeIds(_region);
+    for (final limit in BondReleaseRules.ascensionLimits(svt, releasedCostumes)) {
+      final svtIndivs = BondReleaseRules.traits(svt, limit, 0, BondReleaseReference.jp);
+      final region = _region;
+      if (_useCostumeTraitForRegion &&
+          region != null &&
+          !region.isJP &&
+          svtIndivs.contains(Trait.hasCostume.value) &&
+          !db.gameData.mappingData.isSvtTraitRelease(
+            svtCollectionNo: svt.collectionNo,
+            trait: Trait.hasCostume.value,
+            region: region,
+          )) {
+        svtIndivs.remove(Trait.hasCostume.value);
+      }
 
       for (final skill in skills) {
         for (final func in skill.functions) {
@@ -140,10 +183,20 @@ class _ServantBondCETableTabState extends State<ServantBondCETableTab> with Auto
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    if (bondCEs.isEmpty) {
+    if (bondCEs.isEmpty && _classBondCEs.isEmpty) {
       return Center(child: Text(S.current.empty_hint));
     }
 
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: _buildTable()),
+        if (!db.curUser.region.isJP) ...[kDefaultDivider, _buildButtonBar()],
+      ],
+    );
+  }
+
+  Widget _buildTable() {
     final textHeights = <String, double>{};
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
@@ -168,17 +221,96 @@ class _ServantBondCETableTabState extends State<ServantBondCETableTab> with Auto
                   DataColumn2(fixedWidth: 60, label: _buildServantHeaderCell(index)),
               ],
               rows: [
-                for (final ce in bondCEs)
-                  DataRow2(
-                    specificRowHeight: _rowHeight(ce, textHeights),
-                    cells: [
-                      DataCell(_buildCECell(ce)),
-                      for (final svtWrap in selectedSvts) DataCell(_buildMatchCell(svtWrap, ce)),
-                    ],
-                  ),
+                for (final ce in bondCEs) _buildCERow(ce, textHeights),
+                if (_classBondCEs.isNotEmpty) ...[
+                  _buildClassBondRow(),
+                  if (_classBondCEsExpanded)
+                    for (final ce in _classBondCEs) _buildCERow(ce, textHeights),
+                ],
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  DataRow2 _buildCERow(CraftEssence ce, Map<String, double> textHeights) {
+    return DataRow2(
+      specificRowHeight: _rowHeight(ce, textHeights),
+      cells: [DataCell(_buildCECell(ce)), for (final svtWrap in selectedSvts) DataCell(_buildMatchCell(svtWrap, ce))],
+    );
+  }
+
+  DataRow2 _buildClassBondRow() {
+    final label = '${S.current.svt_class}\n${S.current.craft_essence_short} (${_classBondCEs.length})';
+    final style = Theme.of(context).textTheme.labelSmall!;
+    return DataRow2(
+      specificRowHeight: math.max(60, _textHeight(label, style, 56) + 24),
+      color: WidgetStatePropertyAll(Theme.of(context).colorScheme.surfaceContainerLow),
+      cells: [
+        DataCell(
+          Tooltip(
+            message: _classBondCEsExpanded ? S.current.collapse : S.current.expand,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () => setState(() => _classBondCEsExpanded = !_classBondCEsExpanded),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_classBondCEsExpanded ? Icons.expand_less : Icons.expand_more, size: 16),
+                    Text(label, textAlign: TextAlign.center, style: style),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        for (final _ in selectedSvts) const DataCell(SizedBox.shrink()),
+      ],
+    );
+  }
+
+  Widget _buildButtonBar() {
+    return SafeArea(
+      right: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        child: Wrap(
+          spacing: 2,
+          runSpacing: 0,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilterOption(
+              selected: _region == db.curUser.region,
+              value: _region,
+              child: Text(db.curUser.region.localName),
+              onChanged: (value) {
+                setState(() {
+                  _region = value ? db.curUser.region : null;
+                  _matchCache.clear();
+                });
+              },
+            ),
+            if (_region?.isJP == false)
+              FilterOption(
+                selected: _useCostumeTraitForRegion,
+                value: true,
+                child: Text('${S.current.costume}:${_region?.localName}'),
+                onChanged: (value) {
+                  setState(() {
+                    _useCostumeTraitForRegion = value;
+                    _matchCache.clear();
+                  });
+                },
+              ),
+          ],
         ),
       ),
     );
