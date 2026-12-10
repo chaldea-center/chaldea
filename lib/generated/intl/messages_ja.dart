@@ -119,6 +119,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "battle_command_card": MessageLookupByLibrary.simpleMessage("コマンドカード"),
     "battle_damage": MessageLookupByLibrary.simpleMessage("ダメージ"),
     "battle_death": MessageLookupByLibrary.simpleMessage("退場"),
+    "battle_defeated_fantasy_trees": MessageLookupByLibrary.simpleMessage("空想樹の撃破数"),
     "battle_edit_servant_option": MessageLookupByLibrary.simpleMessage("サーヴァントオプション調整"),
     "battle_enemy_remaining": MessageLookupByLibrary.simpleMessage("エネミーの残数"),
     "battle_first_card_bonus": MessageLookupByLibrary.simpleMessage("1stボーナス"),

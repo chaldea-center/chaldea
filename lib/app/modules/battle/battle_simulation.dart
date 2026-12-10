@@ -76,6 +76,7 @@ class _BattleSimulationPageState extends State<BattleSimulationPage> {
   }
 
   Future<void> _initBattle() async {
+    battleData.replayDataRecord.finalChapterRaidClearCount = widget.replayActions?.delegate?.finalChapterRaidClearCount;
     await battleData.recordError(
       save: false,
       action: 'battle_init',

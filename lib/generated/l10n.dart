@@ -1125,6 +1125,17 @@ class S {
     return Intl.message('Defeated', name: 'battle_death', desc: '', locale: localeName, args: []);
   }
 
+  /// `Defeated Fantasy Trees`
+  String get battle_defeated_fantasy_trees {
+    return Intl.message(
+      'Defeated Fantasy Trees',
+      name: 'battle_defeated_fantasy_trees',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
   /// `Edit Servant Option`
   String get battle_edit_servant_option {
     return Intl.message(

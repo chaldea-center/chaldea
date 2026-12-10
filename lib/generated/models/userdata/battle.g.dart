@@ -646,6 +646,7 @@ const _$SvtLvEnumMap = {SvtLv.maxLv: 'maxLv', SvtLv.lv90: 'lv90', SvtLv.lv100: '
 BattleReplayDelegateData _$BattleReplayDelegateDataFromJson(Map json) =>
     $checkedCreate('BattleReplayDelegateData', json, ($checkedConvert) {
       final val = BattleReplayDelegateData(
+        finalChapterRaidClearCount: $checkedConvert('finalChapterRaidClearCount', (v) => (v as num?)?.toInt()),
         actWeightSelections: $checkedConvert(
           'actWeightSelections',
           (v) => (v as List<dynamic>?)?.map((e) => (e as num?)?.toInt()).toList(),
@@ -681,6 +682,7 @@ BattleReplayDelegateData _$BattleReplayDelegateDataFromJson(Map json) =>
     });
 
 Map<String, dynamic> _$BattleReplayDelegateDataToJson(BattleReplayDelegateData instance) => <String, dynamic>{
+  'finalChapterRaidClearCount': ?instance.finalChapterRaidClearCount,
   'actWeightSelections': instance.actWeightSelections,
   'skillActSelectSelections': instance.skillActSelectSelections,
   'tdTypeChanges': instance.tdTypeChanges,

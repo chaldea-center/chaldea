@@ -291,6 +291,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "battle_damage_parameters": MessageLookupByLibrary.simpleMessage("Damage Parameters"),
     "battle_damage_rate": MessageLookupByLibrary.simpleMessage("Damage Rate"),
     "battle_death": MessageLookupByLibrary.simpleMessage("Defeated"),
+    "battle_defeated_fantasy_trees": MessageLookupByLibrary.simpleMessage("Defeated Fantasy Trees"),
     "battle_edit_servant_option": MessageLookupByLibrary.simpleMessage("Edit Servant Option"),
     "battle_enemy_remaining": MessageLookupByLibrary.simpleMessage("Enemy Remaining"),
     "battle_extra_rate": MessageLookupByLibrary.simpleMessage("Extra Damage Rate"),
