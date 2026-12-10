@@ -159,6 +159,7 @@
   "battle_damage_parameters": "伤害参数",
   "battle_damage_rate": "伤害倍率",
   "battle_death": "退场",
+  "battle_defeated_fantasy_trees": "已击倒空想树数量",
   "battle_edit_servant_option": "调整从者选项",
   "battle_enemy_remaining": "剩余敌人数",
   "battle_extra_rate": "Extra伤害系数",

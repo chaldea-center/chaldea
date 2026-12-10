@@ -265,6 +265,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "battle_damage_parameters": MessageLookupByLibrary.simpleMessage("伤害参数"),
     "battle_damage_rate": MessageLookupByLibrary.simpleMessage("伤害倍率"),
     "battle_death": MessageLookupByLibrary.simpleMessage("退场"),
+    "battle_defeated_fantasy_trees": MessageLookupByLibrary.simpleMessage("已击倒空想树数量"),
     "battle_edit_servant_option": MessageLookupByLibrary.simpleMessage("调整从者选项"),
     "battle_enemy_remaining": MessageLookupByLibrary.simpleMessage("剩余敌人数"),
     "battle_extra_rate": MessageLookupByLibrary.simpleMessage("Extra伤害系数"),
