@@ -367,11 +367,16 @@ class BattleData {
     await initActorSkills(enemies);
 
     if (options.simulateAi && isFinalChapterRaid) {
-      replayDataRecord.finalChapterRaidClearCount ??=
-          await FuncActSetSelector.showOptions(this, {
-            for (int count = 0; count <= 7; count++) count: '${S.current.battle_defeated_fantasy_trees}  $count',
-          }, showSkip: false) ??
-          0;
+      final clearCountOptions = {
+        for (int count = 0; count <= 7; count++) count: '${S.current.battle_defeated_fantasy_trees}  $count',
+      };
+      final clearCount = replayDataRecord.finalChapterRaidClearCount ??=
+          await FuncActSetSelector.showOptions(this, clearCountOptions, showSkip: false) ?? 0;
+      final message = FuncActSetSelector.describeSelection(clearCountOptions, clearCount);
+      if (message != null) {
+        battleLogger.action(message);
+        recorder.message(message, showIndicator: true);
+      }
     }
 
     // start wave
@@ -1005,8 +1010,18 @@ class BattleData {
         await withAction(() async {
           await _acquireTarget(null, skillIndex, skillInfo);
           recorder.skillActivation(this, null, skillIndex);
-          await skillInfo.activate(this);
-          recorder.skill(battleData: this, activator: null, skill: skillInfo, fromPlayer: true, uploadEligible: true);
+          final param = BattleSkillParams();
+          final recordIndex = recorder.records.length;
+          await skillInfo.activate(this, param: param);
+          recorder.skill(
+            battleData: this,
+            activator: null,
+            skill: skillInfo,
+            fromPlayer: true,
+            uploadEligible: true,
+            param: param,
+            index: recordIndex,
+          );
           await checkFinalChapterRaid2FieldAi();
         });
       },
@@ -1024,13 +1039,17 @@ class BattleData {
             ' - ${S.current.skill}: ${skill.lName.l}',
           );
           final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.custom, skillLv: skillLv);
-          await skillInfo.activate(this, activator: actor, defaultToPlayer: isAlly);
+          final param = BattleSkillParams();
+          final recordIndex = recorder.records.length;
+          await skillInfo.activate(this, activator: actor, defaultToPlayer: isAlly, param: param);
           recorder.skill(
             battleData: this,
             activator: actor,
             skill: skillInfo,
             fromPlayer: isAlly,
             uploadEligible: false,
+            param: param,
+            index: recordIndex,
           );
           await checkFinalChapterRaid2FieldAi();
         });

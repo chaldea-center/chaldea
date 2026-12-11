@@ -3,6 +3,7 @@ import 'package:chaldea/models/gamedata/individuality.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/utils/utils.dart';
 
+import '../utils/battle_logger.dart';
 import 'battle.dart';
 
 /// - currently only check mainAis
@@ -48,7 +49,8 @@ class FieldAiManager with _AiManagerBase {
             final skill = ai.aiAct.skill;
             if (skill == null) continue;
             final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.fieldAi, skillLv: ai.aiAct.skillLv ?? 1);
-            await skillInfo.activate(battleData, defaultToPlayer: true);
+            final param = BattleSkillParams();
+            await skillInfo.activate(battleData, defaultToPlayer: true, param: param);
             battleData.recorder.skill(
               prefix: 'FieldAI: ',
               battleData: battleData,
@@ -56,6 +58,7 @@ class FieldAiManager with _AiManagerBase {
               skill: skillInfo,
               fromPlayer: true,
               uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+              param: param,
             );
             break;
           }
@@ -76,7 +79,8 @@ class FieldAiManager with _AiManagerBase {
     final skill = await battleData.loadSkill(94152200 + clearCount);
     if (skill == null) return;
     final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.fieldAi, skillLv: 1);
-    await skillInfo.activate(battleData, defaultToPlayer: true);
+    final param = BattleSkillParams();
+    await skillInfo.activate(battleData, defaultToPlayer: true, param: param);
     battleData.recorder.skill(
       prefix: 'FieldAI: ',
       battleData: battleData,
@@ -84,6 +88,7 @@ class FieldAiManager with _AiManagerBase {
       skill: skillInfo,
       fromPlayer: true,
       uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+      param: param,
     );
   }
 
@@ -131,7 +136,8 @@ class SvtAiManager with _AiManagerBase {
         final skill = ai.aiAct.skill;
         if (skill == null) continue;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtAi, skillLv: ai.aiAct.skillLv ?? 1);
-        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false);
+        final param = BattleSkillParams();
+        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false, param: param);
         battleData.recorder.skill(
           prefix: 'SvtAI: ',
           battleData: battleData,
@@ -139,6 +145,7 @@ class SvtAiManager with _AiManagerBase {
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
           uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          param: param,
         );
         break;
       }
@@ -159,7 +166,8 @@ class SvtAiManager with _AiManagerBase {
         final skill = ai.aiAct.skill;
         if (skill == null) continue;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtAi, skillLv: ai.aiAct.skillLv ?? 1);
-        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false);
+        final param = BattleSkillParams();
+        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false, param: param);
         battleData.recorder.skill(
           prefix: 'SvtAI: ',
           battleData: battleData,
@@ -167,6 +175,7 @@ class SvtAiManager with _AiManagerBase {
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
           uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          param: param,
         );
         break;
       }
@@ -188,7 +197,8 @@ class SvtAiManager with _AiManagerBase {
         final skill = ai.aiAct.skill;
         if (skill == null) continue;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtAi, skillLv: ai.aiAct.skillLv ?? 1);
-        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false);
+        final param = BattleSkillParams();
+        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false, param: param);
         usedAiReactionTurnStart.add(ai.id);
         battleData.recorder.skill(
           prefix: 'SvtAI: ',
@@ -197,6 +207,7 @@ class SvtAiManager with _AiManagerBase {
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
           uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          param: param,
         );
         break;
       }
@@ -228,7 +239,14 @@ class SvtAiManager with _AiManagerBase {
         final skill = ai.aiAct.skill;
         if (skill == null) return;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtAi, skillLv: ai.aiAct.skillLv ?? 1);
-        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false, preferredEnemy: target);
+        final param = BattleSkillParams();
+        await skillInfo.activate(
+          battleData,
+          activator: actor,
+          defaultToPlayer: false,
+          preferredEnemy: target,
+          param: param,
+        );
         battleData.recorder.skill(
           prefix: 'SvtAI: ',
           battleData: battleData,
@@ -236,6 +254,7 @@ class SvtAiManager with _AiManagerBase {
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
           uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          param: param,
         );
         break;
       }
