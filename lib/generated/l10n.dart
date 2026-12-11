@@ -1833,6 +1833,11 @@ class S {
     return Intl.message('Favorite', name: 'chaldea_report_favorite', desc: '', locale: localeName, args: []);
   }
 
+  /// `Grand Graph`
+  String get chaldea_report_grand_graph {
+    return Intl.message('Grand Graph', name: 'chaldea_report_grand_graph', desc: '', locale: localeName, args: []);
+  }
+
   /// `Conclusion`
   String get chaldea_report_likely {
     return Intl.message('Conclusion', name: 'chaldea_report_likely', desc: '', locale: localeName, args: []);

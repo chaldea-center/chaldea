@@ -1,0 +1,43 @@
+.board > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.frame-outer-line {
+  fill: var(--paper);
+  stroke: var(--accent);
+  stroke-opacity: 0.55;
+  stroke-width: 1px;
+}
+
+.frame-inner-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.25;
+  stroke-width: 1px;
+}
+
+.number {
+  fill: var(--grand-text-ink, var(--grand-number-ink));
+  stroke: var(--grand-text-outline, var(--grand-number-outline));
+  stroke-width: var(--grand-text-outline-width, 2.5px);
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  font-family: system-ui, sans-serif;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat {
+  fill: var(--grand-text-ink, var(--grand-stat-ink));
+}
+
+.number-halo {
+  --grand-text-ink: var(--grand-number-halo);
+  --grand-text-outline: var(--grand-number-halo);
+  --grand-text-outline-width: 3.5px;
+
+  opacity: 0.62;
+}

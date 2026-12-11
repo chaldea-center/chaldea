@@ -425,6 +425,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "chaldea_report_copy_web_link": MessageLookupByLibrary.simpleMessage("Copy Web Link"),
     "chaldea_report_cur_year": m17,
     "chaldea_report_favorite": MessageLookupByLibrary.simpleMessage("Favorite"),
+    "chaldea_report_grand_graph": MessageLookupByLibrary.simpleMessage("Grand Graph"),
     "chaldea_report_likely": MessageLookupByLibrary.simpleMessage("Conclusion"),
     "chaldea_report_luck_grand_lucky": MessageLookupByLibrary.simpleMessage("Grand Gacha God"),
     "chaldea_report_luck_grand_lucky_desc": MessageLookupByLibrary.simpleMessage("You\'re the chosen one!"),

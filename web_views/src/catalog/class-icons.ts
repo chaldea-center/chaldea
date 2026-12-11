@@ -1,10 +1,16 @@
 import iconIds from './icon-ids.json';
 import type { Url } from '../types/common';
+import { AssetURL } from './asset-url';
 
 export class ClassIcons {
-  static icon(group: string): Url | undefined {
-    if (!Object.prototype.hasOwnProperty.call(iconIds.classes, group)) return undefined;
-    const iconId = iconIds.classes[group as keyof typeof iconIds.classes];
-    return `https://static.atlasacademy.io/JP/ClassIcons/class3_${iconId}.png`;
+  private static readonly names = new Map<number, string>(Object.entries(iconIds.classes).map(([name, id]) => [id, name]));
+
+  static name(classId: number): string {
+    return this.names.get(classId) ?? String(classId);
+  }
+
+  static icon(classId: number): Url | undefined {
+    if (!this.names.has(classId)) return undefined;
+    return AssetURL.classIcon(classId);
   }
 }

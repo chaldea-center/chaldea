@@ -6,6 +6,8 @@ import { ReportLayouts, type ReportLayout } from '../report/report-layout';
 import type { Language } from '../types/common';
 import { ReportText } from '../report/report-text';
 import { LocalizedName } from '../i18n/localized-name';
+import { AssetURL } from '../catalog/asset-url';
+import { ItemCatalog } from '../catalog/items';
 import { ReportAsset, ReportImage } from './report-image';
 
 interface ShellProps {
@@ -128,14 +130,16 @@ export class PageShell extends Component<ShellProps, { menu?: ShellMenu }> {
   }
 }
 
-type Motif = 'companion' | 'collection' | 'bond' | 'quest' | 'resource' | 'summon';
+type Motif = 'companion' | 'grand' | 'collection' | 'enhancement' | 'bond' | 'quest' | 'resource' | 'summon';
 
-export class Section extends Component<{ title: string; scope?: string; motif: Motif; children: ReactNode }> {
+export class Section extends Component<{ title: string; scope: string; motif: Motif; children: ReactNode }> {
   render() {
     const { title, scope, motif, children } = this.props;
     const paths: Record<Motif, string> = {
       companion: 'M6 3h9l-1 13H5z M4 7H2l1 12h10 M8 9l2-2 2 2-2 3z',
+      grand: 'M4.5 13.5 2 6l4.5 3L10 4l3.5 5L18 6l-2.5 7.5z M5 16.5h10',
       collection: 'M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12',
+      enhancement: 'M6.5 13.5 15 5l3-1-1 3-8.5 8.5 M5 12l5 5 M6.5 13.5 3 17l2 2 3.5-3.5 M3.5 9V3m-2 2 2-2 2 2',
       bond: 'M8 6l-2-2-4 4 5 5 5-5-2-2 M12 14l2 2 4-4-5-5-5 5 2 2',
       quest: 'M2 6l5-3 6 3 5-3v13l-5 2-6-3-5 3z M7 3v12m6-9v12',
       resource: 'M2 8l4-5h8l4 5-8 10z M2 8h16 M7 8l3 10 3-10-3-5z',
@@ -147,7 +151,7 @@ export class Section extends Component<{ title: string; scope?: string; motif: M
           <path d={paths[motif]} fill="none" stroke="currentColor" strokeWidth={1.3}
             strokeLinecap="round" strokeLinejoin="round" />
         </svg>{title}</h2>
-        {scope ? <small>{scope}</small> : null}
+        <small>{scope}</small>
       </div>
       {children}
     </section>;
@@ -165,15 +169,13 @@ export class Badge {
     if (!grade) return null;
     const name = grade === 'pride' ? { zh: '典位', zh_Hant: '典位', ja: '典位', en: 'Pride', ko: '전위' }
       : { zh: '开位', zh_Hant: '開位', ja: '開位', en: 'Cause', ko: '개위' };
-    const src = grade === 'pride' ? 'https://static.atlasacademy.io/JP/ClassIcons/icon_grade_2.png'
-      : 'https://static.atlasacademy.io/file/aa-fgo-extract-jp/Battle/Common/CommonUIAtlas/icon_grade_1.png';
-    return <ReportImage src={src} className="magus-grade" alt={name[text.language]} eager optional />;
+    return <ReportImage src={AssetURL.magusGrade(grade)} className="magus-grade" alt={name[text.language]} eager optional />;
   }
 
   static Roles({ roles, text, onPhoto }: { roles: readonly ('push' | 'favorite')[]; text: ReportText; onPhoto?: boolean }) {
     return <span className={`roles servant-roles${onPhoto ? ' roles-on-photo' : ''}`}>
       {roles.map((role) => <span className="role-tag" key={role}>
-        <ReportImage alt="" optional src={`https://static.atlasacademy.io/file/aa-fgo-extract-jp/Terminal/Info/CommonUIAtlas/icon_${role === 'push' ? 'push' : 'choice'}.png`} />
+        <ReportImage alt="" optional src={AssetURL.servantRole(role)} />
         {role === 'push' ? text.copy.chaldea_report_push : text.copy.chaldea_report_favorite}
       </span>)}
     </span>;
@@ -185,6 +187,12 @@ export class Hero extends Component<{ data: ChaldeaReport; text: ReportText; lay
     const { data, text, layout, compact } = this.props;
     const { master } = data;
     const profile = layout === 'companion-album' ? text.copy.report_profile_album : text.copy.report_profile;
+    const friendCode = /^(\d{0,3})([*∗]+)(\d{0,3})$/.exec(master.friendCodeMasked);
+    const currencies = [
+      ['stone', text.copy.report_master_stone],
+      ['summonTicket', text.copy.report_master_ticket],
+      ['quartzFragment', text.copy.report_master_fragment],
+    ] as const;
     return <section className={`hero${compact ? ' hero-compact' : ''}`}>
       <div className="figure-frame">
         {layout === 'chaldea-star-chart' && !compact ? <img className="chaldeas-sphere" src={sphere} alt="" /> : null}
@@ -193,16 +201,28 @@ export class Hero extends Component<{ data: ChaldeaReport; text: ReportText; lay
             className="master-figure" alt={master.name} eager key={`${master.figure}${master.face}${compact}`} />
         </div>
       </div>
-      <div className="identity">
+      <div className={friendCode ? 'identity has-friend-code' : 'identity'}>
         <p className="minor">{data.region.toUpperCase()} / {profile}</p>
         <div className="master-signature">
           <h1 className="master-name">{master.name || '–'}</h1>
           <Badge.Master grade={master.magusGrade} text={text} />
         </div>
+        {friendCode ? <p className="master-friend-code">
+          <span className="friend-code-label">ID</span>{' '}
+          <span className="friend-code-value">
+            {friendCode[1]}<span className="friend-code-mask">{friendCode[2].replaceAll('*', '∗')}</span>{friendCode[3]}
+          </span>
+        </p> : null}
         <dl className="master-facts">
           <div><dt>{text.copy.level}</dt><dd>Lv. {text.count(master.lv)}</dd></div>
           {master.createdAt ? <div><dt>{text.copy.date}</dt>
             <dd>{text.calendar.format(master.createdAt * 1000)}</dd></div> : null}
+        </dl>
+        <dl className={layout === 'companion-album' ? 'master-currencies' : 'master-currencies master-currencies-inline'}>
+          {currencies.map(([item, label]) => <div key={item}>
+            <dt><ReportImage className="currency-icon" src={ItemCatalog.icon(item)} alt={label} /></dt>
+            <dd>{text.count(master[item])}</dd>
+          </div>)}
         </dl>
       </div>
     </section>;
@@ -238,8 +258,6 @@ interface ServantRowProps {
 }
 
 export class RecordRow {
-  private static readonly poolBackground = 'https://assets.chaldea.center/images/summon_bg.jpg';
-
   static Title({ title, className = '', heading = false }: { title: string; className?: string; heading?: boolean }) {
     const Tag = heading ? 'h3' : 'p';
     const line = title.replace(/[\r\n\u2028\u2029]+/g, ' ').replace(/[ \t]+/g, ' ').trim();
@@ -265,10 +283,10 @@ export class RecordRow {
   }
 
   static Quest({ quest, label, failed, text }: { quest: ReportQuest; label: string; failed: boolean; text: ReportText }) {
-    const name = LocalizedName.resolve(quest.names, text.language) ?? quest.name;
+    const name = LocalizedName.resolve(quest.names, text.language) ?? String(quest.questId);
     return <div className="quest" data-route={`quest/${quest.questId}`}>
       <div className="thumb">
-        <ReportImage src={quest.spotImage} alt="" fallback="https://static.atlasacademy.io/file/aa-fgo-extract-jp/Battle/Common/CommonUIAtlas/img_arrow_under.png" />
+        <ReportImage src={quest.spotImage} alt="" fallback={AssetURL.battleCommon('img_arrow_under')} />
       </div>
       <div><small className="roles">{label}</small><RecordRow.Title title={name} /></div>
       <b className="count">{text.count(failed ? quest.failNum : quest.successNum)}<small className="report-unit">{text.copy.chaldea_report_times}</small></b>
@@ -278,13 +296,14 @@ export class RecordRow {
   static Pool({ pool, index, text, background = true }: { pool: ReportGacha; index: number; text: ReportText; background?: boolean }) {
     const range = pool.openedAt > 0 && pool.closedAt >= pool.openedAt
       ? text.calendarRange(pool.openedAt * 1000, pool.closedAt * 1000) : undefined;
-    const count = text.count(pool.num);
+    const banner = AssetURL.summonBanner(pool.imageId, text.region);
+    const count = text.count(pool.pulls);
     const countWidth = Math.max(30, count.length * 9);
     return <li data-route={`gacha/${pool.gachaId}`}>
-      <ReportAsset src={background ? RecordRow.poolBackground : undefined}>{(src) =>
+      <ReportAsset src={background ? AssetURL.summonBackground : undefined}>{(src) =>
         <div className={`banner-media${background ? ' has-banner-background' : ''}`}
           style={src ? { backgroundImage: `url("${src}")` } : undefined}>
-          <ReportImage src={pool.banner} alt="" eager />
+          <ReportImage src={banner} alt="" eager />
           <b className="pool-rank">{text.count(index + 1)}</b>
           <div className="pool-caption">
             <RecordRow.Title title={pool.name} className="pool-name" />

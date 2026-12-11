@@ -30,6 +30,8 @@ import '../bond_detail_page.dart';
 import '../quest_farming.dart';
 import 'details.dart';
 import 'report_data.dart';
+import 'report_grand_support.dart';
+import 'report_grand_support_board.dart';
 import 'report_share_codec.dart';
 import 'report_view_data.dart';
 import 'report_web_assets.dart';
@@ -44,6 +46,7 @@ class FgoAnnualReportPage extends StatefulWidget {
   final Region? region;
   final DateTime? serverTime;
   final bool web;
+  final bool showClassicGrandSupport;
 
   const FgoAnnualReportPage({
     super.key,
@@ -51,6 +54,7 @@ class FgoAnnualReportPage extends StatefulWidget {
     required this.region,
     this.serverTime,
     this.web = false,
+    this.showClassicGrandSupport = false,
   });
 
   static bool get supportsWebReport => PlatformU.isMobile || PlatformU.isMacOS;
@@ -180,8 +184,8 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
             if (loadError != null) errors.add(Text('${S.current.error}:\n$loadError'));
           }
           final w = constraints.maxWidth, h = constraints.maxHeight;
-          if (!widget.web && (w > 700 || w < 200 || h < 400)) {
-            errors.add(Text('${S.current.chaldea_report_window_size_warn}\nw=200~700,h≥400\n(w=$w,h=$h)'));
+          if (!widget.web && (w < 200 || h < 400)) {
+            errors.add(Text('${S.current.chaldea_report_window_size_warn}\nw≥200,h≥400\n(w=$w,h=$h)'));
           }
 
           final actions = [
@@ -227,9 +231,18 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
           if (!widget.web && errors.isEmpty && data != null) {
             hasData = true;
             body = SingleChildScrollView(
-              child: Screenshot(
-                controller: _screenshotController,
-                child: FgoAnnualReportRealPage(report: data),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1230),
+                  child: Screenshot(
+                    controller: _screenshotController,
+                    child: FgoAnnualReportRealPage(
+                      key: ObjectKey(data),
+                      report: data,
+                      showGrandSupport: widget.showClassicGrandSupport,
+                    ),
+                  ),
+                ),
               ),
             );
           } else {
@@ -331,7 +344,9 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
 
 class FgoAnnualReportRealPage extends StatefulWidget {
   final FgoAnnualReportData report;
-  const FgoAnnualReportRealPage({super.key, required this.report});
+  final bool showGrandSupport;
+
+  const FgoAnnualReportRealPage({super.key, required this.report, this.showGrandSupport = false});
 
   @override
   State<FgoAnnualReportRealPage> createState() => _FgoAnnualReportRealPageState();
@@ -340,6 +355,7 @@ class FgoAnnualReportRealPage extends StatefulWidget {
 class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
   late final report = widget.report;
   late final mstData = report.mstData;
+  late final grandSupports = ReportGrandSupport.fromData(report.grand);
 
   final options = ReportDisplayOptions();
 
@@ -393,23 +409,34 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _topTitle(),
-              _userInfoCard(),
-              ?_warningCard(report.errors),
-              ?_pushAndFavoriteSvts(),
-              if (report.hasSummonData) _gachaLuck(),
-              _svtCollectionStats(),
-              _bondCeStats(),
-              if (report.hasSummonData) ...[_gachaTopPulls(true), _gachaTopPulls(false)],
-              _topQuestRun(),
-              _miscTile(),
-              _finalMessage(),
+              _standardWidth(_topTitle()),
+              _standardWidth(_userInfoCard()),
+              if (_warningCard(report.errors) case final warnings?) _standardWidth(warnings),
+              if (_pushAndFavoriteSvts() case final companions?) _standardWidth(companions),
+              if (report.hasSummonData) _standardWidth(_gachaLuck()),
+              _standardWidth(_svtCollectionStats()),
+              if (widget.showGrandSupport && grandSupports.isNotEmpty)
+                ReportGrandSupportBoard(
+                  slots: grandSupports,
+                  region: report.region,
+                  pushUserSvtId: report.userGame.pushUserSvtId,
+                ),
+              _standardWidth(_bondCeStats()),
+              if (report.hasSummonData) ...[
+                _standardWidth(_gachaTopPulls(true)),
+                _standardWidth(_gachaTopPulls(false)),
+              ],
+              _standardWidth(_topQuestRun()),
+              _standardWidth(_miscTile()),
+              _standardWidth(_finalMessage()),
             ],
           ),
         ),
       ],
     );
   }
+
+  Widget _standardWidth(Widget child) => ConstrainedBox(constraints: const BoxConstraints(maxWidth: 668), child: child);
 
   Widget? _warningCard(List<ErrorDetail> errors) {
     final accuracy = <String>[];
@@ -453,7 +480,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
 
     final equipUrl = options.getMasterEquipImageUrl();
 
-    final magusGrade = report.mstData.magusGrade?.icon;
+    final magusGrade = report.magusGrade?.icon;
 
     return ReportCard(
       onTap: () async {
@@ -633,15 +660,10 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
 
   Widget? _pushAndFavoriteSvts() {
     List<Widget> cards = [];
-    final shownUserSvts = {
-      ?report.mstData.getUserSvt(report.userGame.pushUserSvtId),
-      ?report.mstData.getUserSvt(report.userGame.favoriteUserSvtId),
-    };
-    for (final userSvt in shownUserSvts) {
+    for (final (svt: userSvt, :collection) in report.companions) {
       final isPush = report.userGame.pushUserSvtId == userSvt.id;
       final isFavorite = report.userGame.favoriteUserSvtId == userSvt.id;
       final svt = userSvt.dbSvt;
-      final collection = mstData.userSvtCollection[userSvt.svtId];
 
       final dispLimitCount = userSvt.transformVal == 1
           ? userSvt.dispLimitCount2 ?? userSvt.dispLimitCount
@@ -675,7 +697,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
         rarityIcon;
 
         // class icon
-        bool isGrand = mstData.userSvtGrand.any((e) => e.userSvtId == userSvt.id);
+        final isGrand = report.grand.hasServant(userSvt.id);
         int clsIconRarity = rarity;
         if (userSvt.exceedCount > 0) clsIconRarity = max(clsIconRarity, 5);
         // if (!isGrand && clsIconRarity > 3) clsIconRarity = 3;
@@ -837,7 +859,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
                 ],
               ),
             ),
-            if (shownUserSvts.length == 1)
+            if (report.companions.length == 1)
               Expanded(
                 child: Column(
                   crossAxisAlignment: .start,
@@ -1208,12 +1230,12 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: '${report.summonSsrCount}',
+                      text: '${report.summonRateSsrCount}',
                       style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                       children: [if (gachaErrors.isNotEmpty) const TextSpan(text: '❓')],
                     ),
                     TextSpan(
-                      text: ' / ${report.summonPullCount} ${S.current.summon_pull_unit}',
+                      text: ' / ${report.summonRatePullCount} ${S.current.summon_pull_unit}',
                       style: TextStyle(color: _greyColor),
                     ),
                   ],
@@ -1232,7 +1254,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: '+${report.luckyBagGachas.length}',
+                        text: '+${report.luckyBagCount}',
                         style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                         children: [if (gachaErrors.isNotEmpty) const TextSpan(text: '❓')],
                       ),
@@ -1521,7 +1543,11 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
     // 圣晶石购入
     const largeFontSize = 18.0;
     final usedGreatLanternCount = report.usedGreatLanternCount + 2;
-    final ownGreatLanternCount = mstData.getItemOrSvtNum(Items.greatLanternId) + 3;
+    final ownGreatLanternCount = report.ownedItemCount(Items.greatLanternId) + 3;
+    final ownLanternCount = report.ownedItemCount(Items.lanternId);
+    final ownGrailCount = report.ownedItemCount(Items.grailId);
+    final ownCrystalCount = report.ownedItemCount(Items.crystalId);
+    final ownSvtAnonymousCount = report.ownedItemCount(Items.svtAnonymousId);
     return ReportCard(
       padding: .symmetric(vertical: 16),
       child: Column(
@@ -1547,7 +1573,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
                       style: const TextStyle(fontWeight: FontWeight.normal),
                     ),
                   TextSpan(
-                    text: ' +${report.mstData.getItemOrSvtNum(Items.lanternId)}',
+                    text: ' +$ownLanternCount',
                     style: TextStyle(color: _greyColor),
                   ),
                   if (ownGreatLanternCount > 0)
@@ -1557,7 +1583,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
                     ),
                   TextSpan(
                     text:
-                        '  =${report.usedLanternCount + usedGreatLanternCount + report.mstData.getItemOrSvtNum(Items.lanternId) + ownGreatLanternCount} ',
+                        '  =${report.usedLanternCount + usedGreatLanternCount + ownLanternCount + ownGreatLanternCount} ',
                     style: TextStyle(color: _greyColor),
                   ),
                 ],
@@ -1595,11 +1621,11 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
                   ),
                   TextSpan(
-                    text: ' +${report.mstData.getItemOrSvtNum(Items.grailId)} ',
+                    text: ' +$ownGrailCount ',
                     style: TextStyle(color: _greyColor),
                   ),
                   TextSpan(
-                    text: ' =${report.usedGrailCount + report.mstData.getItemOrSvtNum(Items.grailId)} ',
+                    text: ' =${report.usedGrailCount + ownGrailCount} ',
                     style: TextStyle(color: _greyColor),
                   ),
                 ],
@@ -1642,11 +1668,11 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: largeFontSize),
                   ),
                   TextSpan(
-                    text: ' +${report.mstData.getItemOrSvtNum(Items.crystalId)} ',
+                    text: ' +$ownCrystalCount ',
                     style: TextStyle(color: _greyColor),
                   ),
                   TextSpan(
-                    text: ' =${report.usedCrystalCount + report.mstData.getItemOrSvtNum(Items.crystalId)} ',
+                    text: ' =${report.usedCrystalCount + ownCrystalCount} ',
                     style: TextStyle(color: _greyColor),
                   ),
                 ],
@@ -1674,12 +1700,11 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
                     ),
                   ),
                   TextSpan(
-                    text: ' ×10 +${report.mstData.getItemOrSvtNum(Items.svtAnonymousId)} ',
+                    text: ' ×10 +$ownSvtAnonymousCount ',
                     style: TextStyle(color: _greyColor),
                   ),
                   TextSpan(
-                    text:
-                        ' =${report.usedSvtAnonymousCount * 10 + report.mstData.getItemOrSvtNum(Items.svtAnonymousId)} ',
+                    text: ' =${report.usedSvtAnonymousCount * 10 + ownSvtAnonymousCount} ',
                     style: TextStyle(color: _greyColor),
                   ),
                 ],

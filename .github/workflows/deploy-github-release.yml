@@ -127,6 +127,14 @@ jobs:
       - run: dart ./scripts/patch_before_build.dart ${{ matrix.target }} ${{ github.ref }}
       - run: flutter pub get
 
+      - name: Check bundled report HTML
+        shell: bash
+        run: |
+          if [[ ! -f res/web/chaldea-report.html || ! -s res/web/chaldea-report.html ]]; then
+            echo '::error file=res/web/chaldea-report.html::Bundled report HTML is missing or empty'
+            exit 1
+          fi
+
       - name: Build release (non-android)
         if: matrix.target != 'android'
         run: flutter build ${{ matrix.build_target }} -v --release

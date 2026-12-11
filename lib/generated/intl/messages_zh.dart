@@ -379,6 +379,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "chaldea_report_copy_web_link": MessageLookupByLibrary.simpleMessage("复制网页链接"),
     "chaldea_report_cur_year": m17,
     "chaldea_report_favorite": MessageLookupByLibrary.simpleMessage("中意"),
+    "chaldea_report_grand_graph": MessageLookupByLibrary.simpleMessage("冠位编成"),
     "chaldea_report_likely": MessageLookupByLibrary.simpleMessage("疑似"),
     "chaldea_report_luck_grand_lucky": MessageLookupByLibrary.simpleMessage("Grand 欧皇"),
     "chaldea_report_luck_grand_lucky_desc": MessageLookupByLibrary.simpleMessage("圣晶石在此，恭迎天选之人！"),

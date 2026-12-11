@@ -23,8 +23,7 @@ void main() {
     expect((unlocked.value, unlocked.backgroundColor, unlocked.stopIndicatorRadius), (0.0, Colors.amber, 0.0));
 
     final inProgress = await build(elapsed: 100, atLimit: false);
-    final trackColor = Theme.of(tester.element(find.byType(LevelProgressBar))).colorScheme.surfaceContainerHighest;
-    expect((inProgress.value, inProgress.color, inProgress.backgroundColor), (1 / 3, Colors.blue, trackColor));
+    expect((inProgress.value, inProgress.color, inProgress.backgroundColor), (1 / 3, Colors.blue, Colors.red));
 
     final inferredCap = await build(elapsed: 300);
     expect((inferredCap.value, inferredCap.color), (1.0, Colors.green));

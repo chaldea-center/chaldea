@@ -2,6 +2,7 @@ import { Component } from 'react';
 import { Footer, Hero, PageShell, Stat } from '../components/report-parts';
 import { ReportSections } from '../components/report-sections';
 import { ReportNotices } from '../components/report-notices';
+import { GrandSupport } from '../components/report-grand-support';
 import type { ChaldeaReport } from '../types/chaldea-report';
 import type { ReportLayout } from './report-layout';
 import type { Language } from '../types/common';
@@ -45,6 +46,18 @@ export class ReportView extends Component<ReportViewProps> {
     return <PageShell layout={layout} text={text} serverTime={data.build.serverTime} captureLocked={captureLocked}
       layoutChanged={this.props.layoutChanged} languageChanged={this.props.languageChanged}>
       {layout === 'master-portrait' ? this.cover(shared) : layout === 'chaldea-star-chart' ? this.observatory(shared) : this.album(shared)}
+      <div className="report-pair">
+        <div data-slot="collection"><ReportSections.Collection {...shared} /></div>
+        <div data-slot="bonds"><ReportSections.Bonds {...shared} layout={layout} captureLocked={captureLocked} /></div>
+      </div>
+      <div className="report-pair">
+        <div data-slot="enhancement"><ReportSections.Enhancement {...shared} /></div>
+        <div data-slot="quests"><ReportSections.Quests {...shared} /></div>
+      </div>
+      <GrandSupport slots={data.grandSupports} region={data.region} pushUserSvtId={data.master.pushUserSvtId}
+        text={text} />
+      <ReportSections.SummonRankings {...shared} />
+      <ReportSections.Resources {...shared} />
       <Footer data={data} text={text} />
     </PageShell>;
   }
@@ -56,18 +69,9 @@ export class ReportView extends Component<ReportViewProps> {
         <div data-slot="stats"><Stat {...shared} /></div>
       </div>
       <ReportNotices warnings={shared.data.warnings} text={shared.text} />
-      <div className="issue-features">
+      <div className="report-pair issue-features">
         <div data-slot="companions"><ReportSections.Companions {...shared} /></div>
         {shared.data.gachas ? <div data-slot="summons"><ReportSections.Summons {...shared} /></div> : null}
-      </div>
-      <div className="issue-columns">
-        <div data-slot="collection"><ReportSections.Collection {...shared} /></div>
-        <div data-slot="bonds"><ReportSections.Bonds {...shared} layout="master-portrait" /></div>
-      </div>
-      <ReportSections.SummonRankings {...shared} />
-      <div className="issue-columns">
-        <div data-slot="quests"><ReportSections.Quests {...shared} /></div>
-        <div data-slot="resources"><ReportSections.Resources {...shared} /></div>
       </div>
     </>;
   }
@@ -79,18 +83,9 @@ export class ReportView extends Component<ReportViewProps> {
         <div data-slot="stats"><Stat {...shared} /></div>
       </div>
       <ReportNotices warnings={shared.data.warnings} text={shared.text} />
-      <div className="observatory">
+      <div className="report-pair observatory">
         <div data-slot="companions"><ReportSections.Companions {...shared} /></div>
         {shared.data.gachas ? <div data-slot="summons"><ReportSections.Summons {...shared} /></div> : null}
-      </div>
-      <div className="exhibits">
-        <div data-slot="collection"><ReportSections.Collection {...shared} /></div>
-        <div data-slot="bonds"><ReportSections.Bonds {...shared} layout="chaldea-star-chart" /></div>
-      </div>
-      <ReportSections.SummonRankings {...shared} />
-      <div className="exhibits">
-        <div data-slot="quests"><ReportSections.Quests {...shared} /></div>
-        <div data-slot="resources"><ReportSections.Resources {...shared} /></div>
       </div>
     </>;
   }
@@ -105,13 +100,7 @@ export class ReportView extends Component<ReportViewProps> {
         <div data-slot="companions" className="photo-leaf"><ReportSections.Companions {...shared} /></div>
       </div>
       <ReportNotices warnings={shared.data.warnings} text={shared.text} />
-      <div className="album-leaf album-statistics">
-        {shared.data.gachas ? <div data-slot="summons"><ReportSections.Summons {...shared} /></div> : null}
-        <div data-slot="collection"><ReportSections.Collection {...shared} /></div>
-      </div>
-      <div className="album-bonds"><ReportSections.Bonds {...shared} layout="companion-album" /></div>
-      <ReportSections.SummonRankings {...shared} />
-      <div className="album-leaf"><ReportSections.Quests {...shared} /><ReportSections.Resources {...shared} /></div>
+      <ReportSections.Summons {...shared} wide />
     </>;
   }
 }

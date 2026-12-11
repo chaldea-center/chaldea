@@ -20,7 +20,7 @@ export class ReportText {
   private readonly calendarMonthDay: Intl.DateTimeFormat;
   private readonly timeZone: string;
 
-  constructor(readonly language: Language, region: Region = 'jp') {
+  constructor(readonly language: Language, readonly region: Region = 'jp') {
     this.locale = language === 'zh_Hant' ? 'zh-Hant' : language;
     this.copy = { en, ja, ko, zh, zh_Hant: zhHant }[language];
     this.number = new Intl.NumberFormat(this.locale);
@@ -40,6 +40,22 @@ export class ReportText {
 
   count(value: number, unit = '') {
     return this.number.format(value) + unit;
+  }
+
+  qpUnits(value: number) {
+    if (value < 10_000 || this.language === 'en' || this.language === 'ko') return '';
+    const units = {
+      ja: ['', '万', '億', '兆'],
+      zh: ['', '万', '亿', '万亿'],
+      zh_Hant: ['', '萬', '億', '兆'],
+    }[this.language];
+    let result = '';
+    for (const unit of units) {
+      const group = value % 10_000;
+      if (group) result = group + unit + result;
+      value = Math.floor(value / 10_000);
+    }
+    return result;
   }
 
   percent(fraction: number, digits: number) {

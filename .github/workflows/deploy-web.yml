@@ -49,6 +49,10 @@ jobs:
         run: |
           dart ./scripts/gen_git_info.dart
           dart ./scripts/patch_before_build.dart web
+          if [[ ! -f res/web/chaldea-report.html || ! -s res/web/chaldea-report.html ]]; then
+            echo '::error file=res/web/chaldea-report.html::Bundled report HTML is missing or empty'
+            exit 1
+          fi
           flutter build web --release -v --source-maps
           dart ./scripts/patch_web_build.dart
 

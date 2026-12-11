@@ -3,12 +3,13 @@ import { Chart } from '../components/report-charts';
 import { Badge, Footer, Hero, PageShell, RecordRow, Stat } from '../components/report-parts';
 import { ReportSections } from '../components/report-sections';
 import { ReportNote, ReportNotices } from '../components/report-notices';
+import { GrandSupport } from '../components/report-grand-support';
 import type { ReportViewProps } from './report-view';
 import styles from '../pages/gallery/gallery.module.css';
 
 interface GalleryState {
   scenario: 'normal' | 'empty' | 'loading' | 'error';
-  component: 'hero' | 'stat' | 'chart' | 'record' | 'badge' | 'notices';
+  component: 'hero' | 'stat' | 'chart' | 'record' | 'badge' | 'notices' | 'grandSupport';
   record: 'servant' | 'quest' | 'pool' | 'item';
   background: boolean;
   photoBadge: boolean;
@@ -26,6 +27,7 @@ export class ReportGallery extends Component<ReportViewProps, GalleryState> {
           <select value={component} onChange={(event) => this.setState({ component: event.target.value as GalleryState['component'] })}>
             <option value="hero">Hero</option><option value="stat">Stat</option><option value="chart">Chart</option>
             <option value="record">RecordRow</option><option value="badge">Badge</option><option value="notices">ReportNotices</option>
+            <option value="grandSupport">{text.copy.chaldea_report_grand_graph}</option>
           </select>
         </label>
         <label>{text.copy.card_collection_status}
@@ -67,6 +69,10 @@ export class ReportGallery extends Component<ReportViewProps, GalleryState> {
     const sample = data.svts[0];
     const shared = { data, text };
     switch (component) {
+      case 'grandSupport': return data.grandSupports?.length ?
+        <GrandSupport slots={data.grandSupports} region={data.region} text={text}
+          pushUserSvtId={data.master.pushUserSvtId} /> :
+        <p className="caption">{text.copy.empty_hint}</p>;
       case 'hero': return <>
         <div className={layout === 'master-portrait' ? 'issue-cover' : layout === 'chaldea-star-chart' ? 'sky-study' : 'owner-leaf'}>
           <div data-slot="hero"><Hero {...shared} layout={layout} /></div>
@@ -78,11 +84,14 @@ export class ReportGallery extends Component<ReportViewProps, GalleryState> {
         <div className={styles['stat-list']}><Stat {...shared} /></div>
       </>;
       case 'chart': return <>
-        <ReportSections.Summons {...shared} />
+        <ReportSections.Summons {...shared} wide={layout === 'companion-album'} />
         <ReportSections.Collection {...shared} />
+        <ReportSections.Enhancement {...shared} />
         <Chart.ClassPie groups={data.svtCollections.byClass} text={text} details />
         <ReportSections.Bonds {...shared} layout={layout} />
-        <Chart.BondLevels groups={data.bonds.byLv ?? []} layout={layout} text={text} />
+        <Chart.BondLevels groups={Object.entries(data.bonds.byLv ?? {}).map(([lv, count]) => ({ lv: Number(lv), count }))}
+          layout={layout} text={text} />
+        <Chart.GrandBattles battles={data.quests.grandBattles ?? []} text={text} />
       </>;
       case 'record':
         switch (record) {

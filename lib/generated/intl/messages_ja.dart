@@ -193,6 +193,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "chaldea_report_blocked_unreleased_data": MessageLookupByLibrary.simpleMessage(
       "未実装サーヴァントの絞り込みが集計に影響します。ゲームデータ設定で対象サーバーを日本版に変更し、全データを読み込み直してから通信を再度キャプチャしてください。",
     ),
+    "chaldea_report_grand_graph": MessageLookupByLibrary.simpleMessage("冠位編成"),
     "chaldea_report_warning_app_version": m22,
     "chaldea_report_warning_gacha": MessageLookupByLibrary.simpleMessage("召喚データをダウンロードできなかったため、集計とランキングが不完全な可能性があります。"),
     "chaldea_report_warning_game_data": m23,

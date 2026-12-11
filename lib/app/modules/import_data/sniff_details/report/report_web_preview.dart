@@ -41,9 +41,7 @@ class ReportWebPreview {
   static String _encodePrefs(Map<String, Object?> prefs) {
     final layout = prefs['layout'];
     final safe = <String, Object?>{if (layout is String && layoutIds.contains(layout)) 'layout': layout};
-    return jsonEncode(
-      safe,
-    ).replaceAll('<', r'\u003c').replaceAll('\u2028', r'\u2028').replaceAll('\u2029', r'\u2029');
+    return jsonEncode(safe).replaceAll('<', r'\u003c').replaceAll('\u2028', r'\u2028').replaceAll('\u2029', r'\u2029');
   }
 
   Future<String> _loadTemplate() async {

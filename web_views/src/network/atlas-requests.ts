@@ -1,3 +1,5 @@
+import { AssetURL } from '../catalog/asset-url';
+
 interface AtlasProxy {
   api: boolean;
   assets: boolean;
@@ -5,7 +7,7 @@ interface AtlasProxy {
 
 export class AtlasRequests {
   static readonly assetHosts = {
-    origin: 'static.atlasacademy.io',
+    origin: AssetURL.atlasHost,
     proxy: 'static.atlas.chaldea.center',
   } as const;
 

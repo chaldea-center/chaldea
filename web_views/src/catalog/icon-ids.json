@@ -6,6 +6,18 @@
     "crystal": 6999,
     "svtAnonymous": 17
   },
+  "currencies": {
+    "friendSummon": 12,
+    "stone": 6,
+    "quartzFragment": 16,
+    "summonTicket": 4001,
+    "qp": 5
+  },
+  "materialTiers": {
+    "bronze": 1,
+    "silver": 2,
+    "gold": 3
+  },
   "classes": {
     "saber": 1,
     "archer": 2,

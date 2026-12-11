@@ -1,4 +1,9 @@
 :root {
+  --bond-year-spark: #766a9d;
+  --grand-number-ink: #e4e9e7;
+  --grand-number-outline: #0b1018e0;
+  --grand-number-halo: #0b1018;
+  --grand-stat-ink: #e8d47e;
   --report-art-c7dfe4: #c7dfe4;
   --report-art-b6c8de: #b6c8de;
   --report-art-eff4fa: #eff4fa;
@@ -84,6 +89,8 @@
 }
 
 body {
+  --progress-highlight: #d58622;
+  --progress-rest: #c4d1dc;
   --chart-1: #a7c9d9;
   --chart-2: #a6c9ba;
   --chart-3: #e2b69a;
@@ -182,6 +189,8 @@ body[data-report-layout="companion-album"] {
   --heading: var(--font-serif);
   --stat-digits: var(--font-display-digits);
   --content-max: 1150px;
+  --progress-highlight: #cc852d;
+  --progress-rest: #d6d5cc;
   --album-mat: #faf7ef;
   --album-photo: #e1e5df;
   --album-photo-edge: #afa99a;

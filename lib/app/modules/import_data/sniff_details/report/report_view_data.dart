@@ -1,12 +1,13 @@
 import 'dart:math';
 
-import 'package:chaldea/models/gamedata/mst_data.dart';
+import 'package:chaldea/models/gamedata/mst_tables.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/packages/app_info.dart';
 import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/utils/utils.dart';
 
 import 'report_data.dart';
+import 'report_grand_support.dart';
 import 'report_share_codec.dart';
 
 class ChaldeaReportViewData {
@@ -27,14 +28,17 @@ class ChaldeaReportViewData {
   Uri shareUri() => ReportShareCodec.encode(_json, Uri.parse(ChaldeaUrl.app(ReportShareCodec.path)));
 
   static String maskFriendCode(String code) {
-    if (code.length >= 7) return '${code.substring(0, 3)}${'*' * (code.length - 6)}${code.substring(code.length - 3)}';
-    if (code.length >= 5) return '${code.substring(0, 2)}${'*' * (code.length - 4)}${code.substring(code.length - 2)}';
-    if (code.length >= 2) return '${code[0]}${'*' * (code.length - 1)}';
-    return '*' * code.length;
+    const mask = '∗';
+    if (code.length >= 7) return '${code.substring(0, 3)}${mask * (code.length - 6)}${code.substring(code.length - 3)}';
+    if (code.length >= 5) return '${code.substring(0, 2)}${mask * (code.length - 4)}${code.substring(code.length - 2)}';
+    if (code.length >= 2) return '${code[0]}${mask * (code.length - 1)}';
+    return mask * code.length;
   }
 }
 
 class _ReportProjector {
+  static final _materialIconPath = RegExp(r'/Items/([0-9]+)(?:_bordered)?\.png$');
+
   final FgoAnnualReportData report;
   final Language language;
   final DateTime now;
@@ -44,11 +48,8 @@ class _ReportProjector {
   late final _assets = AssetURL(report.region);
 
   ChaldeaReportViewData project() {
-    final user = report.userGame;
-    final companions = {
-      ?report.mstData.getUserSvt(user.pushUserSvtId),
-      ?report.mstData.getUserSvt(user.favoriteUserSvtId),
-    };
+    final grandSupports = ReportGrandSupport.fromData(report.grand).values;
+    final grandBattleClearCounts = report.grandBattleClearCounts;
     return ChaldeaReportViewData._({
       'v': ReportShareCodec.version,
       'page': ReportShareCodec.page,
@@ -62,7 +63,11 @@ class _ReportProjector {
         'serverTime': report.serverTime?.timestamp,
       },
       'master': _master(),
-      'svts': companions.map(_companion).toList(),
+      'svts': [
+        for (final (:svt, :collection) in report.companions)
+          _companion(svt, collection, isGrand: report.grand.hasServant(svt.id)),
+      ],
+      if (grandSupports.isNotEmpty) 'grandSupports': grandSupports.map(_grandSupport).toList(),
       if (report.hasSummonData) 'gachas': _gachas(),
       if (report.errors.isNotEmpty) 'warnings': report.errors.map(_warning).toList(),
       'svtCollections': _collections(),
@@ -72,25 +77,54 @@ class _ReportProjector {
         'eventFree': report.mostClearEventFreeQuests.take(1).map(_quest).toList(),
         'raid': report.mostClearRaidQuests.take(1).map(_quest).toList(),
         'challengeFail': report.mostChallengeFailQuests.take(1).map(_quest).toList(),
+        if (grandBattleClearCounts.values.any((count) => count != 0))
+          'grandBattles': [
+            for (final MapEntry(key: warId, value: classes) in FgoAnnualReportData.grandBattleClasses.entries)
+              if (grandBattleClearCounts[warId] case final clearNum? when classes.length == 1 || clearNum > 0)
+                {'warId': warId, 'clearNum': clearNum, 'classIds': classes.map((cls) => cls.value).toList()},
+          ],
       },
       'items': _items(),
     });
   }
+
+  Map<String, Object?> _grandSupport(ReportGrandSupport slot) => {
+    'grandGraphId': slot.grandGraphId,
+    'grandClassId': slot.grandClassId,
+    'frameType': slot.frameType.index,
+    if (slot.equip2SkillChange && slot.equips[1] != null) 'equip2SkillChange': true,
+    'svt': {
+      'userSvtId': slot.userSvtId,
+      'svtId': slot.svtId,
+      'narrowFigure': ?slot.narrowFigure,
+      'lv': slot.lv,
+      'tdLv': slot.tdLv,
+      'hp': slot.hp,
+      'atk': slot.atk,
+      'skillLvs': slot.skillLvs,
+      'appendLvs': slot.appendLvs,
+    },
+    'equips': [
+      for (final equip in slot.equips)
+        if (equip == null) null else {'equipId': equip.id, 'limitCount': equip.limitCount, 'lv': equip.lv},
+    ],
+  };
 
   Map<String, Object?> _warning(ErrorDetail warning) {
     return {
       'type': warning.type.name,
       if (warning.type == .appVer) 'params': {'requiredAppVer': warning.requiredAppVer},
       if (warning.type == .gameData) 'params': {'dataTimestamp': warning.dataTimestamp},
+      if (warning.type == .unknownGacha) 'params': {'count': report.unknownGachaCount},
     };
   }
 
   Map<String, Object?> _master() {
     final user = report.userGame;
-    final equipId = report.mstData.userEquip[user.userEquipId]?.equipId ?? 0;
-    final assets = (db.gameData.mysticCodes[equipId] ?? db.gameData.mysticCodes[210])?.extraAssets;
+    final assets =
+        (db.gameData.mysticCodes[report.masterEquip?.equipId ?? 0] ?? db.gameData.mysticCodes[210])?.extraAssets;
     final female = user.genderType == 2;
-    final grade = report.mstData.magusGrade;
+    final grade = report.magusGrade;
     final created = report.region.getDateTimeByOffset(user.createdAt);
     final today = report.region.getDateTimeByOffset(now.timestamp);
     final ageDays = DateTime.utc(
@@ -102,30 +136,34 @@ class _ReportProjector {
       'name': _text(user.displayName),
       'gender': user.genderType,
       'lv': user.lv,
-      'equipId': equipId,
       'figure': female ? assets?.masterFigure.female ?? '' : assets?.masterFigure.male ?? '',
       'face': female ? assets?.masterFace.female ?? '' : assets?.masterFace.male ?? '',
       'friendCodeMasked': ChaldeaReportViewData.maskFriendCode(user.friendCode),
       'createdAt': user.createdAt,
       'totalLogin': report.totalLogin,
       'ageDays': user.createdAt > 0 ? max(0, ageDays) : 0,
+      'stone': report.stoneCount,
+      'quartzFragment': report.quartzFragmentCount,
+      'summonTicket': report.summonTicketCount,
       'pushUserSvtId': user.pushUserSvtId,
       'favoriteUserSvtId': user.favoriteUserSvtId,
       if (grade != null) 'magusGrade': grade.name,
     };
   }
 
-  Map<String, Object?> _companion(UserServantEntity instance) {
+  Map<String, Object?> _companion(
+    UserServantEntity instance,
+    UserServantCollectionEntity? collection, {
+    required bool isGrand,
+  }) {
     final id = instance.svtId;
     final svt = db.gameData.servantsById[id];
-    final collection = report.mstData.userSvtCollection[id];
     final display = _displayLimit(instance);
     final rarity =
         svt?.getAscended(Servant.dispLimitCountToLimitCount(display), (e) => e.overwriteRarity) ?? svt?.rarity;
     final rarityType =
         (instance.exceedCount > 0 ? (instance.lv >= 120 ? 3 : (instance.lv >= 100 ? 2 : 1)) : 0) +
         (rarity == 0 ? 1 : 0);
-    final grand = report.mstData.userSvtGrand.any((entry) => entry.userSvtId == instance.id);
     return {
       'userSvtId': instance.id,
       'svtId': id,
@@ -134,17 +172,17 @@ class _ReportProjector {
       'dispLimitCount': display,
       'bondLv': collection?.friendshipRank ?? 0,
       'maxBondLv': collection?.maxFriendshipRank ?? 0,
-      'names': _names(svt?.lName),
       'image': _status(id, svt, display),
       if (svt != null && rarity != null) ...{
         'rarityIcon': '${AssetURL.i.publicDir}/CharaGraphOption/rarity${rarity}_$rarityType.png',
         'classIcon': SvtClassX.clsIcon(
-          grand ? svt.classId + 10000 : svt.classId,
+          isGrand ? svt.classId + 10000 : svt.classId,
           instance.exceedCount > 0 ? max(rarity, 5) : rarity,
           null,
           Hosts0.kAtlasAssetHostGlobal,
         ),
       },
+      'names': _names(svt?.lName),
     };
   }
 
@@ -175,6 +213,13 @@ class _ReportProjector {
     return {
       'owned': report.ownedSvtCollections.length,
       'released': report.regionReleasedPlayableSvtIds.length,
+      'ssrTdLvSum': report.curSsrTdLv,
+      'lv100': report.ownedLv100Count,
+      'lv120': report.ownedLv120Count,
+      'skillActive10': report.owned310Count,
+      'skillAll10': report.owned810Count,
+      'skillActive9': report.owned999Count,
+      'skillAll9': report.owned999AppendCount,
       'byRarity': [
         for (final rarity in sorted)
           {
@@ -186,24 +231,30 @@ class _ReportProjector {
       'byClass': [
         for (final group in FgoAnnualReportData.kSvtClassGroup)
           {
-            'className': group.name,
-            'count':
-                (report.ownedSvtCollectionByClass[group] ?? 0) +
-                (group == SvtClass.EXTRA2 ? report.ownedSvtCollectionByClass[SvtClass.unknown] ?? 0 : 0),
+            'classId': group.value,
+            'owned': _classCount(report.ownedSvtCollectionByClass, group),
+            'released': _classCount(report.regionReleasedPlayableSvtCountByClass, group),
           },
       ],
-      'ssrTdLvSum': report.curSsrTdLv,
     };
   }
 
+  int _classCount(Map<SvtClass, int> counts, SvtClass group) {
+    final count = counts[group] ?? 0;
+    return group == SvtClass.EXTRA2 ? count + (counts[SvtClass.unknown] ?? 0) : count;
+  }
+
   Map<String, Object?> _gachas() {
-    final rate = report.summonSsrRate.isFinite ? report.summonSsrRate.clamp(0.0, 100.0) : 0.0;
     return {
-      'pulls': max(0, report.summonPullCount),
-      'ssrs': max(0, report.summonSsrCount),
-      'ssrRate': rate,
-      'luckyGrade': GachaLuckyGrade.fromRate(rate).name,
-      'luckyBagCount': report.luckyBagGachas.length,
+      'pulls': report.totalSummonPullCount,
+      'ssrs': report.totalSummonSsrCount,
+      if (report.summonRatePullCount > 0) 'ssrRate': double.parse(report.summonSsrRate.toStringAsFixed(2)),
+      'luckyGrade': report.luckyGrade.name,
+      'luckyBagCount': report.luckyBagCount,
+      'friendPulls': report.friendPullCount,
+      'storyPulls': report.storyPullCount,
+      'unknownPulls': report.unknownPullCount,
+      if (report.estimatedStoryPullCount > 0) 'estimatedStoryPulls': report.estimatedStoryPullCount,
       'top': report.mostPullGachas.take(3).map(_gacha).toList(),
       'topThisYear': report.mostPullGachasThisYear.take(3).map(_gacha).toList(),
     };
@@ -211,63 +262,27 @@ class _ReportProjector {
 
   Map<String, Object?> _gacha(UserGachaEntity record) {
     final gacha = report.mstGachas[record.gachaId];
-    final imageId = gacha?.imageId ?? 0;
     return {
       'gachaId': record.gachaId,
-      'num': record.num,
-      'imageId': imageId,
+      'pulls': record.num,
+      'imageId': gacha?.imageId ?? 0,
       'openedAt': gacha?.openedAt ?? 0,
       'closedAt': gacha?.closedAt ?? 0,
       'name': _text(gacha?.name ?? '#${record.gachaId}'),
-      if (imageId > 0) 'banner': _assets.summonBanner(imageId),
     };
   }
 
   Map<String, Object?> _bonds() {
-    final levels = <int, int>{};
-    for (final collection in report.ownedSvtCollections.values) {
-      levels.update(collection.friendshipRank, (count) => count + 1, ifAbsent: () => 1);
-    }
+    final levels = report.ownedBondCountsByLevel;
     final ranks = levels.keys.toList()..sort();
-    final availableBondEquips = report.ownedSvtReleasedBondEquipIds.toSet();
-    final bondCountsByYear = <int, int>{};
-    for (final MapEntry(key: year, value: equips) in report.bondEquipHistoryByYear.entries) {
-      if (year < 2015) continue;
-      final count = equips.where((equip) => availableBondEquips.contains(equip.svtId)).length;
-      if (count > 0) bondCountsByYear[year] = count;
-    }
-    final years = bondCountsByYear.keys.toList()..sort();
-    final top = report.bond15SvtCollections.values.toList()
-      ..sort((a, b) => b.friendshipRank.compareTo(a.friendshipRank));
-    final topIds = top.take(5).map((e) => e.svtId).toSet();
-    final instances = <int, UserServantEntity>{};
-    for (final instance in report.mstData.userSvtAndStorage) {
-      if (topIds.contains(instance.svtId)) instances.putIfAbsent(instance.svtId, () => instance);
-    }
+    final bondCountsByYear = report.contractedBondEquipCountsByYear;
+    final years = bondCountsByYear.keys.where((year) => year >= 2015 && bondCountsByYear[year]! > 0).toList()..sort();
     return {
-      'byLv': [
-        for (final rank in ranks) {'lv': rank, 'count': levels[rank]},
-      ],
       'lv10Plus': report.bond10SvtCollections.length,
       'lv15Plus': report.bond15SvtCollections.length,
-      'ceThisYear': bondCountsByYear[report.curYear] ?? 0,
-      'releasedBondEquipCount': availableBondEquips.length,
-      'ceByYear': [
-        for (final year in years) {'year': year, 'count': bondCountsByYear[year]!},
-      ],
-      'svts': [for (final collection in top.take(5)) _bondServant(collection, instances[collection.svtId])],
-    };
-  }
-
-  Map<String, Object?> _bondServant(UserServantCollectionEntity collection, UserServantEntity? instance) {
-    final id = collection.svtId;
-    final svt = db.gameData.servantsById[id];
-    return {
-      'svtId': id,
-      'bondLv': collection.friendshipRank,
-      'maxBondLv': collection.maxFriendshipRank,
-      'names': _names(svt?.lName),
-      'image': _status(id, svt, instance == null ? 3 : _displayLimit(instance)),
+      'releasedCeCount': report.ownedSvtReleasedBondEquipIds.length,
+      'byLv': {for (final rank in ranks) '$rank': levels[rank]!},
+      'ceByYear': {for (final year in years) '$year': bondCountsByYear[year]!},
     };
   }
 
@@ -275,37 +290,45 @@ class _ReportProjector {
     final quest = entry.quest;
     final (:successNum, :failNum) = entry.userQuest.getSuccessFailedNum(quest);
     final image = quest.spot?.shownImage;
-    final translations = quest.lName;
-    final names = _names(translations);
-    final name = db.settings.locale
-        .resolvedPreferredRegions(language.code)
-        .map(translations.maybeOf)
-        .nonNulls
-        .firstWhere((s) => s.trim().isNotEmpty, orElse: () => translations.default_);
     return {
       'questId': quest.id,
       'successNum': successNum,
       'failNum': failNum,
-      'name': _text(name),
-      if (names.length > 1) 'names': names,
       'spotId': quest.spotId,
       'spotImage': ?image,
+      'names': _names(quest.lName),
     };
   }
 
   Map<String, Object?> _items() {
-    final stock = report.mstData.getItemOrSvtNum;
+    final stock = report.ownedItemCount;
     return {
-      'lantern': {'used': report.usedLanternCount, 'owned': stock(Items.lanternId)},
-      'greatLantern': {'used': report.usedGreatLanternCount, 'owned': stock(Items.greatLanternId)},
-      'grail': {'used': report.usedGrailCount, 'owned': stock(Items.grailId)},
+      'byId': {
+        Items.qpId.toString(): {'owned': stock(Items.qpId), 'used': report.consumedQp},
+        Items.lanternId.toString(): {'owned': stock(Items.lanternId), 'used': report.usedLanternCount},
+        Items.greatLanternId.toString(): {'owned': stock(Items.greatLanternId), 'used': report.usedGreatLanternCount},
+        Items.grailId.toString(): {'owned': stock(Items.grailId), 'used': report.usedGrailCount},
+      },
       'crystal': {
         'usedActive': report.usedCrystalCountActive,
         'usedAppend': report.usedCrystalCountPassive,
         'owned': stock(Items.crystalId),
       },
       'svtAnonymous': {'exchanges': report.usedSvtAnonymousCount, 'owned': stock(Items.svtAnonymousId)},
+      'consumedTop': {
+        for (final bgType in [ItemBGType.gold, ItemBGType.silver, ItemBGType.bronze])
+          bgType.name: [
+            for (final (itemId, count) in report.consumedTopItems[bgType] ?? const <(int, int)>[])
+              {'itemId': itemId, 'count': count, 'iconId': ?_materialIconId(itemId)},
+          ],
+      },
     };
+  }
+
+  int? _materialIconId(int itemId) {
+    final icon = Item.getIcon(itemId, bordered: false);
+    final path = icon == null ? null : Uri.tryParse(icon)?.path;
+    return path == null ? null : int.tryParse(_materialIconPath.firstMatch(path)?.group(1) ?? '');
   }
 
   String _text(String value) => value.length <= 512 ? value : String.fromCharCodes(value.runes.take(256));

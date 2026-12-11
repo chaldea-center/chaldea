@@ -269,12 +269,14 @@ class MasterDataManager extends MasterDataManagerBase {
     return _userQuest.questPhase >= questPhase;
   }
 
-  List<int> getSvtAppendSkillLvs(UserServantEntity userSvt) {
-    final Map<int, int> lvs = Map.fromIterable(
-      userSvtAppendPassiveSkill[userSvt.svtId]?.unlockNums ?? <int>[],
-      value: (_) => 1,
-    );
-    final appendLv = userSvtAppendPassiveSkillLv[userSvt.id];
+  List<int> getSvtAppendSkillLvs(UserServantEntity userSvt) =>
+      resolveSvtAppendSkillLvs(userSvtAppendPassiveSkill[userSvt.svtId], userSvtAppendPassiveSkillLv[userSvt.id]);
+
+  static List<int> resolveSvtAppendSkillLvs(
+    UserServantAppendPassiveSkillEntity? unlocked,
+    UserServantAppendPassiveSkillLvEntity? appendLv,
+  ) {
+    final Map<int, int> lvs = Map.fromIterable(unlocked?.unlockNums ?? <int>[], value: (_) => 1);
     if (appendLv != null) {
       lvs.addAll(Map.fromIterables(appendLv.appendPassiveSkillNums, appendLv.appendPassiveSkillLvs));
     }

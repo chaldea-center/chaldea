@@ -14,6 +14,10 @@
   font-size: var(--text-label);
 }
 
+.report-root :is(.enhancement-groups,.report-columns) .data-subhead {
+  margin-block-start: 0;
+}
+
 .report-root .pool-group .data-subhead {
   margin-block: 0 var(--space-2);
   padding: 0;
@@ -61,6 +65,10 @@
   font-size: var(--report-type-18-2-25);
 }
 
+.report-root .summon-friend .report-value {
+  font-size: var(--text-base);
+}
+
 .report-root .stat strong,
 .report-root .report-milestones .report-primary-value {
   font-size: var(--report-type-26-3-38);
@@ -75,12 +83,6 @@
 
 .report-root .summon-rate dd {
   font-family: var(--stat-digits);
-}
-
-.report-root .summon-totals {
-  gap: var(--space-3);
-  padding-block-start: var(--space-3);
-  border-top: var(--rule);
 }
 
 .report-root .report-milestones > div {
@@ -99,13 +101,7 @@
   grid-auto-columns: minmax(min-content,1fr);
 }
 
-.report-root .summon-totals > div {
-  flex: 1 1 0;
-  min-width: min-content;
-}
-
-.report-root .bond-milestones dd,
-.report-root .summon-totals dd {
+.report-root .bond-milestones dd {
   white-space: nowrap;
 }
 
@@ -178,58 +174,22 @@
 }
 
 @media (min-width: 701px) {
-  .issue-features > :only-child,
-  .observatory > :only-child,
-  .album-statistics > :only-child {
+  .report-pair > :only-child {
     grid-column: 1/-1;
   }
 
-  .album-statistics .block,
-  .issue-columns .block {
+  .report-pair > [data-slot] > .block {
     height: 100%;
   }
 
-  .album-statistics {
-    grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr);
+  .report-pair > :is([data-slot="bonds"], [data-slot="quests"]) > .block {
+    display: flex;
+    flex-direction: column;
   }
 
-  .album-bonds .block {
-    display: grid;
-    grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr);
-    column-gap: var(--gutter);
-    align-content: start;
-    align-items: start;
-  }
-
-  .album-bonds .block > * {
-    grid-column: 1;
-  }
-
-  .album-bonds .section-head {
-    grid-column: 1/-1;
-  }
-
-  .album-bonds .bond-summary {
-    grid-row: 2;
-  }
-
-  .album-bonds .block > .album-years {
-    grid-column: 2;
-    grid-row: 2;
-    margin: 0;
-  }
-
-  /* Let the left column size a single plot row. Multirow plots keep their own height. */
-  .album-bonds .fit-bond-summary {
-    position: relative;
-    align-self: stretch;
-    min-block-size: calc(2 * var(--space-10) + var(--space-5));
-  }
-
-  .album-bonds .fit-bond-summary svg {
-    position: absolute;
-    inset: 0;
-    height: 100%;
+  .report-pair .years,
+  .report-pair .quest {
+    flex-grow: 1;
   }
 }
 
@@ -240,7 +200,4 @@
     font-size: var(--text-xs);
   }
 
-  .report-root .summon-totals {
-    gap: var(--space-2);
-  }
 }
