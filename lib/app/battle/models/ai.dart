@@ -3,6 +3,7 @@ import 'package:chaldea/models/gamedata/individuality.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/utils/utils.dart';
 
+import '../utils/battle_logger.dart';
 import 'battle.dart';
 
 /// - currently only check mainAis
@@ -48,7 +49,8 @@ class FieldAiManager with _AiManagerBase {
             final skill = ai.aiAct.skill;
             if (skill == null) continue;
             final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.fieldAi, skillLv: ai.aiAct.skillLv ?? 1);
-            await skillInfo.activate(battleData, defaultToPlayer: true);
+            final param = BattleSkillParams();
+            await skillInfo.activate(battleData, defaultToPlayer: true, param: param);
             battleData.recorder.skill(
               prefix: 'FieldAI: ',
               battleData: battleData,
@@ -56,6 +58,7 @@ class FieldAiManager with _AiManagerBase {
               skill: skillInfo,
               fromPlayer: true,
               uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+              param: param,
             );
             break;
           }
@@ -70,6 +73,23 @@ class FieldAiManager with _AiManagerBase {
 
   Future<void> actWaveStartAnimation(BattleData battleData) async {
     await simpleAiAct(battleData, AiTiming.beforeWaveStartAnimation);
+    if (!battleData.options.simulateAi || !battleData.isFinalChapterRaid) return;
+    final clearCount = battleData.replayDataRecord.finalChapterRaidClearCount ?? 0;
+    if (clearCount == 0) return;
+    final skill = await battleData.loadSkill(94152200 + clearCount);
+    if (skill == null) return;
+    final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.fieldAi, skillLv: 1);
+    final param = BattleSkillParams();
+    await skillInfo.activate(battleData, defaultToPlayer: true, param: param);
+    battleData.recorder.skill(
+      prefix: 'FieldAI: ',
+      battleData: battleData,
+      activator: null,
+      skill: skillInfo,
+      fromPlayer: true,
+      uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+      param: param,
+    );
   }
 
   Future<void> actTurnStart(BattleData battleData) async {
@@ -88,7 +108,11 @@ class SvtAiManager with _AiManagerBase {
   NiceAiCollection? aiCollection;
 
   Future<void> fetchAiData(BattleData battleData) async {
-    final aiId = enemyAi?.aiId ?? 0;
+    // Orochi recollection quests use AI 404350, which always activates the opening skill
+    // The other seven Fantasy Trees already use AI that checks how many trees have been defeated
+    // Use conditional AI 404480 so Orochi also respects the selected defeated trees count (0-7)
+    // Don't know why Orochi's AI doesn't respect the selected count by default
+    final aiId = battleData.isFinalChapterRaid && enemyAi?.aiId == 404350 ? 404480 : enemyAi?.aiId ?? 0;
     if (aiId == 0) return;
     aiCollection = await battleData.fetchResource('Servant AI', aiId, () => AtlasApi.ai(AiType.svt, aiId));
   }
@@ -96,18 +120,24 @@ class SvtAiManager with _AiManagerBase {
   Future<void> reactionWaveStart(BattleData battleData, BattleServantData actor) async {
     if (aiCollection == null || battleData.niceQuest == null) return;
     final mainAis = NiceAiCollection.sortedAis(aiCollection!.mainAis);
-    final isFinalChapterRaid = battleData.niceQuest!.isAnyRaid && battleData.niceQuest!.warId == 407;
+    final isFinalChapterRaid = battleData.isFinalChapterRaid;
     if (!hasOnlyOneSkill(mainAis) && !isFinalChapterRaid) return;
     for (final ai in mainAis) {
-      if (ai.actNum == NiceAiActNum.reactionWavestart &&
-          (ai.cond == NiceAiCond.none || isFinalChapterRaid) &&
-          ai.aiAct.type == NiceAiActType.skillId &&
+      if (ai.actNum != NiceAiActNum.reactionWavestart) continue;
+      if (isFinalChapterRaid) {
+        if (!await AiCondEvaluator.evaluate(ai, battleData, actor, null)) continue;
+        if (ai.aiAct.type == NiceAiActType.none) break;
+      } else if (ai.cond != NiceAiCond.none) {
+        continue;
+      }
+      if (ai.aiAct.type == NiceAiActType.skillId &&
           ai.aiAct.target == NiceAiActTarget.random &&
           ai.aiAct.targetIndividuality.isEmpty) {
         final skill = ai.aiAct.skill;
         if (skill == null) continue;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtAi, skillLv: ai.aiAct.skillLv ?? 1);
-        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false);
+        final param = BattleSkillParams();
+        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false, param: param);
         battleData.recorder.skill(
           prefix: 'SvtAI: ',
           battleData: battleData,
@@ -115,6 +145,7 @@ class SvtAiManager with _AiManagerBase {
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
           uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          param: param,
         );
         break;
       }
@@ -135,7 +166,8 @@ class SvtAiManager with _AiManagerBase {
         final skill = ai.aiAct.skill;
         if (skill == null) continue;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtAi, skillLv: ai.aiAct.skillLv ?? 1);
-        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false);
+        final param = BattleSkillParams();
+        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false, param: param);
         battleData.recorder.skill(
           prefix: 'SvtAI: ',
           battleData: battleData,
@@ -143,6 +175,7 @@ class SvtAiManager with _AiManagerBase {
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
           uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          param: param,
         );
         break;
       }
@@ -164,7 +197,8 @@ class SvtAiManager with _AiManagerBase {
         final skill = ai.aiAct.skill;
         if (skill == null) continue;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtAi, skillLv: ai.aiAct.skillLv ?? 1);
-        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false);
+        final param = BattleSkillParams();
+        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false, param: param);
         usedAiReactionTurnStart.add(ai.id);
         battleData.recorder.skill(
           prefix: 'SvtAI: ',
@@ -173,6 +207,7 @@ class SvtAiManager with _AiManagerBase {
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
           uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          param: param,
         );
         break;
       }
@@ -204,7 +239,14 @@ class SvtAiManager with _AiManagerBase {
         final skill = ai.aiAct.skill;
         if (skill == null) return;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtAi, skillLv: ai.aiAct.skillLv ?? 1);
-        await skillInfo.activate(battleData, activator: actor, defaultToPlayer: false, preferredEnemy: target);
+        final param = BattleSkillParams();
+        await skillInfo.activate(
+          battleData,
+          activator: actor,
+          defaultToPlayer: false,
+          preferredEnemy: target,
+          param: param,
+        );
         battleData.recorder.skill(
           prefix: 'SvtAI: ',
           battleData: battleData,
@@ -212,6 +254,7 @@ class SvtAiManager with _AiManagerBase {
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
           uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          param: param,
         );
         break;
       }
@@ -244,6 +287,7 @@ class AiCondEvaluator {
           mismatchFunc: Individuality.isMatchArray,
         );
       case NiceAiCond.checkSelfBuffIndividuality:
+      case NiceAiCond.checkSelfBuffActiveAndPassiveIndividuality:
         result = Individuality.checkSignedIndividualities2(
           self: actor.getBuffTraits(),
           signedTarget: ai.vals,

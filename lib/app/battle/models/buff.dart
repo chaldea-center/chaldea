@@ -674,7 +674,7 @@ class BuffData {
         selfs: traitsToCheck,
         signedTargets: buffScript.INDIVIDUALITIE_OR,
         matchedFunc: Individuality.isPartialMatchArray,
-        mismatchFunc: Individuality.isPartialMatchArray,
+        mismatchFunc: Individuality.isMatchArray,
       );
     }
     if (buffScript.INDIVIDUALITIE_AND != null) {
@@ -694,9 +694,9 @@ class BuffData {
           );
           anyMatch |= Individuality.checkSignedIndividualities2(
             self: traits,
-            signedTarget: buff.script.INDIVIDUALITIE_AND,
+            signedTarget: buffScript.INDIVIDUALITIE_AND,
             matchedFunc: Individuality.isMatchArray,
-            mismatchFunc: Individuality.isMatchArray,
+            mismatchFunc: Individuality.isPartialMatchArray,
           );
           if (anyMatch) break;
         }
@@ -704,9 +704,9 @@ class BuffData {
       } else {
         isAct &= Individuality.checkSignedIndividualities2(
           self: selfTraits(),
-          signedTarget: buff.script.INDIVIDUALITIE_AND,
+          signedTarget: buffScript.INDIVIDUALITIE_AND,
           matchedFunc: Individuality.isMatchArray,
-          mismatchFunc: Individuality.isMatchArray,
+          mismatchFunc: Individuality.isPartialMatchArray,
         );
       }
     }

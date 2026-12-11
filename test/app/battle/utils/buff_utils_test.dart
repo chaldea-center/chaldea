@@ -1,8 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:chaldea/app/battle/models/battle.dart';
 import 'package:chaldea/app/battle/utils/buff_utils.dart';
-import 'package:chaldea/models/gamedata/const_data.dart';
+import 'package:chaldea/models/gamedata/gamedata.dart';
 import 'package:chaldea/models/gamedata/individuality.dart';
+
+BattleServantData _addEnemy(BattleData battle, List<int> traits) {
+  final enemy = QuestEnemy.blankEnemy()..traits = [5000, ...traits];
+  final actor = BattleServantData.fromEnemy(enemy, battle.getNextUniqueId(), null);
+  battle.onFieldEnemies.add(actor);
+  return actor;
+}
+
+BuffData _conditionBuff(Map<String, dynamic> script) => BuffData(
+  buff: Buff(id: -1, name: '', detail: '', originalScript: script),
+  vals: DataVals(),
+  addOrder: 1,
+);
 
 void main() {
   group('Test capBuffValue', () {
@@ -28,7 +42,7 @@ void main() {
       expect(capBuffValue(actionDetail, 100000, maxRate), maxRate);
     });
 
-    test('value bound on limit', () {
+    test('value bound on lower', () {
       actionDetail.limit = BuffLimit.lower;
       expect(capBuffValue(actionDetail, -100000, maxRate), -actionDetail.baseValue);
       expect(capBuffValue(actionDetail, 100000, maxRate), 100000 + actionDetail.baseParam - actionDetail.baseValue);
@@ -46,156 +60,222 @@ void main() {
       expect(capBuffValue(actionDetail, -100000, maxRate), -100000 + actionDetail.baseParam - actionDetail.baseValue);
       expect(capBuffValue(actionDetail, 100000, maxRate), 100000 + actionDetail.baseParam - actionDetail.baseValue);
     });
+
+    test('custom minRate applies to lower limits before subtracting baseValue', () {
+      for (final limit in [BuffLimit.normal, BuffLimit.lower]) {
+        actionDetail.limit = limit;
+        expect(capBuffValue(actionDetail, -1401, maxRate, 100), 75);
+        expect(capBuffValue(actionDetail, -1400, maxRate, 100), 75);
+        expect(capBuffValue(actionDetail, -1399, maxRate, 100), 76);
+      }
+      for (final limit in [BuffLimit.upper, BuffLimit.none]) {
+        actionDetail.limit = limit;
+        expect(capBuffValue(actionDetail, -1401, maxRate, 100), 74);
+      }
+    });
+
+    test('normal upper limit handles exact boundaries and null maxRate', () {
+      actionDetail.limit = BuffLimit.normal;
+      expect(capBuffValue(actionDetail, 3524, maxRate), 4999);
+      expect(capBuffValue(actionDetail, 3525, maxRate), 5000);
+      expect(capBuffValue(actionDetail, 3526, maxRate), 5000);
+      expect(capBuffValue(actionDetail, 100000, null), 101475);
+    });
   });
 
+  // Required traits, present traits, partialMatch, allMatch, AND, OR
+  const conditionCases = <(List<int>, List<int>, bool, bool, bool, bool)>[
+    ([], [], true, true, true, true),
+    ([], [500], true, true, true, true),
+    ([300], [300], true, true, true, true),
+    ([300], [500], false, false, false, false),
+    ([-200], [200], false, false, false, false),
+    ([-200], [500], true, true, true, true),
+    ([300, 100], [300, 100, 200], true, true, true, true),
+    ([300, 100], [100, 200], true, false, false, true),
+    ([300, 100], [300, 200], true, false, false, true),
+    ([300, 100], [400, 200], false, false, false, false),
+    ([-200, -400], [500], true, true, true, true),
+    ([-200, -400], [200], false, true, false, true),
+    ([-200, -400], [400], false, true, false, true),
+    ([-200, -400], [200, 400], false, false, false, false),
+    ([300, -200], [500], false, false, false, true),
+    ([300, -200], [300], true, true, true, true),
+    ([300, -200], [200], false, false, false, false),
+    ([300, -200], [300, 200], false, false, false, true),
+    ([300, 100, -200, -400], [500, 600], false, false, false, true),
+    ([300, 100, -200, -400], [300], true, false, false, true),
+    ([300, 100, -200, -400], [100], true, false, false, true),
+    ([300, 100, -200, -400], [300, 100], true, true, true, true),
+    ([300, 100, -200, -400], [200], false, false, false, true),
+    ([300, 100, -200, -400], [300, 200], false, false, false, true),
+    ([300, 100, -200, -400], [100, 200], false, false, false, true),
+    ([300, 100, -200, -400], [300, 100, 200], false, true, false, true),
+    ([300, 100, -200, -400], [400], false, false, false, true),
+    ([300, 100, -200, -400], [300, 400], false, false, false, true),
+    ([300, 100, -200, -400], [100, 400], false, false, false, true),
+    ([300, 100, -200, -400], [300, 100, 400], false, true, false, true),
+    ([300, 100, -200, -400], [200, 400], false, false, false, false),
+    ([300, 100, -200, -400], [300, 200, 400], false, false, false, true),
+    ([300, 100, -200, -400], [100, 200, 400], false, false, false, true),
+    ([300, 100, -200, -400], [300, 100, 200, 400], false, false, false, true),
+    ([300, 100, -200, -400], [300, 100, 600], true, true, true, true),
+  ];
+
+  void testBuffCondition(String condition) {
+    for (final (overrideTarget, nested) in [(false, false), (true, false), (false, true), (true, true)]) {
+      test('${nested ? 'MULTI_OR ' : ''}$condition on ${overrideTarget ? 'another actor' : 'self'}', () {
+        for (final (required, traits, _, _, andExpected, orExpected) in conditionCases) {
+          final expected = condition == 'INDIVIDUALITIE_AND' ? andExpected : orExpected;
+          final helperResult = condition == 'INDIVIDUALITIE_AND'
+              ? Individuality.checkSignedIndividualities2(
+                  self: traits,
+                  signedTarget: required,
+                  matchedFunc: Individuality.isMatchArray,
+                  mismatchFunc: Individuality.isPartialMatchArray,
+                )
+              : Individuality.checkSignedIndividualitiesPartialMatch(
+                  selfs: traits,
+                  signedTargets: required,
+                  matchedFunc: Individuality.isPartialMatchArray,
+                  mismatchFunc: Individuality.isMatchArray,
+                );
+          final reason = 'Required: $required, present: $traits';
+          expect(helperResult, expected, reason: reason);
+
+          final battle = BattleData()..niceQuest = QuestPhase();
+          final owner = _addEnemy(battle, overrideTarget ? [] : traits);
+          if (overrideTarget) _addEnemy(battle, traits);
+          final script = <String, dynamic>{
+            condition: required,
+            if (overrideTarget) 'individualityCondTargetType': BuffConditionTargetType.ptOtherAll.value,
+          };
+          final buff = _conditionBuff(
+            nested
+                ? {
+                    'INDIVIDUALITIE_MULTI_OR': [script],
+                  }
+                : script,
+          );
+          buff.updateActState(battle, owner);
+          expect(buff.checkAct(), expected, reason: reason);
+        }
+      });
+    }
+  }
+
   group('checkSignedIndividualities2', () {
-    test('partialMatch null or empty', () {
-      final requiredTraits = [300, 100, -200, -400];
-
-      final myTraits1 = null;
-      final result1 = Individuality.checkSignedIndivPartialMatch(self: myTraits1, signedTarget: requiredTraits);
-      expect(result1, true);
-
-      final myTraits2 = <int>[];
-      final result2 = Individuality.checkSignedIndivPartialMatch(self: myTraits2, signedTarget: requiredTraits);
-      expect(result2, false);
-    });
-
-    test('partialMatch positive only', () {
-      final requiredTraits = [300, 100];
-
-      final myTraits1 = [300, 100];
-      final result1 = Individuality.checkSignedIndivPartialMatch(self: myTraits1, signedTarget: requiredTraits);
-      expect(result1, true);
-
-      final myTraits2 = [100, 200];
-      final result2 = Individuality.checkSignedIndivPartialMatch(self: myTraits2, signedTarget: requiredTraits);
-      expect(result2, true);
-
-      final myTraits3 = [300, 200];
-      final result3 = Individuality.checkSignedIndivPartialMatch(self: myTraits3, signedTarget: requiredTraits);
-      expect(result3, true);
-
-      final myTraits4 = [400, 200];
-      final result4 = Individuality.checkSignedIndivPartialMatch(self: myTraits4, signedTarget: requiredTraits);
-      expect(result4, false);
-    });
-
-    test('partialMatch mix', () {
-      // OR on positive, AND on negative
-      final requiredTraits = [300, 100, -200, -400];
-
-      final myTraits1 = [300, 100];
-      final result1 = Individuality.checkSignedIndivPartialMatch(self: myTraits1, signedTarget: requiredTraits);
-      expect(result1, true);
-
-      final myTraits2 = [100, 200];
-      final result2 = Individuality.checkSignedIndivPartialMatch(self: myTraits2, signedTarget: requiredTraits);
-      expect(result2, false);
-
-      final myTraits3 = [300, 400];
-      final result3 = Individuality.checkSignedIndivPartialMatch(self: myTraits3, signedTarget: requiredTraits);
-      expect(result3, false);
-
-      final myTraits4 = [500, 600];
-      final result4 = Individuality.checkSignedIndivPartialMatch(self: myTraits4, signedTarget: requiredTraits);
-      expect(result4, false);
-    });
-
-    test('allMatch null or empty', () {
-      final requiredTraits = [300, 100, -200, -400];
-
-      final myTraits1 = null;
-      final result1 = Individuality.checkSignedIndivAllMatch(self: myTraits1, signedTarget: requiredTraits);
-      expect(result1, true);
-
-      final myTraits2 = <int>[];
-      final result2 = Individuality.checkSignedIndivAllMatch(self: myTraits2, signedTarget: requiredTraits);
-      expect(result2, false);
-    });
-
-    test('allMatch positive only', () {
-      final requiredTraits = [300, 100];
-
-      final myTraits1 = [300, 100, 200];
-      final result1 = Individuality.checkSignedIndivAllMatch(self: myTraits1, signedTarget: requiredTraits);
-      expect(result1, true);
-
-      final myTraits2 = [100, 200];
-      final result2 = Individuality.checkSignedIndivAllMatch(self: myTraits2, signedTarget: requiredTraits);
-      expect(result2, false);
-
-      final myTraits3 = [300, 200];
-      final result3 = Individuality.checkSignedIndivAllMatch(self: myTraits3, signedTarget: requiredTraits);
-      expect(result3, false);
-
-      final myTraits4 = [400, 200];
-      final result4 = Individuality.checkSignedIndivAllMatch(self: myTraits4, signedTarget: requiredTraits);
-      expect(result4, false);
-    });
-
-    test('allMatch mix', () {
-      // AND on positive, OR on negative
-      final requiredTraits = [300, 100, -200, -400];
-
-      final myTraits1 = [300, 100, 600];
-      final result1 = Individuality.checkSignedIndivAllMatch(self: myTraits1, signedTarget: requiredTraits);
-      expect(result1, true);
-
-      final myTraits2 = [100, 200];
-      final result2 = Individuality.checkSignedIndivAllMatch(self: myTraits2, signedTarget: requiredTraits);
-      expect(result2, false);
-
-      final myTraits3 = [100, 300, 400];
-      final result3 = Individuality.checkSignedIndivAllMatch(self: myTraits3, signedTarget: requiredTraits);
-      expect(result3, true);
-
-      final myTraits4 = [500, 600];
-      final result4 = Individuality.checkSignedIndivAllMatch(self: myTraits4, signedTarget: requiredTraits);
-      expect(result4, false);
-    });
+    for (final allMatch in [false, true]) {
+      final name = allMatch ? 'allMatch' : 'partialMatch';
+      final match = allMatch ? Individuality.checkSignedIndivAllMatch : Individuality.checkSignedIndivPartialMatch;
+      test('$name null or empty self and target', () {
+        const required = [300, 100, -200, -400];
+        expect(match(self: null, signedTarget: required), true);
+        expect(match(self: [], signedTarget: required), false);
+        for (final traits in <List<int>?>[
+          null,
+          [],
+          [100],
+        ]) {
+          expect(match(self: traits, signedTarget: null), true);
+          expect(match(self: traits, signedTarget: []), true);
+        }
+      });
+      test('$name positive, negative and mixed conditions', () {
+        for (final (required, traits, partialExpected, allExpected, _, _) in conditionCases) {
+          expect(
+            match(self: traits, signedTarget: required),
+            allMatch ? allExpected : partialExpected,
+            reason: 'Required: $required, present: $traits',
+          );
+        }
+      });
+    }
+    testBuffCondition('INDIVIDUALITIE_AND');
   });
 
   group('checkSignedIndividualitiesPartialMatch', () {
-    test('partialMatch', () {
-      // OR on positive, OR on negative
-      final requiredTraits = [300, 100, -200, -400];
-
-      final myTraits1 = [300, 100, 600];
-      final result1 = Individuality.checkSignedIndividualitiesPartialMatch(
-        selfs: myTraits1,
-        signedTargets: requiredTraits,
+    test('OR null or empty self and target', () {
+      bool matches(List<int>? traits, List<int>? required) => Individuality.checkSignedIndividualitiesPartialMatch(
+        selfs: traits,
+        signedTargets: required,
         matchedFunc: Individuality.isPartialMatchArray,
-        mismatchFunc: Individuality.isPartialMatchArray,
+        mismatchFunc: Individuality.isMatchArray,
       );
-      expect(result1, true);
+      const required = [300, 100, -200, -400];
+      expect(matches(null, required), true);
+      expect(matches([], required), false);
+      for (final traits in <List<int>?>[
+        null,
+        [],
+        [100],
+      ]) {
+        expect(matches(traits, null), true);
+        expect(matches(traits, []), true);
+      }
+    });
+    testBuffCondition('INDIVIDUALITIE_OR');
+  });
 
-      final myTraits2 = [100, 200];
-      final result2 = Individuality.checkSignedIndividualitiesPartialMatch(
-        selfs: myTraits2,
-        signedTargets: requiredTraits,
-        matchedFunc: Individuality.isPartialMatchArray,
-        mismatchFunc: Individuality.isPartialMatchArray,
-      );
-      expect(result2, true);
+  group('Buff condition state', () {
+    for (final overrideTarget in [false, true]) {
+      test('MULTI_OR accepts any matching child (overrideTarget=$overrideTarget)', () {
+        for (final (_, traits, _, _, _, _) in conditionCases) {
+          final battle = BattleData()..niceQuest = QuestPhase();
+          final owner = _addEnemy(battle, overrideTarget ? [] : traits);
+          if (overrideTarget) _addEnemy(battle, traits);
+          final buff = _conditionBuff({
+            'INDIVIDUALITIE_MULTI_OR': [
+              {
+                'INDIVIDUALITIE_AND': [300, -100],
+                if (overrideTarget) 'individualityCondTargetType': BuffConditionTargetType.ptOtherAll.value,
+              },
+              {
+                'INDIVIDUALITIE_OR': [200, -400],
+                if (overrideTarget) 'individualityCondTargetType': BuffConditionTargetType.ptOtherAll.value,
+              },
+            ],
+          });
+          final expected =
+              (traits.contains(300) && !traits.contains(100)) || traits.contains(200) || !traits.contains(400);
+          buff.updateActState(battle, owner);
+          expect(buff.checkAct(), expected, reason: 'Present: $traits');
+        }
+      });
+    }
 
-      final myTraits3 = [200, 400];
-      final result3 = Individuality.checkSignedIndividualitiesPartialMatch(
-        selfs: myTraits3,
-        signedTargets: requiredTraits,
-        matchedFunc: Individuality.isPartialMatchArray,
-        mismatchFunc: Individuality.isPartialMatchArray,
-      );
-      expect(result3, false);
-
-      final myTraits4 = [500, 600];
-      final result4 = Individuality.checkSignedIndividualitiesPartialMatch(
-        selfs: myTraits4,
-        signedTargets: requiredTraits,
-        matchedFunc: Individuality.isPartialMatchArray,
-        mismatchFunc: Individuality.isPartialMatchArray,
-      );
-      expect(result4, true);
+    test('signed conditions update when buff traits are added or removed', () {
+      for (final (condition, expectedStates) in [
+        ('INDIVIDUALITIE_AND', [true, false, false, false, true]),
+        ('INDIVIDUALITIE_OR', [true, true, true, false, true]),
+      ]) {
+        final battle = BattleData()..niceQuest = QuestPhase();
+        final owner = _addEnemy(battle, []);
+        final buff = _conditionBuff({
+          condition: [-200, -400],
+        });
+        const traitChanges = [
+          <int>[],
+          [200],
+          [400],
+          [200, 400],
+          <int>[],
+        ];
+        for (final (index, traits) in traitChanges.indexed) {
+          owner.battleBuff.originalActiveList.clear();
+          if (traits.isNotEmpty) {
+            owner.battleBuff.originalActiveList.add(
+              BuffData(
+                buff: Buff(id: -2, name: '', detail: ''),
+                vals: DataVals({'AddIndividualtyList': traits}),
+                addOrder: 2,
+              ),
+            );
+          }
+          buff.updateActState(battle, owner);
+          expect(buff.checkAct(), expectedStates[index], reason: '$condition, buff traits: $traits');
+        }
+      }
     });
   });
 }

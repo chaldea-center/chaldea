@@ -147,6 +147,7 @@
   "battle_damage_parameters": null,
   "battle_damage_rate": null,
   "battle_death": "退場",
+  "battle_defeated_fantasy_trees": "空想樹の撃破数",
   "battle_edit_servant_option": "サーヴァントオプション調整",
   "battle_enemy_remaining": "エネミーの残数",
   "battle_extra_rate": null,
