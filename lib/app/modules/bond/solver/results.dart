@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:auto_size_text/auto_size_text.dart';
 
@@ -12,6 +13,7 @@ import 'package:chaldea/widgets/widgets.dart';
 import '../../battle/formation/formation_card.dart';
 import '../../common/builders.dart';
 import '../bond_rules.dart';
+import '../local_team_export.dart';
 import 'solver.dart';
 
 /// The card grid shared by the two solver exclusion lists.
@@ -82,6 +84,7 @@ enum BondSolverRunState {
 /// Renders immutable search output using the current display-only teapot multiplier.
 class BondSolverResultsTab extends StatelessWidget {
   static final _ascensions = Expando<Map<int, BondAscensionRequirement>>();
+  static final _previewFormations = Expando<BattleTeamFormation>();
 
   BondAscensionRequirement _ascensionRequirement(BondSolvedTeam team, BondSolvedSlot slot) {
     final prepared = team.cachedAscensionRequirement(slot.position);
@@ -134,21 +137,30 @@ class BondSolverResultsTab extends StatelessWidget {
         : (result.candidates.isEmpty ? [best] : result.candidates);
     final showDiagnostics = solving || result != null;
     final leadingItems = showDiagnostics ? 1 : 0;
-    return Column(
-      children: [
-        _summary(context, result, teams.length),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 12),
-            itemCount: leadingItems + (teams.isEmpty ? 1 : teams.length),
-            itemBuilder: (context, index) {
-              if (showDiagnostics && index == 0) return _diagnostics(result);
-              if (teams.isEmpty) return _emptyState(context, result);
-              return _candidateCard(context, result!, teams, index - leadingItems);
-            },
-          ),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontalPad = math.max(0.0, (constraints.maxWidth - 720) / 2);
+        return Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+              child: _summary(context, result, teams.length),
+            ),
+            Expanded(
+              child: ListView.builder(
+                padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 16),
+                addAutomaticKeepAlives: false,
+                itemCount: leadingItems + (teams.isEmpty ? 1 : teams.length),
+                itemBuilder: (context, index) {
+                  if (showDiagnostics && index == 0) return _diagnostics(result);
+                  if (teams.isEmpty) return _emptyState(context, result);
+                  return _candidateCard(context, result!, teams, index - leadingItems);
+                },
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -185,7 +197,7 @@ class BondSolverResultsTab extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('Highest', style: Theme.of(context).textTheme.labelSmall),
+                Text(S.current.bond_highest, style: Theme.of(context).textTheme.labelSmall),
                 Text(
                   best == null ? '—' : _formatBond(best.totalBond * teapotTimes),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colorScheme.primary),
@@ -304,9 +316,16 @@ class BondSolverResultsTab extends StatelessWidget {
     final ownSlots = option.maxServants.clamp(1, 6) - team.slots.where((slot) => slot.isSupport).length;
     final teamBaseBond = quest.bond * ownSlots;
     final multiplier = _bondMultiplier(score, teamBaseBond);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final previewFormation = _previewFormation(team);
+    final hasRestrictedAscension = team.slots.any(
+      (slot) => !slot.isSupport && slot.servantId != null && _ascensionRequirement(team, slot).restricted,
+    );
     final title = Text.rich(
       TextSpan(
-        text: '${S.current.team} ${teamIndex + 1}: $score',
+        text: '#${teamIndex + 1} · ${_formatBond(score)}',
+        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
         children: [if (multiplier != null) _bondMultiplierSpan(context, ' $multiplier')],
       ),
     );
@@ -317,8 +336,8 @@ class BondSolverResultsTab extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
-              '$score ${S.current.bond}',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+              '${_formatBond(score)} ${S.current.bond}',
+              style: theme.textTheme.titleSmall?.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
             ),
           ),
         Card(
@@ -328,6 +347,7 @@ class BondSolverResultsTab extends StatelessWidget {
             children: [
               ListTile(
                 dense: true,
+                contentPadding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
                 title: multiplier == null
                     ? title
                     : Tooltip(
@@ -336,9 +356,30 @@ class BondSolverResultsTab extends StatelessWidget {
                             ' = ${_formatBond(teamBaseBond)}',
                         child: title,
                       ),
-                trailing: Text(
-                  'COST ${team.totalCost}/${result.maxCost}',
-                  style: Theme.of(context).textTheme.labelLarge,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text('COST ${team.totalCost}/${result.maxCost}', style: theme.textTheme.labelMedium),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: S.current.bond_export_local_team,
+                      icon: const Icon(Icons.bookmark_add_outlined, size: 20),
+                      onPressed: () => exportBondTeamToLocal(
+                        context: context,
+                        formation: previewFormation,
+                        quest: quest,
+                        defaultName: '${quest.lDispName} · ${S.current.bond} ${_formatBond(score)}',
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Padding(
@@ -346,13 +387,21 @@ class BondSolverResultsTab extends StatelessWidget {
                 child: Column(
                   children: [
                     FormationCard(
-                      formation: _previewFormation(team),
+                      formation: previewFormation,
                       questPhase: quest,
                       showMysticCode: false,
                       svtInfoBuilder: (_) => null,
                       ceInfoBuilder: (_, _) => null,
                     ),
-                    Padding(padding: const EdgeInsets.only(bottom: 4), child: _bondValues(context, team)),
+                    Padding(padding: const EdgeInsets.only(bottom: 6), child: _bondValues(context, team)),
+                    if (hasRestrictedAscension)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          S.current.bond_ascension_restricted_hint,
+                          style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -364,6 +413,8 @@ class BondSolverResultsTab extends StatelessWidget {
   }
 
   BattleTeamFormation _previewFormation(BondSolvedTeam team) {
+    final cached = _previewFormations[team];
+    if (cached != null) return cached;
     final applied = team.applyTo(formation, option.copy());
     final preview = applied.toFormationData();
     for (final slot in team.slots) {
@@ -372,6 +423,7 @@ class BondSolverResultsTab extends StatelessWidget {
           applied.svts[slot.position].toStoredData() ??
           SvtSaveData(supportType: applied.svts[slot.position].supportType);
     }
+    _previewFormations[team] = preview;
     return preview;
   }
 
@@ -661,9 +713,9 @@ class BondSolverResultsTab extends StatelessWidget {
 
   Future<void> _showCandidateCes(BuildContext context, BondCandidateCes ces) async {
     final groups = [
-      ('Trait-restricted', ces.traitRestricted, null),
-      ('Limited repeats', ces.limited, null),
-      ('Unlimited repeats', ces.repeatable, '∞'),
+      (S.current.bond_ce_trait_restricted, ces.traitRestricted, null),
+      (S.current.bond_ce_limited_repeats, ces.limited, null),
+      (S.current.bond_ce_unlimited_repeats, ces.repeatable, '∞'),
     ];
     final sections = [
       for (final (title, ids, badge) in groups)
@@ -706,11 +758,12 @@ class BondSolverResultsTab extends StatelessWidget {
   Widget _diagnostics(BondSolverResult? solved) {
     final combinations = solved?.possibleCombinations;
     final visited = solved?.visitedNodes.formatSep();
-    final method = solved == null ? '—' : (solved.isCeFirst ? 'CE-first search' : 'General search');
+    final engine = solved == null ? '—' : (solved.usedNative ? 'C++ Native (Multi-thread)' : 'Dart');
+    final method = solved == null ? '—' : (solved.isCeFirst ? 'CE-first' : 'General');
     final evaluated = switch (solved?.isCeFirst) {
       null => '—',
-      false => '$visited nodes',
-      true => combinations == null ? '$visited CE combinations' : '$visited/$combinations CE combinations',
+      false => '$visited',
+      true => combinations == null ? '$visited' : '$visited/$combinations',
     };
     final elapsed = switch (solved?.elapsedMilliseconds) {
       null => '—',
@@ -719,16 +772,17 @@ class BondSolverResultsTab extends StatelessWidget {
       final ms => '${ms ~/ 60000} m ${ms ~/ 1000 % 60} s',
     };
     return SimpleAccordion(
-      headerBuilder: (context, expanded) => const ListTile(dense: true, title: Text('Search details')),
+      headerBuilder: (context, expanded) => ListTile(dense: true, title: Text(S.current.bond_search_details)),
       contentBuilder: (context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(dense: true, title: const Text('Method'), trailing: Text(method)),
-          ListTile(dense: true, title: const Text('Evaluated'), trailing: Text(evaluated)),
-          ListTile(dense: true, title: const Text('Elapsed'), trailing: Text(elapsed)),
+          ListTile(dense: true, title: Text(S.current.bond_engine), trailing: Text(engine)),
+          ListTile(dense: true, title: Text(S.current.bond_method), trailing: Text(method)),
+          ListTile(dense: true, title: Text(S.current.bond_evaluated), trailing: Text(evaluated)),
+          ListTile(dense: true, title: Text(S.current.bond_elapsed), trailing: Text(elapsed)),
           ListTile(
             dense: true,
-            title: const Text('Candidate choices'),
+            title: Text(S.current.bond_candidate_choices),
             trailing: Text(solved?.itemCount.toString() ?? '—'),
           ),
           Padding(

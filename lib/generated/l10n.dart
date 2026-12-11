@@ -1369,9 +1369,67 @@ class S {
     );
   }
 
+  /// `Red underline = specific ascensions only; tap bond value for details`
+  String get bond_ascension_restricted_hint {
+    return Intl.message(
+      'Red underline = specific ascensions only; tap bond value for details',
+      name: 'bond_ascension_restricted_hint',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
   /// `Bond Bonus`
   String get bond_bonus {
     return Intl.message('Bond Bonus', name: 'bond_bonus', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Browse from Events / Main Story`
+  String get bond_browse_events_story {
+    return Intl.message(
+      'Browse from Events / Main Story',
+      name: 'bond_browse_events_story',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Candidate Choices`
+  String get bond_candidate_choices {
+    return Intl.message('Candidate Choices', name: 'bond_candidate_choices', desc: '', locale: localeName, args: []);
+  }
+
+  /// `All`
+  String get bond_category_all {
+    return Intl.message('All', name: 'bond_category_all', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Ordeal Call / Grand`
+  String get bond_category_grand_ordeal {
+    return Intl.message(
+      'Ordeal Call / Grand',
+      name: 'bond_category_grand_ordeal',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Limited repeats`
+  String get bond_ce_limited_repeats {
+    return Intl.message('Limited repeats', name: 'bond_ce_limited_repeats', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Trait-restricted`
+  String get bond_ce_trait_restricted {
+    return Intl.message('Trait-restricted', name: 'bond_ce_trait_restricted', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Unlimited repeats`
+  String get bond_ce_unlimited_repeats {
+    return Intl.message('Unlimited repeats', name: 'bond_ce_unlimited_repeats', desc: '', locale: localeName, args: []);
   }
 
   /// `All settings in positions beyond this limit will be cleared (servants, support, CEs, Grand, etc.).`
@@ -1395,6 +1453,16 @@ class S {
     return Intl.message('Bond Eff', name: 'bond_eff', desc: '', locale: localeName, args: []);
   }
 
+  /// `Elapsed`
+  String get bond_elapsed {
+    return Intl.message('Elapsed', name: 'bond_elapsed', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Engine`
+  String get bond_engine {
+    return Intl.message('Engine', name: 'bond_engine', desc: '', locale: localeName, args: []);
+  }
+
   /// `Change Bond CE effect`
   String get bond_equip_change_skill {
     return Intl.message(
@@ -1404,6 +1472,11 @@ class S {
       locale: localeName,
       args: [],
     );
+  }
+
+  /// `Evaluated`
+  String get bond_evaluated {
+    return Intl.message('Evaluated', name: 'bond_evaluated', desc: '', locale: localeName, args: []);
   }
 
   /// `Unreleased costumes excluded from search`
@@ -1417,6 +1490,27 @@ class S {
     );
   }
 
+  /// `Export to Local Teams`
+  String get bond_export_local_team {
+    return Intl.message(
+      'Export to Local Teams',
+      name: 'bond_export_local_team',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Manage / Overwrite`
+  String get bond_export_open_manager {
+    return Intl.message('Manage / Overwrite', name: 'bond_export_open_manager', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Save Directly`
+  String get bond_export_save_direct {
+    return Intl.message('Save Directly', name: 'bond_export_save_direct', desc: '', locale: localeName, args: []);
+  }
+
   /// `The team exceeds the limit for fixed owned Grand Servants. Increase the limit or change the team.`
   String get bond_fixed_grands_over_limit {
     return Intl.message(
@@ -1428,9 +1522,29 @@ class S {
     );
   }
 
+  /// `Fixed (+)`
+  String get bond_fixed_value {
+    return Intl.message('Fixed (+)', name: 'bond_fixed_value', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Highest`
+  String get bond_highest {
+    return Intl.message('Highest', name: 'bond_highest', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Input ID`
+  String get bond_input_quest_id {
+    return Intl.message('Input ID', name: 'bond_input_quest_id', desc: '', locale: localeName, args: []);
+  }
+
   /// `Bond Limit`
   String get bond_limit {
     return Intl.message('Bond Limit', name: 'bond_limit', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Max Candidate Teams`
+  String get bond_max_candidates {
+    return Intl.message('Max Candidate Teams', name: 'bond_max_candidates', desc: '', locale: localeName, args: []);
   }
 
   /// `Max Grand Servants (excluding support)`
@@ -1449,9 +1563,19 @@ class S {
     return Intl.message('Max servants', name: 'bond_max_servants', desc: '', locale: localeName, args: []);
   }
 
+  /// `Method`
+  String get bond_method {
+    return Intl.message('Method', name: 'bond_method', desc: '', locale: localeName, args: []);
+  }
+
   /// `Bond not maxed only`
   String get bond_not_full_only {
     return Intl.message('Bond not maxed only', name: 'bond_not_full_only', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Rate (+%)`
+  String get bond_percent_rate {
+    return Intl.message('Rate (+%)', name: 'bond_percent_rate', desc: '', locale: localeName, args: []);
   }
 
   /// `Only servant release time follows this date; CE availability and costume traits use JP data.`
@@ -1465,6 +1589,11 @@ class S {
     );
   }
 
+  /// `Search Details`
+  String get bond_search_details {
+    return Intl.message('Search Details', name: 'bond_search_details', desc: '', locale: localeName, args: []);
+  }
+
   /// `Search fixed servant ascensions`
   String get bond_search_fixed_ascensions {
     return Intl.message(
@@ -1474,6 +1603,22 @@ class S {
       locale: localeName,
       args: [],
     );
+  }
+
+  /// `Search quest name, event, war, or ID`
+  String get bond_search_quest_hint {
+    return Intl.message(
+      'Search quest name, event, war, or ID',
+      name: 'bond_search_quest_hint',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Select Quest`
+  String get bond_select_quest {
+    return Intl.message('Select Quest', name: 'bond_select_quest', desc: '', locale: localeName, args: []);
   }
 
   /// `The active user changed. Reopen this page before solving.`
@@ -1539,6 +1684,21 @@ class S {
   /// `Solve max bond`
   String get bond_solver_solve_max_bond {
     return Intl.message('Solve max bond', name: 'bond_solver_solve_max_bond', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Sort by Base Bond`
+  String get bond_sort_by_bond {
+    return Intl.message('Sort by Base Bond', name: 'bond_sort_by_bond', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Sort by Recent`
+  String get bond_sort_by_recent {
+    return Intl.message('Sort by Recent', name: 'bond_sort_by_recent', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Team Name`
+  String get bond_team_name {
+    return Intl.message('Team Name', name: 'bond_team_name', desc: '', locale: localeName, args: []);
   }
 
   /// `Bootstrap Page`
