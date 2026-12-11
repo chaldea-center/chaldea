@@ -38,6 +38,7 @@ dependencies:
   cached_network_image_platform_interface: ^5.0.0
   carousel_slider: ^5.0.0
   catcher_2: ^2.1.0
+  code_assets: ^2.2.0
   connectivity_plus: ^7.3.1
   countly_flutter_np: ^26.1.0
   # cookie_jar: ^4.0.1
@@ -54,6 +55,7 @@ dependencies:
   # dio_cookie_manager: ^3.0.0
   encrypter_plus: ^5.1.0
   equatable: ^2.0.5
+  ffi: ^2.2.0
   file_picker: ^13.4.0
   fl_chart: ^1.0.0
   # flex_color_picker: ^3.8.0
@@ -76,6 +78,7 @@ dependencies:
   github: ^9.16.0
   hive: ^2.2.3
   home_widget: ^0.10.0
+  hooks: ^2.2.0
   html: ^0.15.3
   http: ^1.2.0
   image: ^4.9.0
@@ -91,6 +94,7 @@ dependencies:
   material_ui: ^1.0.0
   meta: ">=1.17.0 <2.0.0"
   msgpack_dart: ^1.0.1
+  native_toolchain_c: ^0.19.6
   octo_image: ^2.0.0
   package_info_plus: ^10.1.0
   pasteboard: ^0.6.1
