@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute, kIsWeb, listEquals, debugPrint, kDebugMode;
 
@@ -14,6 +15,7 @@ import 'ce_assignment.dart';
 import 'ce_identity.dart';
 import 'ce_source.dart';
 import 'combination_count.dart';
+import 'native/native_bridge.dart';
 import 'search.dart';
 import 'work.dart';
 
@@ -21,6 +23,7 @@ part 'candidate_equipment.dart';
 part 'ce_first.dart';
 part 'ce_stream.dart';
 part 'grand_formation.dart';
+part 'native_codec.dart';
 
 /// A concrete CE choice in a solved formation.
 class BondSolvedCe {
@@ -484,6 +487,7 @@ class BondSolverResult {
   /// Null before CE preparation finishes and for general branch-and-bound.
   final int? possibleCombinations;
   final bool isCeFirst;
+  final bool usedNative;
 
   const BondSolverResult({
     required this.best,
@@ -505,6 +509,7 @@ class BondSolverResult {
     this.candidateCes,
     this.possibleCombinations,
     this.isCeFirst = false,
+    this.usedNative = false,
   });
 }
 
@@ -556,9 +561,16 @@ class FormationBondSolver {
     this.formation,
     this.pruneDominatedCes, {
     this.forceStreamingCeFirst = false,
+    this.preferNative = true,
+    this.hasExplicitBudget = false,
   });
 
   final bool forceStreamingCeFirst;
+  final bool preferNative;
+  final bool hasExplicitBudget;
+  bool get _canUseNative => preferNative && isNativeBondSolverAvailable;
+  bool _usedNative = false;
+  int? _knownPossibleCombinations;
 
   final FormationBondOption option;
   final QuestPhase quest;
@@ -964,6 +976,7 @@ class FormationBondSolver {
     bool pruneDominatedCes = true,
     bool useCeFirst = true,
     bool useStreamingCeFirst = false,
+    bool useNative = true,
   }) {
     final stopwatch = Stopwatch()..start();
     return FormationBondSolver._(
@@ -972,6 +985,8 @@ class FormationBondSolver {
       formation.copy(),
       pruneDominatedCes,
       forceStreamingCeFirst: useStreamingCeFirst,
+      preferNative: useNative,
+      hasExplicitBudget: maxNodes != null,
     )._solve(maxNodes: maxNodes, maxTies: maxTies, useCeFirst: useCeFirst, stopwatch: stopwatch);
   }
 
@@ -984,6 +999,7 @@ class FormationBondSolver {
     bool pruneDominatedCes = true,
     bool useCeFirst = true,
     bool useStreamingCeFirst = false,
+    bool useNative = true,
   }) async {
     final stopwatch = Stopwatch()..start();
     final solver = FormationBondSolver._(
@@ -992,8 +1008,14 @@ class FormationBondSolver {
       formation.copy(),
       pruneDominatedCes,
       forceStreamingCeFirst: useStreamingCeFirst,
+      preferNative: useNative,
+      hasExplicitBudget: maxNodes != null,
     );
     for (final _ in solver._prepareSearchSteps(useCeFirst: useCeFirst)) {}
+    if (solver._canUseNative) {
+      final nativeResult = await solver._runNativeAsync(maxNodes: maxNodes, maxTies: maxTies, stopwatch: stopwatch);
+      if (nativeResult != null) return nativeResult;
+    }
     final grand = solver._preparedGrand;
     if (grand != null) {
       final search = await compute(
@@ -1028,12 +1050,15 @@ class FormationBondSolver {
     bool useWorkerIsolate = !kIsWeb,
     bool useCeFirst = true,
     bool useStreamingCeFirst = false,
+    bool useNative = true,
     Duration candidatePreviewInterval = const Duration(seconds: 2),
   }) {
     if (candidatePreviewInterval <= Duration.zero) throw ArgumentError.value(candidatePreviewInterval);
     late StreamController<BondSolverResult> controller;
     Isolate? worker;
     ReceivePort? messages;
+    NativeBondSession? nativeSession;
+    Timer? nativePollTimer;
     bool cancelled = false, finished = false, processing = false;
     List<Object?>? pending;
     List<Object?>? firstWitness;
@@ -1051,6 +1076,7 @@ class FormationBondSolver {
       formation.copy(),
       pruneDominatedCes,
       forceStreamingCeFirst: useStreamingCeFirst,
+      preferNative: useNative && useWorkerIsolate,
     );
     final scheduler = BondWorkScheduler(isCancelled: () => cancelled);
     final candidateEquipment = _CandidateEquipment(solver);
@@ -1152,6 +1178,9 @@ class FormationBondSolver {
         processing = false;
         if (finished && !cancelled) {
           previewTimer?.cancel();
+          nativePollTimer?.cancel();
+          nativeSession?.dispose();
+          nativeSession = null;
           messages?.close();
           worker?.kill(priority: Isolate.immediate);
           await controller.close();
@@ -1194,6 +1223,67 @@ class FormationBondSolver {
         if (cancelled) return;
         onSearchStarted?.call();
         if (cancelled) return;
+        if (solver._canUseNative) {
+          final startedNative = solver._startNativeSession(maxCandidates: solver._candidateLimit);
+          if (startedNative != null) {
+            solver._usedNative = true;
+            nativeSession = startedNative.$1;
+            final decode = startedNative.$2;
+            final kind = startedNative.$3;
+            int lastRev = -1;
+            void pollOnce() {
+              if (cancelled || nativeSession == null) return;
+              final poll = nativeSession!.poll(lastRev);
+              if (poll.isError) {
+                nativePollTimer?.cancel();
+                nativeSession?.dispose();
+                nativeSession = null;
+                controller.addError(StateError('native bond solver error'));
+                finished = true;
+                if (!processing) processingFuture = process();
+                return;
+              }
+              final hasUpdate = poll.revision != lastRev || !poll.isRunning;
+              if (hasUpdate) {
+                lastRev = poll.revision;
+                final decoded = decode(poll);
+                // If C++ proved optimality before the first poll fired, emit a
+                // first-witness snapshot before the final proof snapshot so the
+                // progressive UI contract (first witness -> proof) holds.
+                if (!receivedWitness && poll.provenOptimal && poll.bestBond != null) {
+                  final initialPoll = NativePollResult(
+                    state: kBondStateRunning,
+                    provenOptimal: false,
+                    visitedNodes: poll.visitedNodes,
+                    elapsedMs: poll.elapsedMs,
+                    firstFeasibleMs: poll.firstFeasibleMs,
+                    bestBond: poll.bestBond,
+                    revision: poll.revision,
+                    candidateCount: poll.candidateCount,
+                    tieCount: poll.tieCount,
+                    allTiesCollected: false,
+                    teamsBuffer: poll.teamsBuffer,
+                  );
+                  enqueue(kind, decode(initialPoll));
+                }
+                enqueue(kind, decoded);
+              }
+              if (!poll.isRunning) {
+                nativePollTimer?.cancel();
+                nativeSession?.dispose();
+                nativeSession = null;
+                finished = true;
+                if (!processing) processingFuture = process();
+              }
+            }
+
+            pollOnce();
+            if (!finished && !cancelled) {
+              nativePollTimer = Timer.periodic(const Duration(milliseconds: 100), (_) => pollOnce());
+            }
+            return;
+          }
+        }
         if (!useWorkerIsolate) {
           if (grand != null) {
             await scheduler.run(
@@ -1260,6 +1350,9 @@ class FormationBondSolver {
         // The stream was cancelled during a preparation slice.
       } catch (e, stack) {
         previewTimer?.cancel();
+        nativePollTimer?.cancel();
+        nativeSession?.dispose();
+        nativeSession = null;
         if (!cancelled) {
           controller.addError(e, stack);
           await controller.close();
@@ -1274,6 +1367,10 @@ class FormationBondSolver {
       onCancel: () {
         cancelled = true;
         previewTimer?.cancel();
+        nativePollTimer?.cancel();
+        nativeSession?.cancel();
+        nativeSession?.dispose();
+        nativeSession = null;
         pending = null;
         firstWitness = null;
         latest = null;
@@ -1285,6 +1382,168 @@ class FormationBondSolver {
     return controller.stream;
   }
 
+  (NativeBondSession, Object Function(NativePollResult), String)? _startNativeSession({
+    int? maxNodes,
+    int maxTies = 20,
+    required int maxCandidates,
+  }) {
+    final maxEval = maxNodes ?? -1;
+    final grand = _preparedGrand;
+    if (grand != null) {
+      if (grand.usesCeFirst) {
+        final template = grand._ceTemplate!;
+        final buf = _NativeBondCodec.encodeCeFirst(
+          template,
+          grandLayouts: grand._layouts,
+          grandEligibleIds: _grandEligibleIds,
+        );
+        final session = startNativeBondSolver(
+          buf,
+          maxEvaluations: maxEval,
+          maxTies: maxTies,
+          maxCandidates: maxCandidates,
+          teamStride: kBondCeFirstTeamStride,
+        );
+        if (session == null) return null;
+        return (session, (poll) => _NativeBondCodec.decodeCeFirstResult(template, poll), 'concrete');
+      } else {
+        final buf = _NativeBondCodec.encodeGeneralProblems(grand._generalProblems);
+        final session = startNativeBondSolver(
+          buf,
+          maxEvaluations: maxEval,
+          maxTies: maxTies,
+          maxCandidates: maxCandidates,
+          teamStride: kBondGeneralTeamStride,
+        );
+        if (session == null) return null;
+        return (
+          session,
+          (poll) => _NativeBondCodec.decodeGeneralMultiResult(grand._generalProblems, grand._fixedEquips!, poll),
+          'concrete',
+        );
+      }
+    }
+    final ceFirst = _preparedCeFirst;
+    if (ceFirst != null) {
+      final buf = _NativeBondCodec.encodeCeFirst(ceFirst);
+      final session = startNativeBondSolver(
+        buf,
+        maxEvaluations: maxEval,
+        maxTies: maxTies,
+        maxCandidates: maxCandidates,
+        teamStride: kBondCeFirstTeamStride,
+      );
+      if (session == null) return null;
+      return (session, (poll) => _NativeBondCodec.decodeCeFirstResult(ceFirst, poll), 'concrete');
+    }
+    final problem = _preparedProblem;
+    if (problem != null) {
+      final buf = _NativeBondCodec.encodeGeneralProblems([problem]);
+      final session = startNativeBondSolver(
+        buf,
+        maxEvaluations: maxEval,
+        maxTies: maxTies,
+        maxCandidates: maxCandidates,
+        teamStride: kBondGeneralTeamStride,
+      );
+      if (session == null) return null;
+      return (session, (poll) => _NativeBondCodec.decodeGeneralSingleResult(problem, poll), 'general');
+    }
+    return null;
+  }
+
+  BondSolverResult? _runNativeSync({int? maxNodes, required int maxTies, required Stopwatch stopwatch}) {
+    final maxEval = maxNodes ?? -1;
+    final grand = _preparedGrand;
+    if (grand != null) {
+      if (grand.usesCeFirst) {
+        final template = grand._ceTemplate!;
+        final buf = _NativeBondCodec.encodeCeFirst(
+          template,
+          grandLayouts: grand._layouts,
+          grandEligibleIds: _grandEligibleIds,
+        );
+        final poll = runNativeBondSolverSync(
+          buf,
+          maxEvaluations: maxEval,
+          maxTies: maxTies,
+          maxCandidates: _candidateLimit,
+          teamStride: kBondCeFirstTeamStride,
+        );
+        if (poll == null || poll.isError) return null;
+        _usedNative = true;
+        return _concreteResult(_NativeBondCodec.decodeCeFirstResult(template, poll), stopwatch, maxTies: maxTies);
+      } else {
+        final buf = _NativeBondCodec.encodeGeneralProblems(grand._generalProblems);
+        final poll = runNativeBondSolverSync(
+          buf,
+          maxEvaluations: maxEval,
+          maxTies: maxTies,
+          maxCandidates: _candidateLimit,
+          teamStride: kBondGeneralTeamStride,
+        );
+        if (poll == null || poll.isError) return null;
+        _usedNative = true;
+        return _concreteResult(
+          _NativeBondCodec.decodeGeneralMultiResult(grand._generalProblems, grand._fixedEquips!, poll),
+          stopwatch,
+          maxTies: maxTies,
+        );
+      }
+    }
+    final ceFirst = _preparedCeFirst;
+    if (ceFirst != null) {
+      final buf = _NativeBondCodec.encodeCeFirst(ceFirst);
+      final poll = runNativeBondSolverSync(
+        buf,
+        maxEvaluations: maxEval,
+        maxTies: maxTies,
+        maxCandidates: _candidateLimit,
+        teamStride: kBondCeFirstTeamStride,
+      );
+      if (poll == null || poll.isError) return null;
+      _usedNative = true;
+      return _concreteResult(_NativeBondCodec.decodeCeFirstResult(ceFirst, poll), stopwatch, maxTies: maxTies);
+    }
+    final problem = _preparedProblem;
+    if (problem != null) {
+      final buf = _NativeBondCodec.encodeGeneralProblems([problem]);
+      final poll = runNativeBondSolverSync(
+        buf,
+        maxEvaluations: maxEval,
+        maxTies: maxTies,
+        maxCandidates: _candidateLimit,
+        teamStride: kBondGeneralTeamStride,
+      );
+      if (poll == null || poll.isError) return null;
+      _usedNative = true;
+      return _result(_NativeBondCodec.decodeGeneralSingleResult(problem, poll), stopwatch, maxTies: maxTies);
+    }
+    return null;
+  }
+
+  Future<BondSolverResult?> _runNativeAsync({int? maxNodes, required int maxTies, required Stopwatch stopwatch}) async {
+    final started = _startNativeSession(maxNodes: maxNodes, maxTies: maxTies, maxCandidates: _candidateLimit);
+    if (started == null) return null;
+    final (session, decode, kind) = started;
+    try {
+      while (true) {
+        final poll = session.poll(-1);
+        if (poll.isError) return null;
+        if (!poll.isRunning) {
+          _usedNative = true;
+          final decoded = decode(poll);
+          return kind == 'concrete'
+              ? _concreteResult(decoded as _ConcreteBondSearchResult, stopwatch, maxTies: maxTies)
+              : _result(decoded as BondSearchResult, stopwatch, maxTies: maxTies);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+      }
+    } finally {
+      session.dispose();
+    }
+  }
+
   BondSolverResult _solve({
     int? maxNodes,
     required int maxTies,
@@ -1292,6 +1551,10 @@ class FormationBondSolver {
     required Stopwatch stopwatch,
   }) {
     for (final _ in _prepareSearchSteps(useCeFirst: useCeFirst)) {}
+    if (_canUseNative) {
+      final nativeResult = _runNativeSync(maxNodes: maxNodes, maxTies: maxTies, stopwatch: stopwatch);
+      if (nativeResult != null) return nativeResult;
+    }
     final grand = _preparedGrand;
     if (grand != null) {
       return _concreteResult(
@@ -1638,6 +1901,7 @@ class FormationBondSolver {
       itemCount: _itemCount,
       candidateSvtIds: _loadedFreeSvts ? _candidateSvtIds() : null,
       candidateCes: _candidateCes,
+      usedNative: _usedNative,
     );
   }
 
@@ -1702,8 +1966,11 @@ class FormationBondSolver {
       itemCount: _itemCount,
       candidateSvtIds: _loadedFreeSvts ? _candidateSvtIds() : null,
       candidateCes: _candidateCes,
-      possibleCombinations: search.possibleCombinations,
+      possibleCombinations:
+          search.possibleCombinations ??
+          ((_usedNative && (search.provenOptimal || hasExplicitBudget)) ? _knownPossibleCombinations : null),
       isCeFirst: _preparedGrand?.usesCeFirst ?? true,
+      usedNative: _usedNative,
     );
   }
 
@@ -1912,9 +2179,12 @@ class FormationBondSolver {
     }
     final slots1 = positions.where((p) => p.freeCe1).length;
     final slots3 = positions.where((p) => p.freeCe3).length;
-    const maxMaterializedCeCombinations = 250000;
-    const maxSupportMaterializedCeCombinations = 20000;
-    var combinations = bondCeCombinationUpper(
+    const maxMaterializedCeCombinations = 30000;
+    const maxSupportMaterializedCeCombinations = 10000;
+    // The native C++ engine always runs bounded-memory parallel branch-and-bound
+    // and skips the Dart-side materialized probe for unbounded interactive solves.
+    final useNativeStreaming = _canUseNative && !hasExplicitBudget;
+    final quickUpper = bondCeCombinationUpper(
       capacities: [for (final ce in ownCes) ce.repeatable ? slots1 + slots3 : ce.identityCapacity],
       slots1: slots1,
       slots3: slots3,
@@ -1929,13 +2199,13 @@ class FormationBondSolver {
         break;
       }
     }
-    combinations *= supportCombinations;
+    final combinations = quickUpper * supportCombinations;
     // With support alternatives, preparing every combination's upper bound
     // can cost more than streamed proof. Probe actual size before switching.
     final materializedLimit = supportCombinations > 1
         ? maxSupportMaterializedCeCombinations
         : maxMaterializedCeCombinations;
-    final needsProbe = combinations > materializedLimit;
+    final needsProbe = !useNativeStreaming && combinations > materializedLimit;
     final streamingGrand = _grandLayouts.isNotEmpty;
     final probe = needsProbe && supportCombinations <= materializedLimit && !forceStreamingCeFirst && !streamingGrand
         ? BondPreparationProbe<_CeFirstSelection>(
@@ -1943,7 +2213,7 @@ class FormationBondSolver {
             maxSteps: 500000,
           )
         : null;
-    if (kDebugMode) {
+    if (kDebugMode && !useNativeStreaming) {
       debugPrint(
         '[BondSolver] capacity-aware CE combination upper: $combinations materializedLimit=$materializedLimit',
       );
@@ -1958,7 +2228,8 @@ class FormationBondSolver {
       ownCes: ownCes,
       fixedCeIdentities: fixedCeIds,
       preparedOwnSelections: probe?.items,
-      streaming: streamingGrand || forceStreamingCeFirst || supportCombinations > materializedLimit,
+      streaming:
+          useNativeStreaming || streamingGrand || forceStreamingCeFirst || supportCombinations > materializedLimit,
     );
     if (probe != null) {
       // No servant DP runs during the probe, so fallback starts with the
@@ -1969,12 +2240,15 @@ class FormationBondSolver {
         _preparedCeFirst = problem.asStreaming();
         return;
       }
+      _knownPossibleCombinations = probe.items.length * supportCombinations;
       if (kDebugMode) {
         debugPrint(
           '[BondSolver] CE probe complete: owned=${probe.items.length} '
           'combinations=${probe.items.length * supportCombinations} steps=${probe.steps}',
         );
       }
+    } else if (!forceStreamingCeFirst && !streamingGrand && combinations <= materializedLimit) {
+      _knownPossibleCombinations = combinations;
     }
     _preparedCeFirst = problem;
   }
@@ -2207,11 +2481,10 @@ class FormationBondSolver {
       final supportSignature = supportEffect.signature;
       if (!ownEffect.isZero) {
         final ownEffects = List<_Contribution>.unmodifiable(List.filled(_profiles.length, ownEffect));
-        // Preserve the full matrix key; serialize each identical row only once.
+        // Free CEs are wearer-independent so all profile rows are identical;
+        // avoid O(P^2) repeated string concatenation for the grouping key.
         final ownSignature = ownEffect.signature;
-        final key =
-            '${variant.ce.cost}|${List.filled(_profiles.length, ownSignature).join(';')}'
-            '|${List.filled(_profiles.length, supportSignature).join(';')}|$repeatable';
+        final key = '${variant.ce.cost}|$ownSignature|$supportSignature|$repeatable';
         final cls = owned.putIfAbsent(key, () => _CeClass(variant.ce.cost, ownEffects, {}, repeatable: repeatable));
         cls.limitBreaks[variant.ce.id] = cls.limitBreaks[variant.ce.id] == true || variant.lb;
       }
