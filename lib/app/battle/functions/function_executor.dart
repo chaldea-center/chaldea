@@ -80,6 +80,7 @@ class FunctionExecutor {
     SkillType? skillType,
     SkillInfoType? skillInfoType,
     SkillOrTd? skillOrTd,
+    String? selectionSource,
     int? selectedActionIndex,
     int? effectiveness,
     bool defaultToPlayer = true,
@@ -99,10 +100,11 @@ class FunctionExecutor {
       }
       int? selectedActSet;
       if (actSets.isNotEmpty) {
+        final actSetOptions = FuncActSetSelector.buildOptions(actSets);
         if (battleData.delegate?.actWeight != null) {
           selectedActSet = await battleData.delegate!.actWeight!(activator);
         } else if (battleData.mounted) {
-          selectedActSet = await FuncActSetSelector.show(battleData, actSets);
+          selectedActSet = await FuncActSetSelector.showOptions(battleData, actSetOptions);
           battleData.replayDataRecord.actWeightSelections.add(selectedActSet);
           if (selectedActSet != null && selectedActSet > 0) {
             final allowedActSets = ConstData.laplaceUploadActSetAllowedValues[skillOrTd?.id] ?? const [];
@@ -115,8 +117,23 @@ class FunctionExecutor {
             }
           }
         }
+        final message = FuncActSetSelector.describeSelection(actSetOptions, selectedActSet);
+        if (message != null) {
+          final selectionMessage = selectionSource == null ? message : '$selectionSource: $message';
+          battleData.battleLogger.action(selectionMessage);
+          if (param == null) {
+            battleData.recorder.message(selectionMessage, showIndicator: true);
+          } else {
+            final description = selectedActSet == -1 ? S.current.skip : actSetOptions[selectedActSet]!;
+            if (selectionSource == null) {
+              // Keep the skill's own choice before selections from triggered buffs
+              param.actSetDescriptions.insert(0, description);
+            } else {
+              param.actSetDescriptions.add('$selectionSource: $description');
+            }
+          }
+        }
       }
-      param?.actSet = selectedActSet;
       for (int index = 0; index < functions.length; index += 1) {
         if (battleData.checkDuplicateFuncData[index] == null) {
           battleData.checkDuplicateFuncData[index] = {};

@@ -68,12 +68,7 @@ class SkillActSelectDialog extends StatelessWidget {
                         !BattleSkillInfoData.checkSkillScriptCondition(battleData, activator, cond.cond, cond.value),
                   )
                   ? null
-                  : () {
-                      Navigator.of(context).pop(index);
-                      battleData.battleLogger.action(
-                        '${S.current.battle_select_effect}: ${transl('Option').l} ${index + 1}',
-                      );
-                    },
+                  : () => Navigator.of(context).pop(index),
               child: textWidget,
             );
           }),

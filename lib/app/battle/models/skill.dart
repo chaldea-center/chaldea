@@ -174,7 +174,7 @@ class BattleSkillInfoData {
     }
 
     if (curSkill.type == SkillType.active) {
-      await activator?.activateBuff(battleData, BuffAction.functionSkillBefore);
+      await activator?.activateBuff(battleData, BuffAction.functionSkillBefore, skillParam: param);
     }
 
     final targetedAlly = battleData.getTargetedAlly(activator, defaultToPlayer: defaultToPlayer);
@@ -233,7 +233,7 @@ class BattleSkillInfoData {
       );
     }
     for (final svt in wouldAffectTargets) {
-      await svt.activateBuff(battleData, BuffAction.functionSkillTargetedBefore, skillInfo: this);
+      await svt.activateBuff(battleData, BuffAction.functionSkillTargetedBefore, skillInfo: this, skillParam: param);
     }
 
     int? selectedActionIndex;
@@ -243,6 +243,16 @@ class BattleSkillInfoData {
       } else if (battleData.mounted) {
         selectedActionIndex = await SkillActSelectDialog.show(battleData, activator, curSkill, skillLv);
         battleData.replayDataRecord.skillActSelectSelections.add(selectedActionIndex);
+      }
+      final selectAddInfo = skillScript!.SelectAddInfo![skillLv - 1];
+      final index = selectedActionIndex;
+      final button = index == null ? null : selectAddInfo.btn.getOrNull(index);
+      if (index != null && button != null) {
+        final title = Transl.miscScope('SelectAddInfo')(selectAddInfo.title).l;
+        final option = button.buildSpan(index).toPlainText(includePlaceholders: false);
+        final description = title.isEmpty ? option : '$title: $option';
+        final label = S.current.battle_select_effect;
+        battleData.battleLogger.action('$label: $description');
       }
     }
     param?.selectAddIndex = selectedActionIndex;
@@ -278,14 +288,19 @@ class BattleSkillInfoData {
     );
 
     if (curSkill.type == SkillType.active) {
-      await activator?.activateBuff(battleData, BuffAction.functionSkillAfter);
-      await activator?.activateBuff(battleData, BuffAction.functionSkillAfterMainOnly);
+      await activator?.activateBuff(battleData, BuffAction.functionSkillAfter, skillParam: param);
+      await activator?.activateBuff(battleData, BuffAction.functionSkillAfterMainOnly, skillParam: param);
     }
     for (final svt in wouldAffectTargets) {
       if (type == SkillInfoType.commandSpell) {
         final csId = resultFunctions.firstOrNull?.svals.firstOrNull?.CommandSpellId;
         if (csId == 1 || csId == 9) {
-          await svt.activateBuff(battleData, BuffAction.functionClassboardCommandSpellAfter, skillInfo: this);
+          await svt.activateBuff(
+            battleData,
+            BuffAction.functionClassboardCommandSpellAfter,
+            skillInfo: this,
+            skillParam: param,
+          );
         }
       }
     }
@@ -294,6 +309,7 @@ class BattleSkillInfoData {
       await svt.activateBuff(
         battleData,
         BuffAction.functionedFunction,
+        skillParam: param,
         receivedFunctionsList: svt.receivedFunctionsList,
       );
     }

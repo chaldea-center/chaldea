@@ -1661,6 +1661,7 @@ class BattleServantData {
     // in case transform svt changed self or skill
     final _actor = copy(), _skill = skillInfo.copy();
     final param = BattleSkillParams();
+    final recordIndex = battleData.recorder.records.length;
     final activated = await skillInfo.activate(battleData, activator: this, param: param);
     if (activated) {
       battleData.recorder.skill(
@@ -1670,6 +1671,7 @@ class BattleServantData {
         fromPlayer: true,
         uploadEligible: true,
         param: param,
+        index: recordIndex,
       );
 
       final allBuffs = getAllBuffs(battleData);
@@ -2254,6 +2256,7 @@ class BattleServantData {
     CommandCardData? card,
     int? overchargeState,
     BattleSkillInfoData? skillInfo,
+    BattleSkillParams? skillParam,
     List<NiceFunction>? receivedFunctionsList,
     int? consumedNp,
     BuffsOrder? buffsOrder,
@@ -2265,6 +2268,7 @@ class BattleServantData {
       card: card,
       overchargeState: overchargeState,
       skillInfo: skillInfo,
+      skillParam: skillParam,
       receivedFunctionsList: receivedFunctionsList,
       consumedNp: consumedNp,
       buffsOrder: buffsOrder,
@@ -2304,6 +2308,7 @@ class BattleServantData {
     CommandCardData? card,
     int? overchargeState,
     BattleSkillInfoData? skillInfo,
+    BattleSkillParams? skillParam,
     List<NiceFunction>? receivedFunctionsList,
     int? consumedNp,
     BuffsOrder? buffsOrder,
@@ -2374,12 +2379,14 @@ class BattleServantData {
           script: skill.script,
           activator: this,
           skillOrTd: skill,
+          selectionSource: buff.buff.lName.l,
           overchargeState: overchargeState,
           ignoreBattlePoints: skillInfo?.skillScript?.IgnoreBattlePointUp,
           targetedAlly: battleData.getTargetedAlly(this),
           targetedEnemy: opponent,
           skillType: skill.type,
           skillInfoType: null,
+          param: skillParam,
           consumedNp: consumedNp,
         );
         buff.setUsed(this, battleData);
@@ -2414,6 +2421,7 @@ class BattleServantData {
           script: skill.script,
           activator: this,
           skillOrTd: skill,
+          selectionSource: buff.buff.lName.l,
           targetedAlly: battleData.getTargetedAlly(this),
           targetedEnemy: battleData.getTargetedEnemy(this),
           skillType: skill.type,

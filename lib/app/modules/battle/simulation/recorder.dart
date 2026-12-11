@@ -597,6 +597,9 @@ class BattleRecorderPanelBase extends StatelessWidget {
           ),
           textAlign: r.textAlign,
         );
+        if (r.showIndicator) {
+          child = prefixIndicator(context, child, top: 8);
+        }
         if (r.alignment != null) {
           child = Align(alignment: r.alignment!, child: child);
         }
@@ -799,10 +802,7 @@ class BattleRecorderPanelBase extends StatelessWidget {
         btn == null ? TextSpan(text: '${transl('Option').l} ${selectAddIndex + 1} ') : btn.buildSpan(selectAddIndex),
       );
     }
-    if (record.param.actSet != null) {
-      final actSet = record.param.actSet!;
-      paramSpans.add(TextSpan(text: 'ActSet ${actSet == -1 ? S.current.skip : '$actSet'}'));
-    }
+    paramSpans.addAll(record.param.actSetDescriptions.map((description) => TextSpan(text: description)));
     if (paramSpans.isNotEmpty) {
       spans.addAll([
         const TextSpan(text: '  ('),
