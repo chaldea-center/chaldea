@@ -8,7 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'package:chaldea/app/api/atlas.dart';
 import 'package:chaldea/app/app.dart';
 import 'package:chaldea/generated/l10n.dart';
-import 'package:chaldea/models/faker/cn/agent.dart' show FakerAgentCN;
+import 'package:chaldea/models/faker/cn/agent.dart' show BiliSdkLoginException, FakerAgentCN;
 import 'package:chaldea/models/faker/quiz/cat_mouse.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/packages/method_channel/method_channel_chaldea.dart';
@@ -35,6 +35,7 @@ class _FakerAccountEditPageState extends State<FakerAccountEditPage> {
   final _textEditController = TextEditingController();
 
   FakerRuntime? runtime;
+  bool _biliLoginRunning = false;
 
   @override
   void dispose() {
@@ -274,8 +275,10 @@ class _FakerAccountEditPageState extends State<FakerAccountEditPage> {
         'bdid',
         user.bdid.toString(),
         (s) {
-          if (s.length != 64) {
-            throw ArgumentError.value(s, 'bdid', 'Must be 64 length');
+          final error = _validateBiliBdid(s);
+          if (error != null) {
+            EasyLoading.showError(error);
+            return;
           }
           user.bdid = s;
         },
@@ -301,18 +304,10 @@ class _FakerAccountEditPageState extends State<FakerAccountEditPage> {
         'buvid',
         user.buvid.toString(),
         (s) {
-          String? reason;
-          if (s.length != 37) {
-            reason = 'Must be uuid string';
-          } else if (s.toUpperCase() != s) {
-            reason = 'Must be upper case';
-          } else if (!s.startsWith('XX') && !s.startsWith('XY') && !s.startsWith('XZ') && !s.startsWith('XW')) {
-            reason = 'Invalid start two chars';
-          } else if (s[2] != s[2 + 5] || s[3] != s[12 + 5] || s[4] != s[22 + 5]) {
-            reason = 'Invalid salt';
-          }
-          if (reason != null) {
-            throw ArgumentError.value(s, 'buvid', reason);
+          final error = _validateBiliBuvid(s);
+          if (error != null) {
+            EasyLoading.showError(error);
+            return;
           }
           user.buvid = s;
         },
@@ -339,20 +334,87 @@ class _FakerAccountEditPageState extends State<FakerAccountEditPage> {
       ),
       Center(
         child: FilledButton.tonal(
-          onPressed: () async {
-            final _runtime = runtime ??= await FakerRuntime.init(user, null);
-            await showEasyLoading(
-              () => _runtime.runTask(() async {
-                await (_runtime.agent as FakerAgentCN).biliSdkLogin();
-              }),
-            );
-            if (mounted) setState(() {});
-          },
+          onPressed: _biliLoginRunning ? null : () => _loginBiliSdk(user),
           child: Text('Login'),
         ),
       ),
       const Divider(),
     ];
+  }
+
+  Future<void> _loginBiliSdk(AutoLoginDataCN user) async {
+    if (_biliLoginRunning) return;
+    setState(() => _biliLoginRunning = true);
+    try {
+      final password = _readBiliPassword(user.biliPasswd);
+      final configErrors = [
+        if (user.biliUserId.trim().isEmpty) '请填写 B 站账号。',
+        if (password == null) '请填写有效的 B 站密码。',
+        ?_validateBiliBdid(user.bdid),
+        ?_validateBiliBuvid(user.buvid),
+      ];
+      if (password == null || configErrors.isNotEmpty) {
+        await _showBiliLoginError(configErrors.join('\n'));
+        return;
+      }
+
+      final currentRuntime = await FakerRuntime.init(user, null);
+      if (!mounted || !identical(this.user, user)) return;
+      runtime = currentRuntime;
+      final error = await showEasyLoading(
+        () => currentRuntime.runTask<String?>(() async {
+          try {
+            await (currentRuntime.agent as FakerAgentCN).biliSdkLogin(password: password);
+            return null;
+          } on BiliSdkLoginException catch (error) {
+            return error.message;
+          }
+        }),
+        mask: true,
+      );
+      if (error != null && mounted && identical(this.user, user)) {
+        await _showBiliLoginError(error);
+      }
+    } catch (error) {
+      if (mounted && identical(this.user, user)) await _showBiliLoginError(error.toString());
+    } finally {
+      if (mounted) setState(() => _biliLoginRunning = false);
+    }
+  }
+
+  String? _readBiliPassword(String encodedPassword) {
+    try {
+      final password = CatMouseGame().decodeBase64Msgpack(encodedPassword);
+      if (password is String && password.trim().isNotEmpty) return password;
+    } catch (_) {
+      // Imported accounts can contain an invalid encoded password.
+    }
+    return null;
+  }
+
+  String? _validateBiliBdid(String bdid) {
+    if (bdid.length != 64) return 'bdid 必须为 64 个字符。';
+    if (bdid != bdid.trim()) return 'bdid 首尾不能有空白。';
+    return null;
+  }
+
+  String? _validateBiliBuvid(String buvid) {
+    if (buvid.length != 37) return 'buvid 必须为 37 个字符。';
+    if (buvid.toUpperCase() != buvid) return 'buvid 必须使用大写字母。';
+    if (!const ['XX', 'XY', 'XZ', 'XW'].any(buvid.startsWith)) return 'buvid 前缀必须为 XX、XY、XZ 或 XW。';
+    if (buvid[2] != buvid[2 + 5] || buvid[3] != buvid[12 + 5] || buvid[4] != buvid[22 + 5]) {
+      return 'buvid 的校验位无效。';
+    }
+    return null;
+  }
+
+  Future<void> _showBiliLoginError(String message) async {
+    await SimpleConfirmDialog(
+      title: const Text('B 站登录失败'),
+      content: Text(message),
+      showCancel: false,
+      scrollable: true,
+    ).showDialog(context);
   }
 
   Widget buildRow(String title, String? value, void Function(String s) onSubmit, {Widget? trailing, int? maxLength}) {

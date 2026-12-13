@@ -14,10 +14,18 @@ import 'package:chaldea/models/userdata/version.dart';
 import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/utils/extension.dart';
 
-import '../quiz/cat_mouse.dart' show CatMouseGame;
 import '../quiz/crypt_data.dart';
 import '../shared/agent.dart';
 import 'network.dart';
+
+class BiliSdkLoginException implements Exception {
+  final String message;
+
+  const BiliSdkLoginException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 class FakerAgentCN extends FakerAgent<FRequestCN, AutoLoginDataCN, NetworkManagerCN> {
   @override
@@ -67,9 +75,33 @@ class FakerAgentCN extends FakerAgent<FRequestCN, AutoLoginDataCN, NetworkManage
 
   // login by account & passwd
   // always use android configuration
-  Future<void> biliSdkLogin() async {
+  Future<void> biliSdkLogin({required String password}) async {
     final cipherData = await _issueCipherV3();
-    await _externalLoginV3(cipherData.cipherHash, cipherData.cipherKey);
+    await _externalLoginV3(cipherData.cipherHash, cipherData.cipherKey, password);
+  }
+
+  Future<Map<String, Object?>> _readBiliSdkResponse(FRequestCN request) async {
+    final response = (await request.beginRequest()).rawResponse;
+    final data = response.data;
+    Object? result = data;
+    if (data is String) {
+      try {
+        result = jsonDecode(data);
+      } on FormatException {
+        // Keep non-JSON responses available as the original error text.
+      }
+    }
+    if (result is Map<String, Object?>) {
+      final code = result['code'];
+      final needCaptcha = result['need_captch'];
+      if (code == 200007 || code == '200007' || needCaptcha == 1 || needCaptcha == '1' || needCaptcha == true) {
+        throw const BiliSdkLoginException('need captcha');
+      }
+      final status = response.statusCode ?? 0;
+      if ((code == 0 || code == '0') && status >= 200 && status < 300) return result;
+    }
+    if (data == null || data == '') throw BiliSdkLoginException('HTTP ${response.statusCode}');
+    throw BiliSdkLoginException(data is String ? data : jsonEncode(data));
   }
 
   Map<String, dynamic> _getSdkBaseParams() {
@@ -120,12 +152,6 @@ class FakerAgentCN extends FakerAgent<FRequestCN, AutoLoginDataCN, NetworkManage
   }
 
   Future<({String cipherHash, String cipherKey})> _issueCipherV3() async {
-    if (user.bdid.length != 64) {
-      throw ArgumentError.value(user.bdid, 'bdid', 'Must be 64 length');
-    }
-    if (user.buvid.length != 37) {
-      throw ArgumentError.value(user.buvid, 'buvid', 'Must be 37 length');
-    }
     Map<String, dynamic> params = _sdkSign({
       ..._getSdkBaseParams(),
       "cipher_type": "bili_login_rsa", //
@@ -139,27 +165,18 @@ class FakerAgentCN extends FakerAgent<FRequestCN, AutoLoginDataCN, NetworkManage
     );
     request.form.addFromMap(Map.from(params));
     request.headers = _getSdkHeaders();
-    final resp = await request.beginRequest();
-    final apiResult = resp.rawResponse.data as Map;
-    if (apiResult['code'] != 0) {
-      String text = apiResult.toString();
-      try {
-        text = jsonEncode(apiResult);
-      } catch (e) {
-        //
-      }
-      throw Exception('api issue cipher failed: "$text"');
-    }
-    String? cipherHash = apiResult['hash'], cipherKey = apiResult['cipher_key'];
-    if (cipherHash == null || cipherKey == null) {
-      throw Exception('null field: cipherHash=$cipherHash,cipherKey=$cipherKey');
+    final apiResult = await _readBiliSdkResponse(request);
+    final cipherHash = apiResult['hash'];
+    final cipherKey = apiResult['cipher_key'];
+    if (cipherHash is! String || cipherHash.isEmpty || cipherKey is! String || cipherKey.isEmpty) {
+      throw const BiliSdkLoginException('cipher params missing');
     }
     return (cipherHash: cipherHash, cipherKey: cipherKey);
   }
 
-  Future<void> _externalLoginV3(String cipherHash, String cipherKey) async {
+  Future<void> _externalLoginV3(String cipherHash, String cipherKey, String password) async {
     final encrypter = Encrypter(RSA(publicKey: RSAKeyParser().parse(cipherKey) as RSAPublicKey));
-    final encryptPwd = encrypter.encrypt(cipherHash + CatMouseGame().decodeBase64Msgpack(user.biliPasswd)).base64;
+    final encryptPwd = encrypter.encrypt(cipherHash + password).base64;
 
     Map<String, Object> params = _sdkSign({
       ..._getSdkBaseParams(),
@@ -175,22 +192,16 @@ class FakerAgentCN extends FakerAgent<FRequestCN, AutoLoginDataCN, NetworkManage
     );
     request.form.addFromMap(Map.from(params));
     request.headers = _getSdkHeaders();
-    final resp = await request.beginRequest();
-
-    final apiResult = resp.rawResponse.data as Map;
-    if (apiResult['code'] != 0) {
-      String text = apiResult.toString();
-      try {
-        text = jsonEncode(apiResult);
-      } catch (e) {
-        //
-      }
-      throw Exception('api external login failed: "$text"');
+    final apiResult = await _readBiliSdkResponse(request);
+    final uid = apiResult['uid'];
+    final username = apiResult['uname'];
+    final accessToken = apiResult['access_key'];
+    if (uid is! int || uid <= 0 || username is! String || accessToken is! String || accessToken.isEmpty) {
+      throw const BiliSdkLoginException('login info missing or incorrect');
     }
-
-    user.uid = apiResult['uid'] as int;
-    user.username = apiResult['uname'] as String;
-    user.accessToken = apiResult['access_key'] as String;
+    user.uid = uid;
+    user.username = username;
+    user.accessToken = accessToken;
   }
 
   Future<FResponse> _member() async {
