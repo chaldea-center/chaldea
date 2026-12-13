@@ -41,6 +41,16 @@ void main(List<String> args) {
       indexHtml = _FileInfo('index.html'),
       bootstrapJs = _FileInfo('flutter_bootstrap.js'),
       sw = _FileInfo('flutter_service_worker.js');
+
+  // Move JS and WASM together so the release uses a fresh browser cache URL.
+  final canvasKit = Directory('$_buildDir/canvaskit');
+  final canvas = Directory('$_buildDir/canvas');
+  if (canvasKit.existsSync()) {
+    if (canvas.existsSync()) canvas.deleteSync(recursive: true);
+    canvasKit.renameSync(canvas.path);
+  } else if (!canvas.existsSync()) {
+    throw StateError('CanvasKit assets are missing from $_buildDir');
+  }
   // jsMap = _FileInfo('main.dart.js.map');
 
   // change google fonts url for cn
@@ -72,7 +82,7 @@ void main(List<String> args) {
   indexHtml.updateHash();
 
   // remove NOTICE from core cache, which needs to download before app start
-  sw.content = sw.content.replaceFirst('"assets/NOTICES",\n', '');
+  sw.content = sw.content.replaceFirst('"assets/NOTICES",\n', '').replaceAll('"canvaskit/', '"canvas/');
 
   // update all cache hash
   final filesNeedUpdateHash = <String, _FileInfo>{

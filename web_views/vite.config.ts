@@ -23,7 +23,8 @@ export default defineConfig({
         const refreshMessages = (file: string) => {
           const folder = dirname(file);
           const name = basename(file);
-          if (!(folder === arbDir && /^intl_.*\.arb$/.test(name)) && !(folder === webDir && name.endsWith('.json'))) return;
+          if (!(folder === arbDir && /^intl_.*\.arb$/.test(name)) && !(folder === webDir && name.endsWith('.json')))
+            return;
           try {
             exportMessages();
           } catch {
@@ -55,8 +56,6 @@ export default defineConfig({
     cssCodeSplit: false,
     modulePreload: false,
     sourcemap: false,
-    rolldownOptions: {
-      output: { codeSplitting: false },
-    },
+    rolldownOptions: { output: { codeSplitting: false } },
   },
 });

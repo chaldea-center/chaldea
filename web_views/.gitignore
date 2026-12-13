@@ -4,6 +4,7 @@
 /node_modules/
 /dist/
 /src/i18n/generated/
+/docs/
 
 # Tool and OS caches
 __pycache__/

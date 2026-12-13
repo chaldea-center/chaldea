@@ -34,4 +34,4 @@ export class ReportLayouts {
   }
 }
 
-export type ReportLayout = typeof ReportLayouts.ids[number];
+export type ReportLayout = (typeof ReportLayouts.ids)[number];

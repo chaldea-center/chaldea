@@ -6,17 +6,13 @@ export default {
     'color-no-hex': true,
     'color-named': 'never',
     'declaration-property-value-disallowed-list': {
-      '/.*/': [
-        '/\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|device-cmyk)\\(/',
-      ],
+      '/.*/': ['/\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|device-cmyk)\\(/'],
     },
   },
   overrides: [
     {
       files: ['src/**/*.module.css'],
-      rules: {
-        'selector-pseudo-class-no-unknown': [true, { ignorePseudoClasses: ['global'] }],
-      },
+      rules: { 'selector-pseudo-class-no-unknown': [true, { ignorePseudoClasses: ['global'] }] },
     },
     {
       files: ['src/pages/chaldea-report/report-layout.css'],
@@ -28,11 +24,7 @@ export default {
     },
     {
       files: ['src/tokens/tokens.css', 'src/**/page-theme.css'],
-      rules: {
-        'color-no-hex': null,
-        'color-named': null,
-        'declaration-property-value-disallowed-list': null,
-      },
+      rules: { 'color-no-hex': null, 'color-named': null, 'declaration-property-value-disallowed-list': null },
     },
     {
       files: ['src/tokens/tokens.css'],

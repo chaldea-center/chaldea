@@ -6,15 +6,9 @@ interface AtlasProxy {
 }
 
 export class AtlasRequests {
-  static readonly assetHosts = {
-    origin: AssetURL.atlasHost,
-    proxy: 'static.atlas.chaldea.center',
-  } as const;
+  static readonly assetHosts = { origin: AssetURL.atlasHost, proxy: 'static.atlas.chaldea.center' } as const;
 
-  private static readonly apiHosts = {
-    origin: 'api.atlasacademy.io',
-    proxy: 'api.atlas.chaldea.center',
-  } as const;
+  private static readonly apiHosts = { origin: 'api.atlasacademy.io', proxy: 'api.atlas.chaldea.center' } as const;
 
   private readonly proxy: AtlasProxy;
 

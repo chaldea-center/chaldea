@@ -23,7 +23,8 @@ selected pages with web technology so that:
   Each layout uses the same data and preserves the scope of every metric.
 - Preferred primary hue family: **blue**. Exact hue, saturation, and accent colors are decided
   during the design rounds.
-- The report and Gallery can load a sanitized local JP account snapshot. See the
+- `pnpm run dev` opens the report preview from the development server's root path.
+  The preview can load a sanitized local JP account snapshot. See the
   [local fixture guide](docs/fixtures.md) for generation and storage.
 - Android, iOS, and macOS offer both reports from the import page. Other platforms open the native report.
 - Phase 1 is read-only. Clickable elements only carry `data-route` attributes.
@@ -62,8 +63,8 @@ Project status is tracked in [docs/roadmap.md](docs/roadmap.md) only. This READM
   not determined attackers.
 - Node/Vite/TypeScript configuration lives under `web_views/`; the repository root must not gain
   a `package.json` or `node_modules`.
-- Visual consistency is enforced by tokens, a component whitelist, a Gallery, and `AGENTS.md`,
-  not by the monorepo alone.
+- Visual consistency relies on tokens, a component whitelist, stylelint, and review in the
+  report preview. See [AGENTS.md](AGENTS.md) for the project rules.
 - Pages must use real game visuals — master figure/face, gacha banners, quest spot images,
   servant status art (`extraAssets.status`, not the small icon), and item icons. Text-only stat
   blocks are not acceptable as the main visual.
@@ -79,7 +80,6 @@ web_views/
   vite.config.ts
   src/
     pages/chaldea-report/
-    pages/gallery/
     assets/
     catalog/
     components/

@@ -121,10 +121,17 @@ class FgoAnnualReportData {
   int totalSummonSsrCount = 0;
   int totalSummonPullCount = 0;
   int get luckyBagCount => luckyBagGachas.length;
+  int get limitedPullCount => totalSummonPullCount - storyPullCount - unknownPullCount;
   int get summonRateSsrCount => max(0, totalSummonSsrCount - luckyBagCount);
   int get summonRatePullCount => max(0, totalSummonPullCount - luckyBagCount);
-  double get summonSsrRate =>
-      summonRatePullCount > 0 ? (summonRateSsrCount / summonRatePullCount * 100).clamp(0.0, 100.0) : 0.0;
+  // Round before grading so the displayed rate and the lucky grade cannot disagree
+  // for values on opposite sides of a threshold that format to the same two digits.
+  double get summonSsrRate {
+    if (summonRatePullCount <= 0) return 0.0;
+    final rate = summonRateSsrCount / summonRatePullCount * 100;
+    return double.parse(rate.clamp(0.0, 100.0).toStringAsFixed(2));
+  }
+
   GachaLuckyGrade get luckyGrade => GachaLuckyGrade.fromRate(summonSsrRate);
   String summonComment = ""; // rand
   List<UserGachaEntity> mostPullGachas = [];
@@ -132,19 +139,22 @@ class FgoAnnualReportData {
 
   // quests
   static const int kMaxQuestCount = 100;
-  static const grandBattleClasses = {
-    8396: [SvtClass.saber],
-    8406: [SvtClass.archer],
-    8399: [SvtClass.lancer],
-    8404: [SvtClass.rider],
-    8407: [SvtClass.caster],
-    8405: [SvtClass.assassin],
-    8398: [SvtClass.berserker],
-    8402: [SvtClass.EXTRA1],
-    8403: [SvtClass.EXTRA2],
-    8413: [SvtClass.EXTRA1, SvtClass.EXTRA2],
+  static const grandDuelKind = 'grand-duel';
+  static const grandSubstituteKind = 'grand-substitute';
+  static const grandBattleWars = {
+    8396: (cls: SvtClass.saber, kind: grandDuelKind),
+    8406: (cls: SvtClass.archer, kind: grandDuelKind),
+    8399: (cls: SvtClass.lancer, kind: grandDuelKind),
+    8404: (cls: SvtClass.rider, kind: grandDuelKind),
+    8407: (cls: SvtClass.caster, kind: grandDuelKind),
+    8405: (cls: SvtClass.assassin, kind: grandDuelKind),
+    8398: (cls: SvtClass.berserker, kind: grandDuelKind),
+    8402: (cls: SvtClass.EXTRA1, kind: grandDuelKind),
+    8403: (cls: SvtClass.EXTRA2, kind: grandDuelKind),
+    8413: (cls: SvtClass.EXTRA, kind: grandSubstituteKind),
   };
   final Map<int, int> grandBattleClearCounts;
+  final int finalChapterClears;
   List<UserQuestStat> mostClearFreeQuests = [];
   List<UserQuestStat> mostClearEventFreeQuests = [];
   List<UserQuestStat> mostClearRaidQuests = [];
@@ -173,6 +183,7 @@ class FgoAnnualReportData {
       companions = _readCompanions(mstData, userGame),
       grand = ReportGrandData.read(mstData),
       grandBattleClearCounts = _readGrandBattleClearCounts(mstData),
+      finalChapterClears = _readFinalChapterClears(mstData),
       _ownedItemCounts = {
         for (final id in [Items.lanternId, Items.greatLanternId, Items.grailId, Items.crystalId, Items.svtAnonymousId])
           id: mstData.getItemOrSvtNum(id),
@@ -189,7 +200,7 @@ class FgoAnnualReportData {
   static Map<int, int> _readGrandBattleClearCounts(MasterDataManager data) {
     final battles = <int, int>{};
     final remap = db.gameData.constData.sameQuestRemapList;
-    for (final warId in grandBattleClasses.keys) {
+    for (final warId in grandBattleWars.keys) {
       final groups = <int, int>{};
       for (final quest in db.gameData.wars[warId]?.quests ?? const <Quest>[]) {
         if (!quest.afterClear.isRepeat || quest.isNoBattle || quest.phases.every(quest.phasesNoBattle.contains)) {
@@ -203,6 +214,17 @@ class FgoAnnualReportData {
       battles[warId] = Maths.sum(groups.values);
     }
     return battles;
+  }
+
+  static int _readFinalChapterClears(MasterDataManager data) {
+    final war = db.gameData.wars[db.gameData.constData.constants.chapter2LastWarId];
+    var total = 0;
+    for (final quest in war?.quests ?? const <Quest>[]) {
+      if (quest.isAnyRaid && quest.afterClear.isRepeat) {
+        total += data.userQuest[quest.id]?.clearNum ?? 0;
+      }
+    }
+    return total;
   }
 
   static SvtClass _classGroupOf(SvtClass svtClass) =>

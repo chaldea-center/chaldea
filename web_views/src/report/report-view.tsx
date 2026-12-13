@@ -13,6 +13,7 @@ export interface ReportViewProps {
   text: ReportText;
   layout: ReportLayout;
   captureLocked: boolean;
+  captureRequested?: (text: ReportText) => Promise<File | undefined>;
   layoutChanged: (layout: ReportLayout) => void;
   languageChanged: (language: Language) => void;
 }
@@ -41,66 +42,114 @@ export class ReportView extends Component<ReportViewProps> {
   }
 
   render() {
-    const { data, text, layout, captureLocked } = this.props;
+    const { data, text, layout, captureLocked, captureRequested } = this.props;
     const shared = { data, text };
-    return <PageShell layout={layout} text={text} serverTime={data.build.serverTime} captureLocked={captureLocked}
-      layoutChanged={this.props.layoutChanged} languageChanged={this.props.languageChanged}>
-      {layout === 'master-portrait' ? this.cover(shared) : layout === 'chaldea-star-chart' ? this.observatory(shared) : this.album(shared)}
-      <div className="report-pair">
-        <div data-slot="collection"><ReportSections.Collection {...shared} /></div>
-        <div data-slot="bonds"><ReportSections.Bonds {...shared} layout={layout} captureLocked={captureLocked} /></div>
-      </div>
-      <div className="report-pair">
-        <div data-slot="enhancement"><ReportSections.Enhancement {...shared} /></div>
-        <div data-slot="quests"><ReportSections.Quests {...shared} /></div>
-      </div>
-      <GrandSupport slots={data.grandSupports} region={data.region} pushUserSvtId={data.master.pushUserSvtId}
-        text={text} />
-      <ReportSections.SummonRankings {...shared} />
-      <ReportSections.Resources {...shared} />
-      <Footer data={data} text={text} />
-    </PageShell>;
+    return (
+      <PageShell
+        layout={layout}
+        text={text}
+        serverTime={data.build.serverTime}
+        captureLocked={captureLocked}
+        captureRequested={captureRequested}
+        layoutChanged={this.props.layoutChanged}
+        languageChanged={this.props.languageChanged}
+      >
+        {layout === 'master-portrait'
+          ? this.cover(shared)
+          : layout === 'chaldea-star-chart'
+            ? this.observatory(shared)
+            : this.album(shared)}
+        <div className="report-pair">
+          <div data-slot="collection">
+            <ReportSections.Collection {...shared} />
+          </div>
+          <div data-slot="bonds">
+            <ReportSections.Bonds {...shared} layout={layout} captureLocked={captureLocked} />
+          </div>
+        </div>
+        <div className="report-pair">
+          <div data-slot="enhancement">
+            <ReportSections.Enhancement {...shared} />
+          </div>
+          <div data-slot="quests">
+            <ReportSections.Quests {...shared} />
+          </div>
+        </div>
+        <GrandSupport
+          slots={data.grandSupports}
+          region={data.region}
+          pushUserSvtId={data.master.pushUserSvtId}
+          text={text}
+        />
+        <ReportSections.SummonRankings {...shared} />
+        <ReportSections.Resources {...shared} />
+        <Footer data={data} text={text} />
+      </PageShell>
+    );
   }
 
   private cover(shared: Pick<ReportViewProps, 'data' | 'text'>) {
-    return <>
-      <div className="issue-cover">
-        <div data-slot="hero"><Hero {...shared} layout="master-portrait" /></div>
-        <div data-slot="stats"><Stat {...shared} /></div>
-      </div>
-      <ReportNotices warnings={shared.data.warnings} text={shared.text} />
-      <div className="report-pair issue-features">
-        <div data-slot="companions"><ReportSections.Companions {...shared} /></div>
-        {shared.data.gachas ? <div data-slot="summons"><ReportSections.Summons {...shared} /></div> : null}
-      </div>
-    </>;
+    return (
+      <>
+        <div className="issue-cover">
+          <div data-slot="hero">
+            <Hero {...shared} layout="master-portrait" />
+          </div>
+          <div data-slot="stats">
+            <Stat {...shared} />
+          </div>
+        </div>
+        <ReportNotices warnings={shared.data.warnings} text={shared.text} />
+        <div className="report-pair issue-features">
+          <div data-slot="companions">
+            <ReportSections.Companions {...shared} />
+          </div>
+          {shared.data.gachas ? (
+            <div data-slot="summons">
+              <ReportSections.Summons {...shared} />
+            </div>
+          ) : null}
+        </div>
+      </>
+    );
   }
 
   private observatory(shared: Pick<ReportViewProps, 'data' | 'text'>) {
-    return <>
-      <div className="sky-study">
-        <div data-slot="hero"><Hero {...shared} layout="chaldea-star-chart" /></div>
-        <div data-slot="stats"><Stat {...shared} /></div>
-      </div>
-      <ReportNotices warnings={shared.data.warnings} text={shared.text} />
-      <div className="report-pair observatory">
-        <div data-slot="companions"><ReportSections.Companions {...shared} /></div>
-        {shared.data.gachas ? <div data-slot="summons"><ReportSections.Summons {...shared} /></div> : null}
-      </div>
-    </>;
+    return (
+      <>
+        <div className="sky-study">
+          <div data-slot="hero">
+            <Hero {...shared} layout="chaldea-star-chart" />
+          </div>
+          <div data-slot="stats">
+            <Stat {...shared} />
+          </div>
+        </div>
+        <ReportNotices warnings={shared.data.warnings} text={shared.text} />
+        <ReportSections.Observatory {...shared} />
+      </>
+    );
   }
 
   private album(shared: Pick<ReportViewProps, 'data' | 'text'>) {
-    return <>
-      <div className="keepsake">
-        <div className="owner-leaf">
-          <div data-slot="hero"><Hero {...shared} layout="companion-album" /></div>
-          <div data-slot="stats"><Stat {...shared} /></div>
+    return (
+      <>
+        <div className="keepsake">
+          <div className="owner-leaf">
+            <div data-slot="hero">
+              <Hero {...shared} layout="companion-album" />
+            </div>
+            <div data-slot="stats">
+              <Stat {...shared} />
+            </div>
+          </div>
+          <div data-slot="companions" className="photo-leaf">
+            <ReportSections.Companions {...shared} />
+          </div>
         </div>
-        <div data-slot="companions" className="photo-leaf"><ReportSections.Companions {...shared} /></div>
-      </div>
-      <ReportNotices warnings={shared.data.warnings} text={shared.text} />
-      <ReportSections.Summons {...shared} wide />
-    </>;
+        <ReportNotices warnings={shared.data.warnings} text={shared.text} />
+        <ReportSections.Summons {...shared} wide />
+      </>
+    );
   }
 }

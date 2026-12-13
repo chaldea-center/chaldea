@@ -73,6 +73,8 @@ class ReportWebCapture {
 class ReportWebActions extends StatefulWidget {
   const ReportWebActions({super.key, required this.controller, this.viewportWidth});
 
+  static const tabletViewportWidth = 768;
+
   final WebViewController controller;
   final ValueNotifier<int?>? viewportWidth;
 
@@ -83,7 +85,7 @@ class ReportWebActions extends StatefulWidget {
 enum _ReportViewportPreset {
   device(null, Icons.devices_outlined),
   phone(390, Icons.phone_iphone),
-  tablet(768, Icons.tablet_mac),
+  tablet(ReportWebActions.tabletViewportWidth, Icons.tablet_mac),
   desktop(1024, Icons.desktop_windows_outlined);
 
   const _ReportViewportPreset(this.width, this.icon);

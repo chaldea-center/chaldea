@@ -11,7 +11,11 @@ export class LocalizedName {
   };
 
   private static readonly languageByRegion: Readonly<Record<Region, Language>> = {
-    jp: 'ja', cn: 'zh', tw: 'zh_Hant', na: 'en', kr: 'ko',
+    jp: 'ja',
+    cn: 'zh',
+    tw: 'zh_Hant',
+    na: 'en',
+    kr: 'ko',
   };
 
   static resolve(names: LocalizedNames | undefined, language: Language, preferredRegion?: Region): string | undefined {

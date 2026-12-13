@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart' show UiKitViewGestureBlockingPolicy;
 
 import 'package:webview_flutter/webview_flutter.dart';
@@ -232,9 +233,13 @@ class _WebViewPageState extends State<WebViewPage> {
   Widget _buildWebView(WebViewController controller) {
     final platform = controller.platform;
     if (widget._html != null && platform is AndroidWebViewController) {
-      // The report scrolls inside the native view. Hybrid composition avoids the texture path during fast scrolls.
+      // Forward touches immediately so the native WebView handles panning and pinch zoom together.
       return WebViewWidget.fromPlatformCreationParams(
-        params: AndroidWebViewWidgetCreationParams(controller: platform, displayWithHybridComposition: true),
+        params: AndroidWebViewWidgetCreationParams(
+          controller: platform,
+          displayWithHybridComposition: true,
+          gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+        ),
       );
     }
     if (widget._html != null && PlatformU.isIOS && platform is WebKitWebViewController) {

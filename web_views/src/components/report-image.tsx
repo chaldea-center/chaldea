@@ -8,7 +8,9 @@ interface AssetProps {
   eager?: boolean;
 }
 
-export class ReportAsset extends Component<AssetProps & { children: (src: string | undefined, fallback: boolean) => ReactNode }> {
+export class ReportAsset extends Component<
+  AssetProps & { children: (src: string | undefined, fallback: boolean) => ReactNode }
+> {
   static contextType = ReportImages.context;
   declare context: ContextType<typeof ReportImages.context>;
   private images?: ReportImages;
@@ -19,8 +21,12 @@ export class ReportAsset extends Component<AssetProps & { children: (src: string
   }
 
   componentDidUpdate(previous: Readonly<AssetProps>) {
-    if (this.images !== this.context || previous.src !== this.props.src
-      || previous.fallback !== this.props.fallback || previous.eager !== this.props.eager) {
+    if (
+      this.images !== this.context ||
+      previous.src !== this.props.src ||
+      previous.fallback !== this.props.fallback ||
+      previous.eager !== this.props.eager
+    ) {
       this.subscribe();
     }
   }
@@ -45,9 +51,24 @@ export class ReportAsset extends Component<AssetProps & { children: (src: string
 export class ReportImage extends Component<AssetProps & { alt: string; className?: string; optional?: boolean }> {
   render() {
     const { src, fallback, eager, alt, className, optional } = this.props;
-    return <ReportAsset src={src} fallback={fallback} eager={eager}>{(data, usedFallback) => data
-      ? <img className={className} src={data} alt={alt} decoding="async" data-fallback={usedFallback || undefined} />
-      : optional ? null : <span className={`missing ${className ?? ''}`} role="img" aria-label={alt}>–</span>}
-    </ReportAsset>;
+    return (
+      <ReportAsset src={src} fallback={fallback} eager={eager}>
+        {(data, usedFallback) =>
+          data ? (
+            <img
+              className={className}
+              src={data}
+              alt={alt}
+              decoding="async"
+              data-fallback={usedFallback || undefined}
+            />
+          ) : optional ? null : (
+            <span className={`missing ${className ?? ''}`} role="img" aria-label={alt}>
+              –
+            </span>
+          )
+        }
+      </ReportAsset>
+    );
   }
 }

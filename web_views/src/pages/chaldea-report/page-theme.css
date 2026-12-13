@@ -55,37 +55,39 @@
   --report-art-fff1ce: #fff1ce;
   --report-art-674d46: #674d46;
   --report-art-baa78c: #baa78c;
-  --report-type-34-5-63: clamp(34px,5vw,63px);
-  --report-type-26-3-7-43: clamp(26px,3.7vw,43px);
+  --report-type-34-5-63: clamp(34px, 5vw, 63px);
+  --report-type-26-3-7-43: clamp(26px, 3.7vw, 43px);
   --report-type-12: 12px;
-  --report-type-18-2-28: clamp(18px,2vw,28px);
-  --report-type-42-6-86: clamp(42px,6vw,86px);
-  --report-type-32-4-54: clamp(32px,4vw,54px);
-  --report-type-22-2-5-34: clamp(22px,2.5vw,34px);
+  --report-type-18-2-28: clamp(18px, 2vw, 28px);
+  --report-type-42-6-86: clamp(42px, 6vw, 86px);
+  --report-type-32-4-54: clamp(32px, 4vw, 54px);
+  --report-type-22-2-5-34: clamp(22px, 2.5vw, 34px);
   --report-type-19: 19px;
-  --report-type-34-4-6-66: clamp(34px,4.6vw,66px);
-  --report-type-28-3-42: clamp(28px,3vw,42px);
-  --report-type-30-3-4-46: clamp(30px,3.4vw,46px);
+  --report-type-34-4-6-66: clamp(34px, 4.6vw, 66px);
+  --report-type-28-3-42: clamp(28px, 3vw, 42px);
+  --report-type-30-3-4-46: clamp(30px, 3.4vw, 46px);
   --report-type-18: 18px;
-  --report-type-26-3-38: clamp(26px,3vw,38px);
-  --report-type-31-9-6-56: clamp(31px,9.6vw,56px);
-  --report-type-25-6-9-36: clamp(25px,6.9vw,36px);
-  --report-type-28-7-6-42: clamp(28px,7.6vw,42px);
+  --report-type-26-3-38: clamp(26px, 3vw, 38px);
+  --report-type-31-9-6-56: clamp(31px, 9.6vw, 56px);
+  --report-type-25-6-9-36: clamp(25px, 6.9vw, 36px);
+  --report-type-28-7-6-42: clamp(28px, 7.6vw, 42px);
   --report-type-10: 10px;
   --report-type-9: 9px;
   --report-type-30: 30px;
-  --report-type-11-1-15: clamp(11px,1vw,15px);
-  --report-type-34-5-3-72: clamp(34px,5.3vw,72px);
-  --report-type-32-4-2-60: clamp(32px,4.2vw,60px);
-  --report-type-27-3-8-48: clamp(27px,3.8vw,48px);
-  --report-type-25-2-9-38: clamp(25px,2.9vw,38px);
-  --report-type-25-2-7-40: clamp(25px,2.7vw,40px);
-  --report-type-27-8-6-44: clamp(27px,8.6vw,44px);
-  --report-type-26-7-38: clamp(26px,7vw,38px);
-  --report-type-24-6-9-36: clamp(24px,6.9vw,36px);
-  --report-type-20-2-5-33: clamp(20px,2.5vw,33px);
-  --report-type-18-2-25: clamp(18px,2vw,25px);
+  --report-type-11-1-15: clamp(11px, 1vw, 15px);
+  --report-type-34-5-3-72: clamp(34px, 5.3vw, 72px);
+  --report-type-32-4-2-60: clamp(32px, 4.2vw, 60px);
+  --report-type-27-3-8-48: clamp(27px, 3.8vw, 48px);
+  --report-type-25-2-9-38: clamp(25px, 2.9vw, 38px);
+  --report-type-25-2-7-40: clamp(25px, 2.7vw, 40px);
+  --report-type-27-8-6-44: clamp(27px, 8.6vw, 44px);
+  --report-type-26-7-38: clamp(26px, 7vw, 38px);
+  --report-type-24-6-9-36: clamp(24px, 6.9vw, 36px);
+  --report-type-20-2-5-33: clamp(20px, 2.5vw, 33px);
+  --report-type-18-2-25: clamp(18px, 2vw, 25px);
+  --report-type-14: 14px;
   --report-type-15: 15px;
+  --report-type-16: 16px;
 }
 
 body {
@@ -107,7 +109,7 @@ body {
   --summon-curve-gold: #f7be24;
   --summon-curve-ink: #886741;
   --summon-marker-ink: #9a681e;
-  --pool-caption-shade: linear-gradient(0deg,#102537d9,#10253799 45%,#10253700);
+  --pool-caption-shade: linear-gradient(0deg, #102537d9, #10253799 45%, #10253700);
   --pool-caption-meta: #d8e6ef;
   --pool-caption-shadow: 0 1px 2px #102537;
   --pool-medal-shadow: 0 1px 3px #10253799;
@@ -137,9 +139,23 @@ body {
   --medal-ribbon-light: #d88a64;
 }
 
+.grand-battle-bar {
+  --grand-battle-color: var(--accent);
+}
+
+/* 名代战与戴冠战同色（主色），样式区分：条形用斜纹填充，图例用「半实底 + 半斜纹」色块。 */
+.grand-battles-summary > div[data-battle-kind='grand-duel'] {
+  --grand-battle-color: var(--accent);
+}
+
+.grand-battle-bar[data-battle-kind='final-chapter'],
+.grand-battles-summary > div[data-battle-kind='final-chapter'] {
+  --grand-battle-color: #986221;
+}
+
 /* Entry prompts use the base blue palette regardless of the saved report layout. */
-body[data-report-layout="master-portrait"],
-body[data-report-layout="chaldea-star-chart"] {
+body[data-report-layout='master-portrait'],
+body[data-report-layout='chaldea-star-chart'] {
   --chart-1: #73c8ff;
   --chart-2: #76ddd6;
   --chart-3: #ffb79d;
@@ -151,7 +167,7 @@ body[data-report-layout="chaldea-star-chart"] {
   --chart-9: #ffda86;
 }
 
-body[data-report-layout="master-portrait"],
+body[data-report-layout='master-portrait'],
 .report-entry {
   --paper: #f5fcff;
   --ink: #123752;
@@ -159,16 +175,35 @@ body[data-report-layout="master-portrait"],
   --wash: #d1f2ff;
 }
 
-body[data-report-layout="master-portrait"] {
+body[data-report-layout='master-portrait'] {
+  /* 刊头：字标块高 = brand-size + brand-gap + 副标题行高；徽记按 0.9 倍对齐，再补 2 px 光学余量 */
+  --brand-size: clamp(20px, 2.5vw, 33px);
+  --brand-gap: 6px;
+  --mark-h: calc(var(--brand-size) * 0.9 + 22px);
+  --mark-pad: 2px;
+  --mark-filter: url('#duo-a');
   --history: #36829d;
   --ink-blue: #006b93;
   --heading: var(--font-serif);
   --stat-digits: var(--font-display-digits);
   --content-max: 1190px;
-  --hero-art: linear-gradient(153deg, transparent 14%, #b2eff9 14.2% 38%, #72ceff 38.2% 83%, #d7f7ff 83.2% 89%, transparent 89.2%);
+  --hero-art: linear-gradient(
+    153deg,
+    transparent 14%,
+    #b2eff9 14.2% 38%,
+    #72ceff 38.2% 83%,
+    #d7f7ff 83.2% 89%,
+    transparent 89.2%
+  );
 }
 
-body[data-report-layout="chaldea-star-chart"] {
+body[data-report-layout='chaldea-star-chart'] {
+  /* 圆环比字标块略高，视觉上才与字重相当 */
+  --brand-size: clamp(18px, 2vw, 22px);
+  --brand-gap: 5px;
+  --mark-h: calc(var(--brand-size) * 1.1 + 20px);
+  --mark-pad: 0px;
+  --mark-filter: url('#duo-b');
   --paper: #f6faff;
   --ink: #162f56;
   --accent: #155db8;
@@ -180,7 +215,13 @@ body[data-report-layout="chaldea-star-chart"] {
   --content-max: 1270px;
 }
 
-body[data-report-layout="companion-album"] {
+body[data-report-layout='companion-album'] {
+  --brand-size: clamp(18px, 2.2vw, 29px);
+  --brand-gap: 5px;
+  --mark-h: calc(var(--brand-size) * 0.83 + 20px);
+  --mark-pad: 2px;
+  --mark-filter: url('#duo-c');
+  --masthead-dash: #b6af9f;
   --paper: #fbf8f1;
   --ink: #353d43;
   --accent: #435e72;

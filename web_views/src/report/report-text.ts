@@ -9,8 +9,13 @@ import type { Language, Region } from '../types/common';
 export class ReportText {
   static readonly languages: readonly Language[] = ['ja', 'zh', 'zh_Hant', 'en', 'ko'];
   private static readonly luckKeys = {
-    grandLucky: 'grand_lucky', lucky: 'lucky', middle: 'mid_lucky', notLucky: 'not_lucky',
-    unlucky: 'unlucky', veryUnlucky: 'very_unlucky',
+    grandLucky: 'grand_lucky',
+    lucky: 'lucky',
+    middle: 'mid_lucky',
+    notLucky: 'not_lucky',
+    unlucky: 'unlucky',
+    veryUnlucky: 'very_unlucky',
+    unknown: 'unknown',
   } as const;
 
   readonly copy: typeof en;
@@ -20,11 +25,16 @@ export class ReportText {
   private readonly calendarMonthDay: Intl.DateTimeFormat;
   private readonly timeZone: string;
 
-  constructor(readonly language: Language, readonly region: Region = 'jp') {
+  constructor(
+    readonly language: Language,
+    readonly region: Region = 'jp',
+  ) {
     this.locale = language === 'zh_Hant' ? 'zh-Hant' : language;
     this.copy = { en, ja, ko, zh, zh_Hant: zhHant }[language];
     this.number = new Intl.NumberFormat(this.locale);
-    this.timeZone = { jp: 'Asia/Tokyo', cn: 'Asia/Shanghai', tw: 'Asia/Taipei', na: 'Etc/GMT+8', kr: 'Asia/Seoul' }[region];
+    this.timeZone = { jp: 'Asia/Tokyo', cn: 'Asia/Shanghai', tw: 'Asia/Taipei', na: 'Etc/GMT+8', kr: 'Asia/Seoul' }[
+      region
+    ];
     const calendarOptions = { month: '2-digit', day: '2-digit', calendar: 'gregory', timeZone: this.timeZone } as const;
     this.calendar = new Intl.DateTimeFormat(this.locale, { ...calendarOptions, year: 'numeric' });
     this.calendarMonthDay = new Intl.DateTimeFormat(this.locale, calendarOptions);
@@ -44,11 +54,9 @@ export class ReportText {
 
   qpUnits(value: number) {
     if (value < 10_000 || this.language === 'en' || this.language === 'ko') return '';
-    const units = {
-      ja: ['', '万', '億', '兆'],
-      zh: ['', '万', '亿', '万亿'],
-      zh_Hant: ['', '萬', '億', '兆'],
-    }[this.language];
+    const units = { ja: ['', '万', '億', '兆'], zh: ['', '万', '亿', '万亿'], zh_Hant: ['', '萬', '億', '兆'] }[
+      this.language
+    ];
     let result = '';
     for (const unit of units) {
       const group = value % 10_000;
@@ -60,7 +68,9 @@ export class ReportText {
 
   percent(fraction: number, digits: number) {
     return new Intl.NumberFormat(this.locale, {
-      style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits,
+      style: 'percent',
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     }).format(fraction);
   }
 
@@ -91,9 +101,14 @@ export class ReportText {
 
   calendarAge(createdAt: number, ageDays: number) {
     const localDate = new Intl.DateTimeFormat('en', {
-      year: 'numeric', month: 'numeric', day: 'numeric', timeZone: this.timeZone,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      timeZone: this.timeZone,
     });
-    const parts = Object.fromEntries(localDate.formatToParts(createdAt * 1000).map((part) => [part.type, Number(part.value)]));
+    const parts = Object.fromEntries(
+      localDate.formatToParts(createdAt * 1000).map((part) => [part.type, Number(part.value)]),
+    );
     const dayMs = 86_400_000;
     const start = Date.UTC(parts.year, parts.month - 1, parts.day);
     const end = new Date(start + ageDays * dayMs);
@@ -107,7 +122,9 @@ export class ReportText {
     if (anniversary(months) > end.getTime()) months--;
     const day = (end.getTime() - anniversary(months)) / dayMs;
     return this.message('chaldea_report_since_account_created_date', {
-      year: Math.floor(months / 12), month: months % 12, day,
+      year: Math.floor(months / 12),
+      month: months % 12,
+      day,
     });
   }
 }

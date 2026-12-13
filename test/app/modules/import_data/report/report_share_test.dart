@@ -193,7 +193,7 @@ class ReportShareTests {
       expect(mstData.getSvtAppendSkillLvs(servant), [10, 6, 7, 8, 9]);
     });
 
-    test('projects repeatable crown battles by war and caps first-clear-only quests', () {
+    test('projects repeatable crown battles and counts Final Chapter raids separately', () {
       final game = db.gameData;
       final originalWars = game.wars;
       final originalConstants = game.constData;
@@ -203,6 +203,23 @@ class ReportShareTests {
       });
       game.constData = ConstGameData(sameQuestRemap: {101: 103, 102: 103});
       game.wars = {
+        407: NiceWar(
+          id: 407,
+          spots: [
+            NiceSpot(
+              id: 3,
+              mapId: 0,
+              name: '',
+              quests: [
+                Quest(id: 301, afterClear: .repeatLast, flags: [.raid], closedAt: 1),
+                Quest(id: 302, afterClear: .repeatFirst, flags: [.raid, .dropFirstTimeOnly]),
+                Quest(id: 303, flags: [.raid]),
+                Quest(id: 304, afterClear: .repeatLast),
+                Quest(id: 305, afterClear: .repeatLast, flags: [.raid]),
+              ],
+            ),
+          ],
+        ),
         8396: NiceWar(
           id: 8396,
           spots: [
@@ -250,25 +267,25 @@ class ReportShareTests {
       });
 
       expect(quests(snapshot()), isNot(contains('grandBattles')));
+      expect(quests(snapshot()), isNot(contains('finalChapterClears')));
+      addClears({301: 12, 302: 7, 303: 500, 304: 500});
+      final finalOnly = quests(snapshot());
+      expect(finalOnly['finalChapterClears'], 19);
+      final zeroDuels = finalOnly['grandBattles'] as List;
+      expect(zeroDuels, hasLength(9));
+      expect(zeroDuels.every((row) => row['kind'] == 'grand-duel' && row['clearNum'] == 0), isTrue);
       addClears({101: 19, 102: 18, 104: 4, 105: 500, 106: 500});
       final standard = quests(snapshot())['grandBattles'] as List;
       expect(standard.map((row) => row['warId']), [8396, 8406, 8399, 8404, 8407, 8405, 8398, 8402, 8403]);
-      expect(standard.first, {
-        'warId': 8396,
-        'clearNum': 23,
-        'classIds': [1],
-      });
+      expect(standard.first, {'warId': 8396, 'clearNum': 23, 'classId': 1, 'kind': 'grand-duel'});
       expect(standard.skip(1).every((row) => row['clearNum'] == 0), isTrue);
       addClears({201: 8, 202: 10});
       final report = snapshot();
       expect(report.grandBattleClearCounts[8413], 9);
       mstData.userQuest.clear();
+      expect(quests(report)['finalChapterClears'], 19);
       final withSubstitute = quests(report)['grandBattles'] as List;
-      expect(withSubstitute.last, {
-        'warId': 8413,
-        'clearNum': 9,
-        'classIds': [1004, 1005],
-      });
+      expect(withSubstitute.last, {'warId': 8413, 'clearNum': 9, 'classId': 1002, 'kind': 'grand-substitute'});
     });
 
     test('projects native totals, warnings, and a single companion for both roles', () {
@@ -476,6 +493,7 @@ class ReportShareTests {
       expect(gachas['pulls'], 86);
       expect(gachas['ssrs'], 15);
       expect(gachas['friendPulls'], 120);
+      expect(gachas['limitedPulls'], 31);
       expect(gachas['storyPulls'], 10);
       expect(gachas['unknownPulls'], 45);
       expect(gachas.containsKey('hasUnknownGacha'), isFalse);
@@ -500,6 +518,8 @@ class ReportShareTests {
         },
       ]);
       report.errors.add(const ErrorDetail(.gacha));
+      final withGachaError = ChaldeaReportViewData.fromReport(report).toJson()['gachas'] as Map;
+      expect(withGachaError['luckyGrade'], 'unknown');
       expect(ChaldeaReportViewData.fromReport(report).toJson().containsKey('gachas'), isTrue);
       report.userStoneGachas.clear();
       expect(ChaldeaReportViewData.fromReport(report).toJson().containsKey('gachas'), isTrue);
@@ -627,6 +647,15 @@ class ReportShareTests {
       expect(report.summonRatePullCount, 32);
       expect(report.summonRateSsrCount, 2);
       expect(report.summonSsrRate, 6.25);
+
+      // 1.149% and 1.15% both render as 1.15%; grade must follow the rounded value.
+      final boundary =
+          FgoAnnualReportData(mstData: MasterDataManager(), region: .jp, userGame: UserGameEntity(), serverTime: null)
+            ..luckyBagGachas = [UserGachaEntity(gachaId: 1, num: 1)]
+            ..totalSummonPullCount = 100001
+            ..totalSummonSsrCount = 1150;
+      expect(boundary.summonSsrRate, 1.15);
+      expect(boundary.luckyGrade, GachaLuckyGrade.lucky);
     });
   }
 }

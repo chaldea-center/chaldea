@@ -77,11 +77,13 @@ class _ReportProjector {
         'eventFree': report.mostClearEventFreeQuests.take(1).map(_quest).toList(),
         'raid': report.mostClearRaidQuests.take(1).map(_quest).toList(),
         'challengeFail': report.mostChallengeFailQuests.take(1).map(_quest).toList(),
-        if (grandBattleClearCounts.values.any((count) => count != 0))
+        if (report.finalChapterClears > 0) 'finalChapterClears': report.finalChapterClears,
+        if (report.finalChapterClears > 0 || grandBattleClearCounts.values.any((count) => count > 0))
           'grandBattles': [
-            for (final MapEntry(key: warId, value: classes) in FgoAnnualReportData.grandBattleClasses.entries)
-              if (grandBattleClearCounts[warId] case final clearNum? when classes.length == 1 || clearNum > 0)
-                {'warId': warId, 'clearNum': clearNum, 'classIds': classes.map((cls) => cls.value).toList()},
+            for (final MapEntry(key: warId, value: (:cls, :kind)) in FgoAnnualReportData.grandBattleWars.entries)
+              if (grandBattleClearCounts[warId] case final clearNum?
+                  when kind == FgoAnnualReportData.grandDuelKind || clearNum > 0)
+                {'warId': warId, 'clearNum': clearNum, 'classId': cls.value, 'kind': kind},
           ],
       },
       'items': _items(),
@@ -248,10 +250,11 @@ class _ReportProjector {
     return {
       'pulls': report.totalSummonPullCount,
       'ssrs': report.totalSummonSsrCount,
-      if (report.summonRatePullCount > 0) 'ssrRate': double.parse(report.summonSsrRate.toStringAsFixed(2)),
-      'luckyGrade': report.luckyGrade.name,
+      if (report.summonRatePullCount > 0) 'ssrRate': report.summonSsrRate,
+      'luckyGrade': report.errors.any((error) => error.type == .gacha) ? 'unknown' : report.luckyGrade.name,
       'luckyBagCount': report.luckyBagCount,
       'friendPulls': report.friendPullCount,
+      'limitedPulls': report.limitedPullCount,
       'storyPulls': report.storyPullCount,
       'unknownPulls': report.unknownPullCount,
       if (report.estimatedStoryPullCount > 0) 'estimatedStoryPulls': report.estimatedStoryPullCount,

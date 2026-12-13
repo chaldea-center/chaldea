@@ -25,53 +25,102 @@ class ReportShareTests {
 
     test('Web Crypto and DecompressionStream decode the Dart vector', async () => {
       assert.deepEqual(await ReportShare.decode(new URL(url)), payload);
-      assert.deepEqual(await ReportShare.decode(new URL(url.replace('chaldea-report/', 'chaldea-report.html'))), payload);
+      assert.deepEqual(
+        await ReportShare.decode(new URL(url.replace('chaldea-report/', 'chaldea-report.html'))),
+        payload,
+      );
       const plaintext = Buffer.from(JSON.stringify(payload)).toString('base64url');
       assert.deepEqual(ReportShare.readInjected(plaintext), payload);
     });
 
     test('accepts optional Grand slots and validates fixed positions', () => {
       const slot = {
-        grandGraphId: 10011, grandClassId: 10033, frameType: 5, equip2SkillChange: true,
-        svt: { userSvtId: 12, svtId: 800100, lv: 120, tdLv: 5, hp: 23000, atk: null,
-          skillLvs: [10, 10, 10], appendLvs: [0, 10, null, 9, 10] },
+        grandGraphId: 10011,
+        grandClassId: 10033,
+        frameType: 5,
+        equip2SkillChange: true,
+        svt: {
+          userSvtId: 12,
+          svtId: 800100,
+          lv: 120,
+          tdLv: 5,
+          hp: 23000,
+          atk: null,
+          skillLvs: [10, 10, 10],
+          appendLvs: [0, 10, null, 9, 10],
+        },
         equips: [null, { equipId: 9400340, limitCount: 4, lv: 100 }, null],
       };
       assert.deepEqual(ReportData.parse(payload), payload);
       assert.deepEqual(ReportData.parse({ ...payload, grandSupports: [] }).grandSupports, []);
       assert.deepEqual(ReportData.parse({ ...payload, grandSupports: [slot] }).grandSupports, [slot]);
       for (const grandSupports of [
-        [slot, slot], [{ ...slot, grandGraphId: 10012 }], [{ ...slot, equips: slot.equips.slice(1) }],
-        [{ ...slot, equips: [null, null, null] }], [{ ...slot, equip2SkillChange: 1 }],
+        [slot, slot],
+        [{ ...slot, grandGraphId: 10012 }],
+        [{ ...slot, equips: slot.equips.slice(1) }],
+        [{ ...slot, equips: [null, null, null] }],
+        [{ ...slot, equip2SkillChange: 1 }],
         [{ ...slot, equips: [null, { equipId: 0, limitCount: 4, lv: 100 }, null] }],
         [{ ...slot, svt: { ...slot.svt, appendLvs: [10, 10, 10, 10] } }],
         [{ ...slot, svt: { ...slot.svt, skillLvs: [10, 11, 10] } }],
-      ]) assert.throws(() => ReportData.parse({ ...payload, grandSupports }), /Invalid chaldea-report/);
+      ])
+        assert.throws(() => ReportData.parse({ ...payload, grandSupports }), /Invalid chaldea-report/);
     });
 
-    test('recomputes the SSR rate from the counts even when the JSON annotation is rounded or absent', () => {
-      const { ssrRate: annotation, ...gachas } = payload.gachas;
-      assert.equal(annotation, 1.44);
-      const expected = 2 / 139 * 100;
-      assert.equal(ReportData.ssrRate(payload.gachas), expected);
-      assert.equal(ReportData.ssrRate(ReportData.parse({ ...payload, gachas }).gachas), expected);
-      assert.equal(ReportData.ssrRate({ ...gachas, pulls: gachas.luckyBagCount }), undefined);
-      assert.equal(ReportData.ssrRate({ ...gachas, ssrs: 0 }), 0);
-      assert.equal(ReportData.ssrRate({ ...gachas, ssrs: 200 }), 100);
+    test('keeps the Dart SSR rate annotation and accepts an unknown lucky grade', () => {
+      assert.equal(ReportData.parse(payload).gachas.ssrRate, 1.44);
+      const gachas = { ...payload.gachas };
+      delete gachas.ssrRate;
+      assert.equal(ReportData.parse({ ...payload, gachas }).gachas.ssrRate, undefined);
+      assert.equal(
+        ReportData.parse({ ...payload, gachas: { ...gachas, luckyGrade: 'unknown' } }).gachas.luckyGrade,
+        'unknown',
+      );
     });
 
-    test('validates ordered Crown battle wars and the optional combined Extra entry', () => {
+    test('accepts Final Chapter clears independently of Crown battles and validates the count', () => {
+      const { grandBattles, ...ranks } = payload.quests;
+      for (const quests of [ranks, { ...ranks, grandBattles }]) {
+        for (const finalChapterClears of [0, 1234]) {
+          const report = ReportData.parse({ ...payload, quests: { ...quests, finalChapterClears } });
+          assert.equal(report.quests.finalChapterClears, finalChapterClears);
+        }
+        for (const finalChapterClears of [-1, 1.5, '1', null, 100_000_001]) {
+          assert.throws(
+            () => ReportData.parse({ ...payload, quests: { ...quests, finalChapterClears } }),
+            /Invalid chaldea-report/,
+          );
+        }
+      }
+    });
+
+    test('validates Crown battle kinds and accepts new war IDs in the producer’s order', () => {
       const { grandBattles, ...ranks } = payload.quests;
       assert.deepEqual(ReportData.parse({ ...payload, quests: ranks }).quests, ranks);
       assert.equal(grandBattles.length, 10);
       assert.deepEqual(ReportData.parse(payload).quests.grandBattles, grandBattles);
       const standard = grandBattles.slice(0, 9);
       const substitute = grandBattles[9];
+      assert.deepEqual(substitute, { warId: 8413, clearNum: 24, classId: 1002, kind: 'grand-substitute' });
+      assert.ok(standard.every(({ kind }) => kind === 'grand-duel'));
+      const extended = [substitute, ...standard, { ...substitute, warId: 8414 }];
+      for (const rows of [standard, extended]) {
+        assert.deepEqual(
+          ReportData.parse({ ...payload, quests: { ...ranks, grandBattles: rows } }).quests.grandBattles,
+          rows,
+        );
+      }
       for (const invalid of [
-        standard.slice(1), [...standard].reverse(), [...standard, standard[0]],
-        [...standard, { ...substitute, classIds: [1004] }],
+        [...grandBattles, standard[0]],
+        [...standard, { ...substitute, kind: undefined }],
+        [...standard, { ...substitute, kind: 'final-chapter' }],
+        [...standard, { ...substitute, clearNum: 0 }],
         [...standard, { ...substitute, clearNum: -1 }],
-      ]) assert.throws(() => ReportData.parse({ ...payload, quests: { ...ranks, grandBattles: invalid } }), /Invalid chaldea-report/);
+      ])
+        assert.throws(
+          () => ReportData.parse({ ...payload, quests: { ...ranks, grandBattles: invalid } }),
+          /Invalid chaldea-report/,
+        );
     });
 
     test('rejects tampering, unknown and duplicate fragment parameters', async () => {
@@ -110,7 +159,10 @@ class ReportShareTests {
       const plaintext = Buffer.from(JSON.stringify(altered)).toString('base64url');
       assert.deepEqual(ReportShare.readInjected(plaintext), altered);
       assert.equal(ReportData.imageUrl(altered.master.figure), undefined);
-      assert.throws(() => ReportData.parse({ ...payload, master: { ...payload.master, figure: 42 } }), /Invalid chaldea-report/);
+      assert.throws(
+        () => ReportData.parse({ ...payload, master: { ...payload.master, figure: 42 } }),
+        /Invalid chaldea-report/,
+      );
     });
 
     test('requires the cultivation and currency fields added in v1', () => {
@@ -142,19 +194,27 @@ class ReportShareTests {
       const withoutQp = { ...byId };
       delete withoutQp[1];
       for (const invalid of [withoutQp, { ...withoutQp, 5: qp }]) {
-        assert.throws(() => ReportData.parse({ ...payload, items: { ...payload.items, byId: invalid } }),
-          /Invalid chaldea-report/);
+        assert.throws(
+          () => ReportData.parse({ ...payload, items: { ...payload.items, byId: invalid } }),
+          /Invalid chaldea-report/,
+        );
       }
       for (const key of ['gold', 'silver', 'bronze']) {
         const consumedTop = { ...payload.items.consumedTop };
         delete consumedTop[key];
-        assert.throws(() => ReportData.parse({ ...payload, items: { ...payload.items, consumedTop } }), /Invalid chaldea-report/);
+        assert.throws(
+          () => ReportData.parse({ ...payload, items: { ...payload.items, consumedTop } }),
+          /Invalid chaldea-report/,
+        );
       }
     });
 
     test('requires numeric class IDs and reads quest names from a single localized map', () => {
       const report = ReportData.parse(payload);
-      assert.deepEqual(report.svtCollections.byClass.map(({ classId }) => classId), [1, 2, 3, 4, 5, 6, 7, 1004, 1005]);
+      assert.deepEqual(
+        report.svtCollections.byClass.map(({ classId }) => classId),
+        [1, 2, 3, 4, 5, 6, 7, 1004, 1005],
+      );
       const [classEntry] = report.svtCollections.byClass;
       for (const entry of [
         { ...classEntry, classId: '1' },
@@ -188,7 +248,10 @@ class ReportShareTests {
         { byLv: { 21: 3 } },
         { byLv: { 15: '3' } },
       ]) {
-        assert.throws(() => ReportData.parse({ ...payload, bonds: { ...bonds, ...history } }), /Invalid chaldea-report/);
+        assert.throws(
+          () => ReportData.parse({ ...payload, bonds: { ...bonds, ...history } }),
+          /Invalid chaldea-report/,
+        );
       }
     });
 
@@ -205,18 +268,21 @@ class ReportShareTests {
         { type: 'gameData', params: { dataTimestamp: '1795705200' } },
         { type: 'unknown' },
       ]) {
-        assert.throws(() => ReportData.parse({ ...core, gachas, warnings: [...warnings, warning] }), /Invalid chaldea-report/);
+        assert.throws(
+          () => ReportData.parse({ ...core, gachas, warnings: [...warnings, warning] }),
+          /Invalid chaldea-report/,
+        );
       }
     });
 
     test('requires summon breakdown fields and a consistent total', () => {
-      for (const key of ['friendPulls', 'storyPulls', 'unknownPulls']) {
+      for (const key of ['friendPulls', 'limitedPulls', 'storyPulls', 'unknownPulls']) {
         const gachas = { ...payload.gachas };
         delete gachas[key];
         assert.throws(() => ReportData.parse({ ...payload, gachas }), /Invalid chaldea-report/);
       }
       for (const gachas of [
-        { ...payload.gachas, unknownPulls: payload.gachas.pulls + 1 },
+        { ...payload.gachas, limitedPulls: payload.gachas.limitedPulls + 1 },
         { ...payload.gachas, estimatedStoryPulls: payload.gachas.storyPulls + 1 },
       ]) {
         assert.throws(() => ReportData.parse({ ...payload, gachas }), /Invalid chaldea-report/);
@@ -224,18 +290,26 @@ class ReportShareTests {
     });
 
     test('constructs report asset URLs in the JP directories or the requested region', () => {
-      const pathOf = url => new URL(url).pathname;
+      const pathOf = (url) => new URL(url).pathname;
       assert.equal(pathOf(AssetURL.item(6507)), '/JP/Items/6507.png');
       assert.equal(pathOf(AssetURL.item(6507, true)), '/JP/Items/6507_bordered.png');
       assert.equal(pathOf(AssetURL.classIcon(1004)), '/JP/ClassIcons/class3_1004.png');
-      assert.equal(pathOf(AssetURL.grandServantList('formation_grand_bg')),
-        '/file/aa-fgo-extract-jp/GrandServantList/DownloadGrandServantListAtlas1/formation_grand_bg.png');
-      assert.equal(pathOf(AssetURL.battleCommon('img_arrow_under')),
-        '/file/aa-fgo-extract-jp/Battle/Common/CommonUIAtlas/img_arrow_under.png');
-      assert.equal(pathOf(AssetURL.eventAtlas('icon_skill_mini')),
-        '/file/aa-fgo-extract-jp/Event/DownloadEvent/DownloadEventAtlas1/icon_skill_mini.png');
-      assert.equal(pathOf(AssetURL.classIconAtlas('class3_10001')),
-        '/file/aa-fgo-extract-jp/ClassIcons/DownloadClassIcons/DownloadClassIconsAtlas/class3_10001.png');
+      assert.equal(
+        pathOf(AssetURL.grandServantList('formation_grand_bg')),
+        '/file/aa-fgo-extract-jp/GrandServantList/DownloadGrandServantListAtlas1/formation_grand_bg.png',
+      );
+      assert.equal(
+        pathOf(AssetURL.battleCommon('img_arrow_under')),
+        '/file/aa-fgo-extract-jp/Battle/Common/CommonUIAtlas/img_arrow_under.png',
+      );
+      assert.equal(
+        pathOf(AssetURL.eventAtlas('icon_skill_mini')),
+        '/file/aa-fgo-extract-jp/Event/DownloadEvent/DownloadEventAtlas1/icon_skill_mini.png',
+      );
+      assert.equal(
+        pathOf(AssetURL.classIconAtlas('class3_10001')),
+        '/file/aa-fgo-extract-jp/ClassIcons/DownloadClassIcons/DownloadClassIconsAtlas/class3_10001.png',
+      );
       assert.equal(pathOf(AssetURL.summonBanner(83076, 'cn')), '/CN/SummonBanners/img_summon_83076.png');
       assert.equal(AssetURL.summonBanner(0, 'tw'), undefined);
 
@@ -265,8 +339,10 @@ class ReportShareTests {
       const apiProxy = new AtlasRequests({ api: true, assets: false });
       assert.equal(apiProxy.requestUrl(api), mirrorApi);
       assert.equal(apiProxy.requestUrl(mirror), origin);
-      assert.equal(apiProxy.requestUrl(AssetURL.summonBackground),
-        'https://assets.chaldea.center/images/summon_bg.jpg');
+      assert.equal(
+        apiProxy.requestUrl(AssetURL.summonBackground),
+        'https://assets.chaldea.center/images/summon_bg.jpg',
+      );
     });
   }
 }

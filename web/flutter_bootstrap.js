@@ -46,7 +46,8 @@ window.isCNHost =
   // console.log("Google font base url: "+ fontFallbackBaseUrl)
 
   const userConfig = {
-    canvasKitBaseUrl: "/canvaskit/",
+    // scripts/patch_web_build.dart moves the SDK's canvaskit directory here.
+    canvasKitBaseUrl: "/canvas/",
     renderer: "canvaskit",
     fontFallbackBaseUrl,
   };

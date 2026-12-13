@@ -57,6 +57,8 @@ export interface ReportGrandSupport {
   equips: [GrandSupportEquip | null, GrandSupportEquip | null, GrandSupportEquip | null];
 }
 
+export type GachaLuckyGrade = 'grandLucky' | 'lucky' | 'middle' | 'notLucky' | 'unlucky' | 'veryUnlucky' | 'unknown';
+
 export interface ReportGacha {
   gachaId: number;
   pulls: number;
@@ -78,7 +80,8 @@ export interface ReportQuest {
 export interface GrandBattleCount {
   warId: number;
   clearNum: number;
-  classIds: number[];
+  classId: number;
+  kind: 'grand-duel' | 'grand-substitute';
 }
 
 export interface RarityCount {
@@ -125,9 +128,10 @@ export interface ChaldeaReport {
     pulls: number;
     ssrs: number;
     ssrRate?: number;
-    luckyGrade: string;
+    luckyGrade: GachaLuckyGrade;
     luckyBagCount: number;
     friendPulls: number;
+    limitedPulls: number;
     storyPulls: number;
     unknownPulls: number;
     estimatedStoryPulls?: number;
@@ -156,6 +160,7 @@ export interface ChaldeaReport {
   };
   quests: Record<'free' | 'eventFree' | 'raid' | 'challengeFail', ReportQuest[]> & {
     grandBattles?: GrandBattleCount[];
+    finalChapterClears?: number;
   };
   items: {
     byId: Record<number, ItemStock>;

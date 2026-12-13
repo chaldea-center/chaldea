@@ -14,7 +14,7 @@
   font-size: var(--text-label);
 }
 
-.report-root :is(.enhancement-groups,.report-columns) .data-subhead {
+.report-root :is(.enhancement-groups, .report-columns) .data-subhead {
   margin-block-start: 0;
 }
 
@@ -47,7 +47,7 @@
 }
 
 .owner-leaf .stats {
-  grid-template-columns: repeat(3,minmax(min-content,1fr));
+  grid-template-columns: repeat(3, minmax(min-content, 1fr));
 }
 
 .owner-leaf .stat {
@@ -98,7 +98,7 @@
   /* SnapDOM fixes the rendered height, so a new flex row would overlap the progress bar. */
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(min-content,1fr);
+  grid-auto-columns: minmax(min-content, 1fr);
 }
 
 .report-root .bond-milestones dd {
@@ -142,7 +142,7 @@
 /* Collection columns are narrow both on phones and inside a tablet spread. */
 @media (max-width: 980px) {
   .report-root .collection-overview {
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: var(--space-2) var(--space-3);
   }
@@ -163,7 +163,7 @@
 
   .collection-overview .by-rarity {
     display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-4);
   }
 
@@ -182,7 +182,7 @@
     height: 100%;
   }
 
-  .report-pair > :is([data-slot="bonds"], [data-slot="quests"]) > .block {
+  .report-pair > :is([data-slot='bonds'], [data-slot='quests']) > .block {
     display: flex;
     flex-direction: column;
   }
@@ -199,5 +199,4 @@
   .report-root header .masthead-type span {
     font-size: var(--text-xs);
   }
-
 }

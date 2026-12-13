@@ -9,11 +9,7 @@ interface PendingRequest {
 declare global {
   interface Window {
     ChaldeaAssets?: { postMessage(message: string): void };
-    __chaldeaAssets?: {
-      chunk(id: number, part: string): void;
-      finish(id: number): void;
-      miss(id: number): void;
-    };
+    __chaldeaAssets?: { chunk(id: number, part: string): void; finish(id: number): void; miss(id: number): void };
   }
 }
 
@@ -55,7 +51,9 @@ export class ReportLocalAssets {
   private static install() {
     if (window.__chaldeaAssets) return;
     window.__chaldeaAssets = {
-      chunk: (id, part) => { this.pending.get(id)?.parts.push(part); },
+      chunk: (id, part) => {
+        this.pending.get(id)?.parts.push(part);
+      },
       finish: (id) => {
         const request = this.take(id);
         request?.resolve(request.parts.length ? request.parts.join('') : undefined);

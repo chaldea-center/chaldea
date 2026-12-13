@@ -12,8 +12,8 @@
   --negative: var(--error-700);
   --accent-contrast: var(--neutral-white);
 
-  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-serif: "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-serif: 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
   --font-display-digits: Georgia, serif;
   --body: var(--font-sans);
   --heading: var(--font-sans);
@@ -52,7 +52,6 @@
   --record-row-space: var(--space-2);
   --record-title-lines: 2;
   --quest-title-lines: 1;
-  --gallery-gap: var(--space-3);
   --report-control-radius: var(--radius-sm);
   --pie-label-ink: var(--ink-blue-900);
   --pie-divider: var(--ink-blue-900);
@@ -72,5 +71,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0ms; }
+  :root {
+    --motion-fast: 0ms;
+  }
 }

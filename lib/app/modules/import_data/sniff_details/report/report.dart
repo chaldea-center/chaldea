@@ -22,8 +22,8 @@ import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/packages/platform/platform.dart';
 import 'package:chaldea/utils/utils.dart';
-import 'package:chaldea/widgets/screenshot.dart';
 import 'package:chaldea/widgets/modern/info_banner.dart';
+import 'package:chaldea/widgets/screenshot.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
 import '../bond_detail_page.dart';
@@ -71,7 +71,10 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
   Object? loadError;
 
   final _screenshotController = ScreenshotController();
-  final _webViewportWidth = ValueNotifier<int?>(null);
+  ValueNotifier<int?>? _webViewportWidth;
+
+  // Most reports produce URLs that exceed the share link length limit.
+  bool get _showWebShareLink => false;
 
   @override
   void initState() {
@@ -81,7 +84,7 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
 
   @override
   void dispose() {
-    _webViewportWidth.dispose();
+    _webViewportWidth?.dispose();
     super.dispose();
   }
 
@@ -203,6 +206,8 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
           ];
           final html = _webHtml;
           if (widget.web && html != null && errors.isEmpty) {
+            final tabletWidth = ReportWebActions.tabletViewportWidth;
+            final viewportWidth = _webViewportWidth ??= ValueNotifier(w < tabletWidth ? tabletWidth : null);
             return WebViewPage.html(
               key: ObjectKey(data),
               html: html,
@@ -213,7 +218,7 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
               title: S.current.chaldea_report_title,
               darkMode: false,
               actions: [
-                if (data != null)
+                if (_showWebShareLink && data != null)
                   IconButton(
                     tooltip: S.current.chaldea_report_copy_web_link,
                     onPressed: () => _copyWebReportLink(data),
@@ -221,8 +226,8 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
                   ),
                 ...actions,
               ],
-              viewportWidth: _webViewportWidth,
-              htmlAction: (controller) => ReportWebActions(controller: controller, viewportWidth: _webViewportWidth),
+              viewportWidth: viewportWidth,
+              htmlAction: (controller) => ReportWebActions(controller: controller, viewportWidth: viewportWidth),
             );
           }
 
@@ -1542,8 +1547,8 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
   Widget _miscTile() {
     // 圣晶石购入
     const largeFontSize = 18.0;
-    final usedGreatLanternCount = report.usedGreatLanternCount + 2;
-    final ownGreatLanternCount = report.ownedItemCount(Items.greatLanternId) + 3;
+    final usedGreatLanternCount = report.usedGreatLanternCount;
+    final ownGreatLanternCount = report.ownedItemCount(Items.greatLanternId);
     final ownLanternCount = report.ownedItemCount(Items.lanternId);
     final ownGrailCount = report.ownedItemCount(Items.grailId);
     final ownCrystalCount = report.ownedItemCount(Items.crystalId);

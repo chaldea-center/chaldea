@@ -49,7 +49,8 @@ export class ReportImages {
     const entry = primary ? this.entries.get(primary) : undefined;
     if (this.frozen) {
       const data = primary && this.frozen.get(primary);
-      return data ? { data, usedFallback: false }
+      return data
+        ? { data, usedFallback: false }
         : { data: secondary && this.frozen.get(secondary), usedFallback: true };
     }
     if (primary && entry?.state !== 'failed') return { data: entry?.data, usedFallback: false };
@@ -64,7 +65,9 @@ export class ReportImages {
         this.waiters.delete(check);
         resolve();
       };
-      const check = () => { if (this.isReady()) finish(); };
+      const check = () => {
+        if (this.isReady()) finish();
+      };
       const timer = setTimeout(finish, timeoutMs);
       this.waiters.add(check);
     });
@@ -126,7 +129,8 @@ export class ReportImages {
 
   private pump() {
     if (this.disposed || this.loading >= ReportImages.concurrency) return;
-    const queued = [...this.entries.values()].filter((entry) => entry.state === 'queued')
+    const queued = [...this.entries.values()]
+      .filter((entry) => entry.state === 'queued')
       .sort((a, b) => a.priority - b.priority);
     for (const entry of queued.slice(0, ReportImages.concurrency - this.loading)) {
       this.loading++;
@@ -181,7 +185,8 @@ export class ReportImages {
     if (!blob.type.startsWith('image/') || !blob.size) throw new Error('Invalid image response');
     return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Invalid image data'));
+      reader.onload = () =>
+        typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Invalid image data'));
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(blob);
     });

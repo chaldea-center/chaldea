@@ -34,8 +34,15 @@ void main(List<String> args) async {
     throw 'index.html not found';
   }
 
-  for (final file in Directory(buildDir).listSync(recursive: true)) {
-    if (file is! File) continue;
+  // Upload resources before a new bootstrap or index can reference them.
+  int publishOrder(File file) => switch (pathlib.relative(file.path, from: buildDir)) {
+    'index.html' => 2,
+    'flutter_bootstrap.js' => 1,
+    _ => 0,
+  };
+  final files = Directory(buildDir).listSync(recursive: true).whereType<File>().toList()
+    ..sort((a, b) => publishOrder(a).compareTo(publishOrder(b)));
+  for (final file in files) {
     if (pathlib.basename(file.path).startsWith('.')) continue;
     if (_excludedFiles.any((e) => e.existsSync() && FileSystemEntity.identicalSync(file.path, e.path))) {
       continue;
@@ -55,7 +62,10 @@ void main(List<String> args) async {
       file.absolute.path,
       'oss://$bucketName/$key',
       '-f',
-      if (key.endsWith('.html')) ...['--meta', 'Cache-Control:no-cache'],
+      if (key.endsWith('.html') || key == 'flutter_bootstrap.js' || key.startsWith('canvas/')) ...[
+        '--meta',
+        'Cache-Control:no-cache',
+      ],
     ], runInShell: true);
     if (res.exitCode == 0) {
       uploaded += 1;

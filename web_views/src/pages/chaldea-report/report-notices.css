@@ -63,32 +63,102 @@
 }
 
 .report-footer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-start: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.report-footer-signature {
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2) var(--space-4);
+  column-gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.report-footer-signature strong,
+.report-footer-times time {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.report-footer-signature a {
+  color: var(--accent);
+  font-size: var(--report-type-12);
+  text-underline-offset: 0.15em;
+}
+
+.report-footer-signature a:hover {
+  color: var(--ink);
+}
+
+.report-footer-source {
+  margin-block-start: var(--space-1);
   font-size: var(--text-xs);
 }
 
-.report-footer-meta,
-.report-footer-times,
-.report-footer-times div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+.report-footer-times {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
 }
 
-.report-footer-times {
-  min-width: 0;
-  margin: 0;
-  column-gap: var(--space-4);
+.report-footer-times div {
+  display: contents;
 }
 
 .report-footer-times dd {
-  min-width: 0;
   margin: 0;
+  text-align: end;
 }
 
 .report-footer-times time {
   font-size: inherit;
+}
+
+@media (max-width: 600px) {
+  .report-footer {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+    margin-block-start: var(--space-2);
+  }
+
+  .report-footer-qr {
+    grid-row: span 2;
+  }
+
+  .report-footer-meta {
+    align-self: end;
+  }
+
+  .report-footer-signature {
+    column-gap: var(--space-2);
+  }
+
+  .report-footer-times {
+    display: flex;
+    flex-wrap: wrap;
+    align-self: start;
+    font-size: var(--report-type-12);
+  }
+
+  .report-footer-times div {
+    display: block;
+  }
+
+  .report-footer-times dt {
+    font-size: var(--text-xs);
+  }
+
+  .report-footer-times dd {
+    text-align: start;
+  }
 }
 
 .resource-totals .resource-warning td {

@@ -12,10 +12,39 @@
     <link rel="stylesheet" href="../../tokens/tokens.css" />
     <link rel="stylesheet" href="./page-theme.css" />
     <link rel="stylesheet" href="../../report/report-entry.css" />
-    <script>window.__CHALDEA_PREFS__ = /*__CHALDEA_PREFS__*/{};</script>
+    <script>
+      window.__CHALDEA_PREFS__ = /*__CHALDEA_PREFS__*/ {};
+    </script>
   </head>
   <body data-report-layout="master-portrait">
     <div id="app">
+      <!-- 徽记双色重映射：描边 → 版式墨色，高光 → 纸色。端点取自 page-theme 的 token，故不会串色。 -->
+      <svg class="report-filters" width="0" height="0" aria-hidden="true" focusable="false">
+        <filter id="duo-a" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.071 0.961" />
+            <feFuncG type="table" tableValues="0.216 0.988" />
+            <feFuncB type="table" tableValues="0.322 1" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="duo-b" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.126 0.965" />
+            <feFuncG type="table" tableValues="0.306 0.98" />
+            <feFuncB type="table" tableValues="0.569 1" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="duo-c" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.263 0.984" />
+            <feFuncG type="table" tableValues="0.369 0.973" />
+            <feFuncB type="table" tableValues="0.447 0.945" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
       <main class="report-entry" lang="zh">
         <div class="report-entry-card">
           <div class="report-entry-heading">
@@ -39,7 +68,9 @@
         </div>
       </main>
     </div>
-    <script type="application/octet-stream" id="chaldea-payload">__CHALDEA_PAYLOAD_B64__</script>
+    <script type="application/octet-stream" id="chaldea-payload">
+      __CHALDEA_PAYLOAD_B64__
+    </script>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

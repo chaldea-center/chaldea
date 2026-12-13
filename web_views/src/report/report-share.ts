@@ -16,15 +16,16 @@ export class ReportShare {
   private static readonly maxJsonBytes = 32768;
   private static readonly maxLegacyUrlLength = 4096;
   // Public keys mirrored by Dart's ReportShareCodec. Keep old keys for previously generated links.
-  private static readonly keys = new Map([
-    ['k1', '5c2d59e68747cd734785aa9737284efcb6c63817fe5e3695e2027e70fa72dba7'],
-  ]);
+  private static readonly keys = new Map([['k1', '5c2d59e68747cd734785aa9737284efcb6c63817fe5e3695e2027e70fa72dba7']]);
 
   static async decode(url: URL): Promise<ChaldeaReport> {
     const canonicalPath = `/view/${this.page}/`;
     const fallbackPath = `/view/${this.page}.html`;
-    if (url.pathname !== canonicalPath && url.pathname !== fallbackPath
-      && !(import.meta.env?.DEV && url.pathname === `/src/pages/${this.page}/`)) {
+    if (
+      url.pathname !== canonicalPath &&
+      url.pathname !== fallbackPath &&
+      !(import.meta.env?.DEV && url.pathname === `/src/pages/${this.page}/`)
+    ) {
       throw new ReportShareError('link');
     }
     const fragment = url.hash.slice(1);
@@ -49,12 +50,16 @@ export class ReportShare {
       if (bytes.length <= 28) throw new Error('Incomplete report data');
       const keyBytes = Uint8Array.from(keyHex.match(/../g) ?? [], (part) => Number.parseInt(part, 16));
       const key = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']);
-      const compressed = await crypto.subtle.decrypt({
-        name: 'AES-GCM',
-        iv: bytes.subarray(0, 12),
-        tagLength: 128,
-        additionalData: new TextEncoder().encode(`chaldea|v=${version}|kid=${kid}|page=${this.page}`),
-      }, key, bytes.subarray(12));
+      const compressed = await crypto.subtle.decrypt(
+        {
+          name: 'AES-GCM',
+          iv: bytes.subarray(0, 12),
+          tagLength: 128,
+          additionalData: new TextEncoder().encode(`chaldea|v=${version}|kid=${kid}|page=${this.page}`),
+        },
+        key,
+        bytes.subarray(12),
+      );
 
       const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
       const json = new Uint8Array(this.maxJsonBytes);

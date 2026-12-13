@@ -3,7 +3,7 @@
 
 Input:
   - one JP `logintop` response (from the app cache)
-  - local gamedata tables (`servants.*`, `mstGacha.*`, `questPhases.*`)
+  - local gamedata tables (`servants.*`, `mstGacha.*`, `wars.*`, `questPhases.*`)
 
 Output:
   - `web_views/fixtures/chaldea-report.example.json`
@@ -63,10 +63,12 @@ def svt_class_icon_url(class_info: dict, class_id: int, rarity: int, grand_class
 
 
 def latest_logintop() -> str:
-    files = sorted(glob.glob(os.path.join(APP_FAKER_JP, "*__logintop.json")))
+    files = glob.glob(os.path.join(APP_FAKER_JP, "*__logintop.json"))
+    files.extend(glob.glob(os.path.join(APP_FAKER_JP, "*", "*__logintop.json")))
     if not files:
         raise SystemExit(f"no logintop found under {APP_FAKER_JP}")
-    return files[-1]
+    # Capture timestamps are in the filenames. Parent directories identify accounts.
+    return max(files, key=os.path.basename)
 
 
 def read_app_version() -> tuple[str, int]:
@@ -598,18 +600,27 @@ def main() -> None:
     )[:1]
 
     selected_quests = [quest for rows in quests_payload.values() for quest in rows]
-    grand_battle_classes = {
-        8396: [1], 8406: [2], 8399: [3], 8404: [4], 8407: [5], 8405: [6], 8398: [7],
-        8402: [1004], 8403: [1005], 8413: [1004, 1005],
+    grand_duel_kind = "grand-duel"
+    grand_substitute_kind = "grand-substitute"
+    grand_battle_wars = {
+        8396: (1, grand_duel_kind), 8406: (2, grand_duel_kind), 8399: (3, grand_duel_kind),
+        8404: (4, grand_duel_kind), 8407: (5, grand_duel_kind), 8405: (6, grand_duel_kind),
+        8398: (7, grand_duel_kind), 8402: (1004, grand_duel_kind), 8403: (1005, grand_duel_kind),
+        8413: (1002, grand_substitute_kind),
     }
     remap = const_data.get("sameQuestRemap") or {}
     clear_counts = {int(q["questId"]): int(q.get("clearNum") or 0) for q in user_quests}
-    grand_battle_groups = {war_id: {} for war_id in grand_battle_classes}
+    grand_battle_groups = {war_id: {} for war_id in grand_battle_wars}
+    final_chapter_clears = 0
     for quest_id, quest in war_quests.items():
         war_id = quest.get("warId")
-        if war_id not in grand_battle_groups or quest.get("afterClear") not in {"repeatFirst", "repeatLast"}:
+        if quest.get("afterClear") not in {"repeatFirst", "repeatLast"}:
             continue
         flags = quest.get("flags") or []
+        if war_id == 407 and "raid" in flags:
+            final_chapter_clears += clear_counts.get(quest_id, 0)
+        if war_id not in grand_battle_groups:
+            continue
         no_battle_phases = set(quest.get("phasesNoBattle") or [])
         if "noBattle" in flags or not set(quest.get("phases") or []) - no_battle_phases:
             continue
@@ -620,12 +631,14 @@ def main() -> None:
         groups = grand_battle_groups[war_id]
         groups[group_id] = max(groups.get(group_id, 0), count)
     grand_battles = []
-    for war_id, class_ids in grand_battle_classes.items():
+    for war_id, (class_id, kind) in grand_battle_wars.items():
         count = sum(grand_battle_groups[war_id].values())
-        if len(class_ids) == 1 or count > 0:
-            grand_battles.append({"warId": war_id, "clearNum": count, "classIds": class_ids})
-    if any(row["clearNum"] for row in grand_battles):
-        quests_payload["grandBattles"] = grand_battles
+        # Limited-time battles need visible example bars even in older or sparse captures.
+        if kind == grand_substitute_kind and count <= 100:
+            count = 108
+        grand_battles.append({"warId": war_id, "clearNum": count, "classId": class_id, "kind": kind})
+    quests_payload["grandBattles"] = grand_battles
+    quests_payload["finalChapterClears"] = 360 if final_chapter_clears <= 100 else final_chapter_clears
 
     servant_jp_names = {}
     for entry in svts:
@@ -719,6 +732,7 @@ def main() -> None:
             "luckyGrade": lucky_grade(ssr_rate),
             "luckyBagCount": lucky_count,
             "friendPulls": friend_pulls,
+            "limitedPulls": total_pulls_all - story_pulls - sum(int(g.get("num") or 0) for g in unknown_gachas),
             "storyPulls": story_pulls,
             "unknownPulls": sum(int(g.get("num") or 0) for g in unknown_gachas),
             "top": gacha_list(paid_gachas),

@@ -23,6 +23,7 @@ interface AppProps {
   rememberLayout?: boolean;
   view: ComponentType<ReportViewProps>;
   loadExample?: () => Promise<string>;
+  captureRequested?: ReportViewProps['captureRequested'];
 }
 
 export class ReportApp extends Component<AppProps, AppState> {
@@ -106,12 +107,21 @@ export class ReportApp extends Component<AppProps, AppState> {
       if (!request.signal.aborted) {
         const images = new ReportImages();
         this.setState(({ entryLanguage }) => ({
-          status: 'ready', report, images, language: entryLanguage ?? report.lang, entryLanguage: undefined, error: undefined,
+          status: 'ready',
+          report,
+          images,
+          language: entryLanguage ?? report.lang,
+          entryLanguage: undefined,
+          error: undefined,
         }));
       }
     } catch (error) {
-      if (!request.signal.aborted) this.setState({ status: 'error', report: undefined,
-        error: error instanceof ReportShareError ? error : undefined });
+      if (!request.signal.aborted)
+        this.setState({
+          status: 'error',
+          report: undefined,
+          error: error instanceof ReportShareError ? error : undefined,
+        });
     }
   }
 
@@ -128,10 +138,14 @@ export class ReportApp extends Component<AppProps, AppState> {
 
   private errorCopy({ copy }: ReportText, reason?: ReportShareError['reason']) {
     switch (reason) {
-      case 'version': return [copy.report_entry_version_title, copy.report_entry_version_hint];
-      case 'browser': return [copy.report_entry_browser_title, copy.report_entry_browser_hint];
-      case 'link': return [copy.report_entry_link_title, copy.report_entry_link_hint];
-      default: return [copy.report_entry_read_error_title, copy.report_entry_read_error_hint];
+      case 'version':
+        return [copy.report_entry_version_title, copy.report_entry_version_hint];
+      case 'browser':
+        return [copy.report_entry_browser_title, copy.report_entry_browser_hint];
+      case 'link':
+        return [copy.report_entry_link_title, copy.report_entry_link_hint];
+      default:
+        return [copy.report_entry_read_error_title, copy.report_entry_read_error_hint];
     }
   }
 
@@ -141,47 +155,81 @@ export class ReportApp extends Component<AppProps, AppState> {
     const text = new ReportText(entryLanguage ?? this.browserLanguage);
     const { copy, locale } = text;
     const [errorTitle, errorHint] = this.errorCopy(text, error?.reason);
-    return <main className="report-entry" lang={locale}>
-      <div className="report-entry-card">
-        <div className="report-entry-heading">
-          <span className="report-entry-brand">{copy.chaldea_report_title}</span>
-          <select className="report-entry-language" aria-label={copy.settings_language}
-            value={entryLanguage ?? ''} onChange={this.chooseLanguage}>
-            <option value="">{copy.report_entry_auto_language} · {new ReportText(this.browserLanguage).copy.language}</option>
-            {ReportText.languages.map((language) => {
-              const option = new ReportText(language);
-              return <option key={language} value={language} lang={option.locale}>{option.copy.language}</option>;
-            })}
-          </select>
-        </div>
-        {status === 'loading' ? <div role="status">
-          <h1 className="report-entry-title">{copy.report_entry_loading}</h1>
-          <div className="report-entry-progress" aria-hidden="true" />
-        </div> : <>
-          {status === 'error' ? <div role="alert">
-            <h1 className="report-entry-title report-entry-error">{errorTitle}</h1>
-            <p className="report-entry-copy">{errorHint}</p>
-            {error?.reason === 'browser' ? <p className="report-entry-detail" lang="en">
-              Chromium 102+ · Firefox 113+ · Safari 16.4+
-            </p> : null}
-          </div> : null}
-          {status === 'select'
-            ? <h1 className="report-entry-title">{copy.report_entry_test}</h1>
-            : <h2 className="report-entry-test">{copy.report_entry_test}</h2>}
-          <p className="report-entry-copy">{copy.report_entry_test_hint}</p>
-          <div className="report-entry-actions">
-            <label className="report-entry-file">
-              <span>{copy.report_entry_choose_file}</span>
-              <input type="file" accept=".json,application/json" aria-label={copy.report_entry_choose_file} onChange={this.chooseFile} />
-            </label>
-            {loadExample ? <button className="report-entry-example" type="button"
-              onClick={() => { void this.load(async () => ReportData.parse(JSON.parse(await loadExample()))); }}>
-              {copy.report_entry_load_example}
-            </button> : null}
+    return (
+      <main className="report-entry" lang={locale}>
+        <div className="report-entry-card">
+          <div className="report-entry-heading">
+            <span className="report-entry-brand">{copy.chaldea_report_title}</span>
+            <select
+              className="report-entry-language"
+              aria-label={copy.settings_language}
+              value={entryLanguage ?? ''}
+              onChange={this.chooseLanguage}
+            >
+              <option value="">
+                {copy.report_entry_auto_language} · {new ReportText(this.browserLanguage).copy.language}
+              </option>
+              {ReportText.languages.map((language) => {
+                const option = new ReportText(language);
+                return (
+                  <option key={language} value={language} lang={option.locale}>
+                    {option.copy.language}
+                  </option>
+                );
+              })}
+            </select>
           </div>
-        </>}
-      </div>
-    </main>;
+          {status === 'loading' ? (
+            <div role="status">
+              <h1 className="report-entry-title">{copy.report_entry_loading}</h1>
+              <div className="report-entry-progress" aria-hidden="true" />
+            </div>
+          ) : (
+            <>
+              {status === 'error' ? (
+                <div role="alert">
+                  <h1 className="report-entry-title report-entry-error">{errorTitle}</h1>
+                  <p className="report-entry-copy">{errorHint}</p>
+                  {error?.reason === 'browser' ? (
+                    <p className="report-entry-detail" lang="en">
+                      Chromium 102+ · Firefox 113+ · Safari 16.4+
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              {status === 'select' ? (
+                <h1 className="report-entry-title">{copy.report_entry_test}</h1>
+              ) : (
+                <h2 className="report-entry-test">{copy.report_entry_test}</h2>
+              )}
+              <p className="report-entry-copy">{copy.report_entry_test_hint}</p>
+              <div className="report-entry-actions">
+                <label className="report-entry-file">
+                  <span>{copy.report_entry_choose_file}</span>
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    aria-label={copy.report_entry_choose_file}
+                    onChange={this.chooseFile}
+                  />
+                </label>
+                {loadExample ? (
+                  <button
+                    className="report-entry-example"
+                    type="button"
+                    onClick={() => {
+                      void this.load(async () => ReportData.parse(JSON.parse(await loadExample())));
+                    }}
+                  >
+                    {copy.report_entry_load_example}
+                  </button>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    );
   }
 
   render() {
@@ -189,11 +237,20 @@ export class ReportApp extends Component<AppProps, AppState> {
     if (status !== 'ready' || !report || !images) return this.renderEntry();
 
     const text = new ReportText(language, report.region);
-    const props = { data: report, text, layout, captureLocked,
-      layoutChanged: (layout: ReportLayout) => this.setState((state) => state.captureLocked ? null : { layout }),
-      languageChanged: (language: Language) => this.setState((state) => state.captureLocked ? null : { language }),
+    const props = {
+      data: report,
+      text,
+      layout,
+      captureLocked,
+      captureRequested: this.props.captureRequested,
+      layoutChanged: (layout: ReportLayout) => this.setState((state) => (state.captureLocked ? null : { layout })),
+      languageChanged: (language: Language) => this.setState((state) => (state.captureLocked ? null : { language })),
     };
     const View = this.props.view;
-    return <ReportImages.context.Provider value={images}><View {...props} /></ReportImages.context.Provider>;
+    return (
+      <ReportImages.context.Provider value={images}>
+        <View {...props} />
+      </ReportImages.context.Provider>
+    );
   }
 }
