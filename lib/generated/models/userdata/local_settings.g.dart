@@ -747,6 +747,11 @@ _MiscSettings _$MiscSettingsFromJson(Map json) => $checkedCreate('_MiscSettings'
     launchTimes: $checkedConvert('launchTimes', (v) => (v as num?)?.toInt() ?? 0),
     lastLaunchTime: $checkedConvert('lastLaunchTime', (v) => (v as num?)?.toInt() ?? 0),
     lastBackup: $checkedConvert('lastBackup', (v) => (v as num?)?.toInt() ?? 0),
+    sniffRegionOverrides: $checkedConvert(
+      'sniffRegionOverrides',
+      (v) =>
+          (v as Map?)?.map((k, e) => MapEntry(int.parse(k as String), const RegionConverter().fromJson(e as String))),
+    ),
     nonSvtCharaFigureIds: $checkedConvert(
       'nonSvtCharaFigureIds',
       (v) => (v as List<dynamic>?)?.map((e) => (e as num).toInt()).toSet(),
@@ -771,6 +776,9 @@ Map<String, dynamic> _$MiscSettingsToJson(_MiscSettings instance) => <String, dy
   'launchTimes': instance.launchTimes,
   'lastLaunchTime': instance.lastLaunchTime,
   'lastBackup': instance.lastBackup,
+  'sniffRegionOverrides': instance.sniffRegionOverrides.map(
+    (k, e) => MapEntry(k.toString(), const RegionConverter().toJson(e)),
+  ),
   'nonSvtCharaFigureIds': instance.nonSvtCharaFigureIds.toList(),
   'markedCharaFigureSvtIds': instance.markedCharaFigureSvtIds.map((k, e) => MapEntry(k.toString(), e)),
   'nonSvtCharaImageIds': instance.nonSvtCharaImageIds.toList(),

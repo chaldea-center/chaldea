@@ -122,13 +122,7 @@ class FateTopLogin {
   static FateTopLogin fromBase64(String encoded) {
     encoded = tryBase64Decode(encoded);
     final json = Map<String, dynamic>.from(jsonDecode(encoded));
-    Region? region;
-    try {
-      region = guessRegion(json);
-    } catch (e) {
-      print(e);
-    }
-    return FateTopLogin.fromJson(json)..region = region;
+    return FateTopLogin.fromJson(json)..region = guessRegion(json);
   }
 
   // may be deflate, gzip
@@ -159,20 +153,46 @@ class FateTopLogin {
     return fromBase64(contents);
   }
 
+  static List _cacheEntries(Map? data, String tableName) {
+    final Map cache = (data?['cache'] as Map?) ?? const {};
+    final replaced = (cache['replaced'] as Map?)?[tableName];
+    final updated = (cache['updated'] as Map?)?[tableName];
+    if (replaced is List && updated is List) return [...replaced, ...updated];
+    if (replaced is List) return replaced;
+    if (updated is List) return updated;
+    return const [];
+  }
+
   static Region? guessRegion(Map? data) {
-    if (data == null) return null;
-    if ((data['cache']?['replaced'] as Map?)?.containsKey('globalUser') == true) {
-      return Region.na;
+    try {
+      final Map replaced = (data?['cache']?['replaced'] as Map?) ?? const {};
+      if (replaced.containsKey('globalUser')) return Region.na;
+
+      final List userGames = (replaced['userGame'] as List?) ?? const [];
+      if (userGames.isEmpty) return null;
+      final Map? userGame = userGames[0] as Map?;
+      if (userGame == null) return null;
+
+      final mstTotalLogins = _cacheEntries(data, 'mstTotalLogin');
+      if (!userGame.containsKey('appuid')) {
+        for (final entry in mstTotalLogins) {
+          if (entry is Map && entry['script']?.toString().contains('netmarble.com') == true) return Region.kr;
+        }
+        return Region.jp;
+      }
+
+      for (final entry in mstTotalLogins) {
+        if (entry is! Map) continue;
+        final text = entry['script']?.toString() ?? '';
+        if (text.contains('fate-go.com.tw')) return Region.tw;
+        if (text.contains('biligame.net')) return Region.cn;
+      }
+      return null;
+    } catch (e, s) {
+      if (kDebugMode) rethrow;
+      logger.t('guessRegion failed', e, s);
+      return null;
     }
-    final Map? userGame = data['cache']?['replaced']?['userGame']?[0];
-    final String? friendCode = userGame?['friendCode']?.toString();
-    if (userGame == null) return null;
-    if (userGame['rkchannel']?.toString() == '1000') {
-      return Region.tw;
-    } else if (friendCode != null && friendCode.length >= 12) {
-      return Region.cn;
-    }
-    return Region.jp;
   }
 }
 

@@ -75,7 +75,11 @@ class ImportHttpPageState extends State<ImportHttpPage> {
 
   MasterDataManager? mstData;
   DateTime? serverTime;
-  late Region? _region = widget.region;
+  Region? _sourceRegion;
+  Region? _inferredRegion;
+  Region? _manualRegion;
+
+  Region? get _region => _sourceRegion ?? _manualRegion ?? _inferredRegion;
 
   String get tmpPath => joinPaths(db.paths.userDir, 'sniff', db.curUser.id);
 
@@ -88,19 +92,18 @@ class ImportHttpPageState extends State<ImportHttpPage> {
   Future<void> loadOrSave() async {
     try {
       if (widget.toploginText != null) {
-        mstData = loadMstData(utf8.encode(widget.toploginText!), true);
-        updateFromMstData();
+        _loadCapture(utf8.encode(widget.toploginText!), logEvent: true, sourceRegion: widget.region);
         await FilePlus(tmpPath).create(recursive: true);
         await FilePlus(tmpPath).writeAsString(widget.toploginText!);
       } else if (widget.mstData != null) {
-        mstData = widget.mstData;
-        updateFromMstData();
+        _setCapture(widget.mstData!, sourceRegion: widget.region);
       } else {
         final file = FilePlus(tmpPath);
         if (file.existsSync()) {
-          mstData = loadMstData(await file.readAsBytes(), false);
-          updateFromMstData();
-          if (mounted) setState(() {});
+          final bytes = await file.readAsBytes();
+          if (!mounted || mstData != null) return;
+          _loadCapture(bytes, logEvent: false);
+          setState(() {});
         }
       }
     } catch (e, s) {
@@ -209,28 +212,30 @@ class ImportHttpPageState extends State<ImportHttpPage> {
 
   Widget get userInfoSliver {
     final user = mstData?.user;
-    if (user == null) {
-      return MultiSliver(children: const [ListTile(title: Text("??? no user info found"))]);
-    }
     return MultiSliver(
       pushPinnedChildren: true,
       children: [
         SliverPinnedHeader(
-          child: ListTile(
-            tileColor: Theme.of(context).cardColor,
-            leading: const Icon(Icons.supervised_user_circle),
-            title: Text('${user.displayName}\n${user.friendCode}'),
-            //  ${user.genderType == 1 ? '♂ ${S.current.guda_male}' : '♀ ${S.current.guda_female}'}
-            subtitle: Text(mstData?.userLogin.firstOrNull?.lastLoginAt.sec2date().toStringShort() ?? '?'),
-            trailing: ExpandIcon(onPressed: null, isExpanded: _showAccount),
-            onTap: () {
-              setState(() {
-                _showAccount = !_showAccount;
-              });
-            },
+          child: Material(
+            color: Theme.of(context).cardColor,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (user == null)
+                  const ListTile(title: Text("??? no user info found"))
+                else
+                  ListTile(
+                    leading: const Icon(Icons.supervised_user_circle),
+                    title: Text('${user.displayName}\n${user.friendCode}'),
+                    subtitle: Text(mstData?.userLogin.firstOrNull?.lastLoginAt.sec2date().toStringShort() ?? '?'),
+                    trailing: ExpandIcon(onPressed: null, isExpanded: _showAccount),
+                    onTap: () => setState(() => _showAccount = !_showAccount),
+                  ),
+              ],
+            ),
           ),
         ),
-        if (_showAccount)
+        if (user != null && _showAccount)
           SliverClip(
             child: MultiSliver(
               children: [
@@ -645,6 +650,7 @@ class ImportHttpPageState extends State<ImportHttpPage> {
   }
 
   Widget get buttonBar {
+    final canPickRegion = mstData != null && _sourceRegion == null;
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -656,6 +662,18 @@ class ImportHttpPageState extends State<ImportHttpPage> {
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            TextButton(
+              onPressed: canPickRegion ? _selectRegion : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.public, size: 18),
+                  const SizedBox(width: 4),
+                  Text(_region?.localName ?? S.current.unknown),
+                  if (canPickRegion) const Icon(Icons.arrow_drop_down, size: 18),
+                ],
+              ),
+            ),
             CheckboxWithLabel(
               value: _onlyLocked,
               onChanged: (v) {
@@ -733,8 +751,8 @@ class ImportHttpPageState extends State<ImportHttpPage> {
           )
         : false;
     if (!mounted || web == null || !identical(data, mstData)) return;
-    final region = await getDecidedRegion();
-    if (!mounted || !identical(data, mstData)) return;
+    final region = await _ensureRegion();
+    if (region == null || !mounted || !identical(data, mstData)) return;
     router.pushPage(FgoAnnualReportPage(mstData: data, region: region, serverTime: serverTime, web: web));
   }
 
@@ -765,12 +783,12 @@ class ImportHttpPageState extends State<ImportHttpPage> {
         SimpleDialogOption(
           onPressed: () async {
             Navigator.pop(context);
-            final gachas = _mstData.userGacha;
-            final region = await getDecidedRegion(context);
-            if (region == null) return;
+            if (!mounted || !identical(_mstData, mstData)) return;
+            final region = await _ensureRegion();
+            if (region == null || !mounted || !identical(_mstData, mstData)) return;
             router.pushPage(
               SniffGachaHistory(
-                records: gachas.toList(),
+                records: _mstData.userGacha.toList(),
                 userSvt: _mstData.userSvt.toList(),
                 userSvtStorage: _mstData.userSvtStorage.toList(),
                 userSvtCollection: _mstData.userSvtCollection.toList(),
@@ -821,9 +839,24 @@ class ImportHttpPageState extends State<ImportHttpPage> {
 
   void didImportData() async {
     final user = db.curUser;
-    final userGame = mstData?.user;
-    if (mstData == null || userGame == null) {
+    final data = mstData;
+    final userGame = data?.user;
+    if (data == null || userGame == null) {
       EasyLoading.showError('No user data found.\nIs it valid?');
+      return;
+    }
+    final region = await _ensureRegion();
+    if (region == null || !mounted || !identical(data, mstData) || !identical(user, db.curUser)) return;
+    if (user.region != region) {
+      await SimpleConfirmDialog(
+        title: Text(S.current.warning),
+        content: Text(
+          '${S.current.game_server}: ${region.localName}\n'
+          '${S.current.cur_account}: ${user.name} (${user.region.localName})',
+        ),
+        confirmText: S.current.ok,
+        showCancel: false,
+      ).showDialog(context);
       return;
     }
     final lastImportDifferent = user.lastImportId != null && user.lastImportId != userGame.friendCode;
@@ -851,6 +884,7 @@ class ImportHttpPageState extends State<ImportHttpPage> {
       if (confirm != true || !mounted) return;
     }
 
+    if (!identical(data, mstData) || !identical(user, db.curUser) || user.region != region) return;
     user.isGirl = userGame.genderType == 2;
     if (_includeItem) {
       // user.items.clear();
@@ -868,7 +902,7 @@ class ImportHttpPageState extends State<ImportHttpPage> {
       user.items[Items.rarePrismId] = userGame.rarePri;
     }
     if (_includeCraft) {
-      user.craftEssences.addAll(crafts.map((key, value) => MapEntry(key, CraftStatus.fromJson(value.toJson()))));
+      user.craftEssences.addAll(_buildCraftStatuses(data, region));
     }
     if (_includeCmdCode) {
       user.cmdCodes.addAll(cmdCodes.map((key, value) => MapEntry(key, CmdCodeStatus.fromJson(value.toJson()))));
@@ -1011,9 +1045,8 @@ class ImportHttpPageState extends State<ImportHttpPage> {
           EasyLoading.showError('Clipboard is empty!');
         }
       }
-      if (bytes == null) return;
-      mstData = loadMstData(bytes, true);
-      updateFromMstData();
+      if (bytes == null || !mounted) return;
+      _loadCapture(bytes, logEvent: true);
       await FilePlus(tmpPath).create(recursive: true);
       await FilePlus(tmpPath).writeAsBytes(bytes);
     } catch (e, s) {
@@ -1031,42 +1064,47 @@ class ImportHttpPageState extends State<ImportHttpPage> {
     }
   }
 
-  MasterDataManager loadMstData(List<int> bytes, bool logEvent) {
-    FateTopLogin _topLogin = FateTopLogin.fromBytes(bytes);
-    if (!_topLogin.responses.any((res) => res.nid == 'login' && res.isSuccess())) {
+  void _loadCapture(List<int> bytes, {required bool logEvent, Region? sourceRegion}) {
+    final topLogin = FateTopLogin.fromBytes(bytes);
+    if (!topLogin.isSuccess('login')) {
       throw const FormatException('This is not login data');
     }
     if (logEvent) {
-      AppAnalysis.instance.logEvent("import_toplogin", {"region": _topLogin.region?.upper ?? "unknown"});
+      AppAnalysis.instance.logEvent("import_toplogin", {
+        "region": (sourceRegion ?? topLogin.region)?.upper ?? "unknown",
+      });
     }
-    serverTime = _topLogin.serverTime;
-    return _topLogin.mstData;
+    _setCapture(
+      topLogin.mstData,
+      sourceRegion: sourceRegion,
+      inferredRegion: topLogin.region,
+      time: topLogin.serverTime,
+    );
   }
 
-  void updateFromMstData() {
-    final mstData = this.mstData;
-    if (mstData == null) {
-      throw Exception('mstData null!');
-    }
-    final region = widget.region ?? db.curUser.region;
+  void _setCapture(MasterDataManager data, {Region? sourceRegion, Region? inferredRegion, DateTime? time}) {
+    mstData = data;
+    serverTime = time;
+    _sourceRegion = sourceRegion;
+    _inferredRegion = inferredRegion;
+    final userId = data.user?.userId ?? 0;
+    _manualRegion = sourceRegion == null && userId > 0 ? db.settings.misc.sniffRegionOverrides[userId] : null;
     // clear before import
     _validSvts.clear();
-    cardCollections.clear();
     servants.clear();
-    items = mstData.userItem.toList();
-    crafts.clear();
+    items = data.userItem.toList();
     cmdCodes.clear();
 
     items.sort((a, b) => Item.compare2(a.itemId, b.itemId));
 
     // collections
-    cardCollections = Map.fromEntries(mstData.userSvtCollection.map((e) => MapEntry(e.svtId, e)));
+    cardCollections = Map.fromEntries(data.userSvtCollection.map((e) => MapEntry(e.svtId, e)));
 
     // svt
-    for (final svt in mstData.userSvt) {
+    for (final svt in data.userSvt) {
       if ((svt.dbSvt?.collectionNo ?? 0) <= 0) continue;
       svt.inStorage = false;
-      svt.appendLvs = mstData.getSvtAppendSkillLvs(svt);
+      svt.appendLvs = data.getSvtAppendSkillLvs(svt);
       final group = servants.firstWhereOrNull((group) => group.any((element) => element.svtId == svt.svtId));
       if (group == null) {
         servants.add([svt]);
@@ -1075,10 +1113,10 @@ class ImportHttpPageState extends State<ImportHttpPage> {
       }
     }
     // svtStorage
-    for (final svt in mstData.userSvtStorage) {
+    for (final svt in data.userSvtStorage) {
       if ((svt.dbSvt?.collectionNo ?? 0) <= 0) continue;
       svt.inStorage = true;
-      svt.appendLvs = mstData.getSvtAppendSkillLvs(svt);
+      svt.appendLvs = data.getSvtAppendSkillLvs(svt);
       final group = servants.firstWhereOrNull((group) => group.any((element) => element.svtId == svt.svtId));
       if (group == null) {
         servants.add([svt]);
@@ -1101,9 +1139,28 @@ class ImportHttpPageState extends State<ImportHttpPage> {
       });
     }
 
-    // crafts
+    crafts = _buildCraftStatuses(data, db.curUser.region);
+
+    for (final code in data.userCommandCodeCollection) {
+      final cc = code.dbCC;
+      if (cc == null) continue;
+      final status = cmdCodes.putIfAbsent(cc.collectionNo, () => CmdCodeStatus());
+      status.status = code.status;
+    }
+    for (final code in data.userCommandCode) {
+      final cc = code.dbCC;
+      if (cc == null) continue;
+      final status = cmdCodes.putIfAbsent(cc.collectionNo, () => CmdCodeStatus());
+      status.count += 1;
+    }
+
+    _refreshValidSvts();
+  }
+
+  Map<int, CraftStatus> _buildCraftStatuses(MasterDataManager data, Region region) {
+    final statuses = <int, CraftStatus>{};
     final allUserSvtEquips = <int, List<UserServantEntity>>{};
-    for (final userSvt in mstData.userSvtAndStorage) {
+    for (final userSvt in data.userSvtAndStorage) {
       final ce = userSvt.dbCE;
       if (ce != null) {
         (allUserSvtEquips[ce.id] ??= []).add(userSvt);
@@ -1112,7 +1169,7 @@ class ImportHttpPageState extends State<ImportHttpPage> {
     for (final card in cardCollections.values) {
       final ce = db.gameData.craftEssencesById[card.svtId];
       if (ce == null) continue;
-      final status = crafts.putIfAbsent(ce.getCollectionNo(region), () => CraftStatus());
+      final status = statuses.putIfAbsent(ce.getCollectionNo(region), () => CraftStatus());
       status.status = card.status;
       final ownCes = allUserSvtEquips[card.svtId] ?? const [];
       if (ownCes.isEmpty) {
@@ -1126,40 +1183,61 @@ class ImportHttpPageState extends State<ImportHttpPage> {
       }
     }
 
-    for (final code in mstData.userCommandCodeCollection) {
-      final cc = code.dbCC;
-      if (cc == null) continue;
-      final status = cmdCodes.putIfAbsent(cc.collectionNo, () => CmdCodeStatus());
-      status.status = code.status;
-    }
-    for (final code in mstData.userCommandCode) {
-      final cc = code.dbCC;
-      if (cc == null) continue;
-      final status = cmdCodes.putIfAbsent(cc.collectionNo, () => CmdCodeStatus());
-      status.count += 1;
-    }
-
-    _refreshValidSvts();
+    return statuses;
   }
 
-  Future<Region?> getDecidedRegion([BuildContext? context]) async {
-    if (_region != null) return _region!;
-    _region = await router.showDialog(
-      barrierDismissible: false,
-      context: context ?? (mounted ? this.context : null),
+  void _applyManualRegion(Region? region) {
+    setState(() => _manualRegion = region);
+    final userId = mstData?.user?.userId;
+    if (userId == null || userId <= 0) return;
+    final overrides = db.settings.misc.sniffRegionOverrides;
+    if (overrides[userId] == region) return;
+    if (region == null) {
+      overrides.remove(userId);
+    } else {
+      overrides[userId] = region;
+    }
+    db.notifySettings();
+  }
+
+  Future<Region?> _ensureRegion() async => _region ?? await _selectRegion();
+
+  Future<Region?> _selectRegion() async {
+    final data = mstData;
+    if (data == null || _sourceRegion != null) return _region;
+    final selection = await router.showDialog<({Region? region})>(
+      context: context,
       builder: (context) => SimpleDialog(
         title: Text(S.current.game_server),
         children: [
           for (final value in Region.values)
             SimpleDialogOption(
-              child: Text(value.localName),
-              onPressed: () {
-                Navigator.pop(context, value);
-              },
+              onPressed: () => Navigator.pop<({Region? region})>(context, (region: value)),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: value.localName,
+                      style: TextStyle(fontWeight: value == _region ? FontWeight.bold : null),
+                    ),
+                    if (value == _inferredRegion) const TextSpan(text: '*'),
+                    if (value == _region) TextSpan(text: '(${S.current.current_})'),
+                  ],
+                ),
+              ),
             ),
+          SimpleDialogOption(
+            onPressed: _manualRegion == null ? null : () => Navigator.pop<({Region? region})>(context, (region: null)),
+            child: Text(
+              S.current.reset,
+              style: TextStyle(color: _manualRegion == null ? Theme.of(context).disabledColor : null),
+            ),
+          ),
         ],
       ),
     );
+    if (selection == null || !mounted || !identical(data, mstData)) return null;
+    _applyManualRegion(selection.region);
     return _region;
   }
 }

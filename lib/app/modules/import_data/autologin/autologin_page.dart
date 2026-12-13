@@ -314,6 +314,7 @@ class _AutoLoginPageState extends State<AutoLoginPage> {
   }
 
   Widget buildActions() {
+    final response = args.response;
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -365,9 +366,7 @@ class _AutoLoginPageState extends State<AutoLoginPage> {
         ),
         const SizedBox(width: 8),
         FilledButton(
-          onPressed: args.response?.data.isSuccess('login') == true && args.response?.data != null
-              ? () => _doImport(jsonEncode(args.response!.data.rawMap))
-              : null,
+          onPressed: response != null && response.data.isSuccess('login') ? () => _doImport(response) : null,
           child: Text(S.current.import_data),
         ),
       ],
@@ -467,7 +466,10 @@ class _AutoLoginPageState extends State<AutoLoginPage> {
     );
   }
 
-  void _doImport(String responseText) {
+  void _doImport(FResponse response) {
+    final request = response.request;
+    final region = request is FRequestJP ? request.network.gameTop.region : null;
+    final responseText = jsonEncode(response.data.rawMap);
     showDialog(
       context: context,
       useRootNavigator: false,
@@ -481,7 +483,7 @@ class _AutoLoginPageState extends State<AutoLoginPage> {
               onPressed: () {
                 db.userData.curUserKey = index;
                 db.itemCenter.init();
-                router.pushPage(ImportHttpPage(toploginText: responseText));
+                router.pushPage(ImportHttpPage(toploginText: responseText, region: region));
               },
             );
           }),

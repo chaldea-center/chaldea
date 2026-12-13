@@ -1001,11 +1001,12 @@ class MasterMissionOptions {
   Map<String, dynamic> toJson() => _$MasterMissionOptionsToJson(this);
 }
 
-@JsonSerializable()
+@JsonSerializable(converters: [RegionConverter()])
 class _MiscSettings {
   int launchTimes;
   int lastLaunchTime;
   int lastBackup;
+  final Map<int, Region> sniffRegionOverrides;
 
   // CharaFigure
   Set<int> nonSvtCharaFigureIds;
@@ -1017,11 +1018,13 @@ class _MiscSettings {
     this.launchTimes = 0,
     this.lastLaunchTime = 0,
     this.lastBackup = 0,
+    Map<int, Region>? sniffRegionOverrides,
     Set<int>? nonSvtCharaFigureIds,
     Map<int, int>? markedCharaFigureSvtIds,
     Set<String>? nonSvtCharaImageIds,
     Map<String, int>? markedCharaImageSvtIds,
-  }) : nonSvtCharaFigureIds = nonSvtCharaFigureIds ?? <int>{},
+  }) : sniffRegionOverrides = sniffRegionOverrides ?? {},
+       nonSvtCharaFigureIds = nonSvtCharaFigureIds ?? <int>{},
        markedCharaFigureSvtIds = markedCharaFigureSvtIds ?? {},
        nonSvtCharaImageIds = nonSvtCharaImageIds ?? <String>{},
        markedCharaImageSvtIds = markedCharaImageSvtIds ?? {};
