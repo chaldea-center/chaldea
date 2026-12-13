@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import 'package:chaldea/app/app.dart';
@@ -8,6 +10,7 @@ import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
 import '../../tools/glpk_solver.dart';
+import '../common/glpk_engine_error_dialog.dart';
 import '../item/item_select.dart';
 import 'filter_dialog.dart';
 
@@ -78,8 +81,7 @@ class _DropCalcInputTabState extends State<DropCalcInputTab> {
       }
     }
     params.sortByItem();
-    // update userdata at last
-    solver.ensureEngine();
+    unawaited(solver.ensureEngine());
   }
 
   @override
@@ -337,6 +339,7 @@ class _DropCalcInputTabState extends State<DropCalcInputTab> {
   }
 
   void solve() async {
+    if (running) return;
     FocusScope.of(context).unfocus();
     if (Maths.max(params.counts, 0) <= 0) {
       EasyLoading.showToast(S.current.input_invalid_hint);
@@ -345,12 +348,21 @@ class _DropCalcInputTabState extends State<DropCalcInputTab> {
     setState(() {
       running = true;
     });
-    final solution = await solver.calculate(params: params);
-    running = false;
-    solution.destination = inputMode == _InputMode.weight ? 2 : 1;
-    solution.params = params;
-    if (widget.onSolved != null) {
-      widget.onSolved!(solution);
+    try {
+      final solution = await solver.calculate(params: params);
+      if (!mounted) return;
+      solution.destination = inputMode == _InputMode.weight ? 2 : 1;
+      solution.params = params;
+      widget.onSolved?.call(solution);
+    } on JsEngineLoadException catch (error) {
+      await GlpkEngineErrorDialog.show(mounted ? context : null, error);
+    } catch (error, stackTrace) {
+      if (mounted) {
+        logger.e('solve free quest failed', error, stackTrace);
+        EasyLoading.showError(error.toString());
+      }
+    } finally {
+      if (mounted) setState(() => running = false);
     }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
@@ -15,6 +17,8 @@ import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
 import '../../../api/atlas.dart';
+import '../../../tools/glpk_solver.dart';
+import '../../common/glpk_engine_error_dialog.dart';
 import 'scheme.dart';
 
 class _MissionSolverOptions {
@@ -45,6 +49,7 @@ class _MissionInputTabState extends State<MissionInputTab> {
   // List<CustomMission> missions = [];
   final solver = MissionSolver();
   final Map<int, (Event, List<Quest>)> advancedQuests = {};
+  bool running = false;
   // int warId = 0;
   // int advancedEventId = 0;
 
@@ -82,12 +87,14 @@ class _MissionInputTabState extends State<MissionInputTab> {
         }
       }
     }
+    unawaited(solver.ensureEngine());
   }
 
   @override
   void dispose() {
-    super.dispose();
+    solver.dispose();
     _scrollController.dispose();
+    super.dispose();
   }
 
   @override
@@ -439,7 +446,7 @@ class _MissionInputTabState extends State<MissionInputTab> {
             tooltip: S.current.add_mission,
           ),
           FilledButton(
-            onPressed: options.missions.isEmpty ? null : _solveProblem,
+            onPressed: running || options.missions.isEmpty ? null : _solveProblem,
             child: Text(S.current.drop_calc_solve),
           ),
         ],
@@ -448,6 +455,7 @@ class _MissionInputTabState extends State<MissionInputTab> {
   }
 
   Future<void> _solveProblem() async {
+    if (running) return;
     if (!options.missions.every((mission) {
       if (mission.count <= 0) return false;
       if (mission.conds.isEmpty) return false;
@@ -460,9 +468,15 @@ class _MissionInputTabState extends State<MissionInputTab> {
       return;
     }
     final region = options.isRegionNA ? Region.na : Region.jp;
-    void _showHint(String hint) => EasyLoading.show(status: hint);
-    _showHint('Solving...');
+    void _showHint(String hint) {
+      if (mounted) EasyLoading.show(status: hint);
+    }
+
+    setState(() => running = true);
     try {
+      await solver.requireEngine();
+      if (!mounted) return;
+      _showHint('Solving...');
       List<QuestPhase> quests = [];
       List<Future> futures = [];
       Map<int, int> phases = {};
@@ -552,7 +566,7 @@ class _MissionInputTabState extends State<MissionInputTab> {
             ),
           ),
         );
-        if (_continue != true) {
+        if (!mounted || _continue != true) {
           return;
         }
       }
@@ -564,6 +578,7 @@ class _MissionInputTabState extends State<MissionInputTab> {
       final missionsCopy = options.missions.map((e) => e.copy()).toList();
       final solverOptions = MissionSolverOptions();
       final result = await solver.solve(quests: validQuests, missions: missionsCopy, options: solverOptions);
+      if (!mounted) return;
       final solution = MissionSolution(
         result: result,
         missions: missionsCopy,
@@ -573,9 +588,17 @@ class _MissionInputTabState extends State<MissionInputTab> {
       );
       widget.onSolved(solution);
       EasyLoading.dismiss();
+    } on JsEngineLoadException catch (error) {
+      await GlpkEngineErrorDialog.show(mounted ? context : null, error);
     } catch (e, s) {
-      logger.e('solve custom mission failed', e, s);
-      EasyLoading.showError(e.toString());
+      if (mounted) {
+        logger.e('solve custom mission failed', e, s);
+        EasyLoading.showError(e.toString());
+      } else {
+        EasyLoading.dismiss();
+      }
+    } finally {
+      if (mounted) setState(() => running = false);
     }
   }
 }

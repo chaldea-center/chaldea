@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import 'package:catcher_2/catcher_2.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import 'package:chaldea/generated/l10n.dart';
@@ -14,85 +13,110 @@ import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/utils/task_observer.dart';
 import 'package:chaldea/utils/utils.dart';
 
-class BaseLPSolver {
-  final JsEngine engine = JsEngine();
+export 'package:chaldea/packages/js_engine/js_engine.dart' show JsEngineLoadException;
 
-  /// ensure libs loaded
-  Future<void> ensureEngine() async {
-    await TaskObserver.wall('solver.basic.init', _ensureEngine);
+enum _EngineState { uninitialized, initializing, ready, failed, disposed }
+
+abstract class _LPSolver {
+  final String _initTask;
+  final JsEngine _engine = JsEngine();
+  _EngineState _state = _EngineState.uninitialized;
+  Future<void>? _initialization;
+  JsEngineLoadException? _loadError;
+
+  _LPSolver(this._initTask);
+
+  /// Starts initialization once and records its outcome for [requireEngine].
+  Future<void> ensureEngine() {
+    if (_state == _EngineState.disposed) return Future<void>.value();
+    final initialization = _initialization;
+    if (initialization != null) return initialization;
+    _state = _EngineState.initializing;
+    return _initialization = Future<void>.microtask(_initializeEngine);
   }
 
-  Future<void> _ensureEngine() async {
-    // only load once
-    // use callback to setState, not Future.
-    print('=========loading js libs=========');
-    await engine
-        .init(() async {
-          print('loading glpk.min.js ...');
-          await engine.eval(await rootBundle.loadString('res/js/glpk.min.js'), name: '<glpk.min.js>');
-          print('loading solver.js ...');
-          await engine.eval(await rootBundle.loadString('res/js/glpk_solver.js'), name: '<glpk_solver.js>');
-          print('=========js libs loaded.=========');
-        })
-        .catchError((e, s) {
-          logger.e('initiate js libs error', e, s);
-          Catcher2.reportCheckedError(e, s);
-          EasyLoading.showToast('initiation error\n$e');
-        });
+  Future<void> _initializeEngine() async {
+    if (_state == _EngineState.disposed) return;
+    String? script;
+    try {
+      await TaskObserver.wall(_initTask, () async {
+        _engine.init();
+        for (final path in const ['res/js/glpk.min.js', 'res/js/glpk_solver.js']) {
+          script = path;
+          final source = await rootBundle.loadString(path);
+          if (_state == _EngineState.disposed) return;
+          await _engine.eval(source, name: '<$path>');
+          if (_state == _EngineState.disposed) return;
+        }
+      });
+      if (_state != _EngineState.disposed) _state = _EngineState.ready;
+    } catch (error, stackTrace) {
+      if (_state == _EngineState.disposed) return;
+      _loadError = JsEngineLoadException(cause: error, stackTrace: stackTrace, script: script);
+      _state = _EngineState.failed;
+      _disposeEngine();
+      if (!logger.isClosed()) {
+        logger.e('GLPK initialization failed in ${script ?? 'the JavaScript runtime'}', error, stackTrace);
+      }
+    }
   }
+
+  /// Waits for preloading and surfaces the stored failure at the point of use.
+  Future<void> requireEngine() async {
+    await ensureEngine();
+    if (_state == _EngineState.ready) return;
+    if (_state == _EngineState.failed) {
+      final error = _loadError!;
+      Error.throwWithStackTrace(error, error.stackTrace);
+    }
+    throw StateError('GLPK engine is ${_state.name}');
+  }
+
+  Future<String?> _evalSolver(String command) {
+    if (_state != _EngineState.ready) throw StateError('GLPK engine is ${_state.name}');
+    return _engine.eval(command, name: 'solver_caller');
+  }
+
+  void dispose() {
+    if (_state == _EngineState.disposed) return;
+    _state = _EngineState.disposed;
+    _disposeEngine();
+  }
+
+  void _disposeEngine() {
+    try {
+      _engine.dispose();
+    } catch (error, stackTrace) {
+      if (!logger.isClosed()) logger.e('GLPK engine disposal failed', error, stackTrace);
+    }
+  }
+}
+
+class BaseLPSolver extends _LPSolver {
+  BaseLPSolver() : super('solver.basic.init');
 
   Future<Map<int, num>> callSolver(BasicLPParams params) async {
     return TaskObserver.wall('solver.basic.solve', () => _callSolver(params));
   }
 
   Future<Map<int, num>> _callSolver(BasicLPParams params) async {
-    await ensureEngine();
+    await requireEngine();
     TaskObserver.sync('solver.basic.prepare', params.removeInvalidCells);
     if (params.bVec.isEmpty || params.cVec.isEmpty) {
       throw ArgumentError(S.current.glpk_error_no_valid_target);
     }
     final command = TaskObserver.sync('solver.basic.encode', () => '''glpk_solver(`${jsonEncode(params)}`)''');
-    final resultString = await engine.eval(command, name: 'solver_caller');
+    final resultString = await _evalSolver(command);
     logger.i('result: $resultString');
     return TaskObserver.sync(
       'solver.basic.result',
       () => Map<String, num>.from(jsonDecode(resultString!)).map((key, value) => MapEntry(int.parse(key), value)),
     );
   }
-
-  void dispose() {
-    engine.dispose();
-  }
 }
 
-class FreeLPSolver {
-  final JsEngine engine = JsEngine();
-
-  FreeLPSolver();
-
-  /// ensure libs loaded
-  Future<void> ensureEngine() async {
-    await TaskObserver.wall('solver.free.init', _ensureEngine);
-  }
-
-  Future<void> _ensureEngine() async {
-    // only load once
-    // use callback to setState, not Future.
-    print('=========loading js libs=========');
-    await engine
-        .init(() async {
-          print('loading glpk.min.js ...');
-          await engine.eval(await rootBundle.loadString('res/js/glpk.min.js'), name: '<glpk.min.js>');
-          print('loading solver.js ...');
-          await engine.eval(await rootBundle.loadString('res/js/glpk_solver.js'), name: '<glpk_solver.js>');
-          print('=========js libs loaded.=========');
-        })
-        .catchError((e, s) {
-          logger.e('initiate js libs error', e, s);
-          Catcher2.reportCheckedError(e, s);
-          EasyLoading.showToast('initiation error\n$e');
-        });
-  }
+class FreeLPSolver extends _LPSolver {
+  FreeLPSolver() : super('solver.free.init');
 
   /// two part: glpk linear programming +(then) efficiency sort
   Future<LPSolution> calculate({required FreeLPParams params}) async {
@@ -128,6 +152,7 @@ class FreeLPSolver {
       EasyLoading.showToast('At least one weight > 0');
       return solution;
     }
+    await requireEngine();
     try {
       BasicLPParams glpkParams = BasicLPParams();
       glpkParams.colNames = data.questIds;
@@ -148,9 +173,8 @@ class FreeLPSolver {
         ..planItemCounts.clear()
         ..planItemWeights.clear();
       logger.i('glpk params: ${jsonEncode(_debugParams)}');
-      await ensureEngine();
       final command = TaskObserver.sync('solver.free.encode', () => '''glpk_solver(`${jsonEncode(glpkParams)}`)''');
-      final resultString = await engine.eval(command, name: 'solver_caller');
+      final resultString = await _evalSolver(command);
       logger.i('result: $resultString');
 
       Map<String, num> result = Map.from(jsonDecode(resultString ?? '{}'));
@@ -219,11 +243,6 @@ class FreeLPSolver {
       }
     }
     solution.sortWeightVars();
-  }
-
-  /// must call [dispose]!!!
-  void dispose() {
-    engine.dispose();
   }
 }
 
