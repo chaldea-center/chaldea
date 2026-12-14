@@ -283,7 +283,7 @@ abstract class Individuality {
             v17 = true;
             return v17 && v16;
           }
-          v17 = mismatchFunc(selfs, signedArray, countAbove, countBelow);
+          v17 = !mismatchFunc(selfs, signedArray, countAbove, countBelow);
           return v17 && v16;
         }
       }

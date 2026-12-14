@@ -217,6 +217,25 @@ void main() {
     testBuffCondition('INDIVIDUALITIE_OR');
   });
 
+  test('signed trait counts require positive matches and exclude negative matches within the range', () {
+    bool matches(List<int> traits, List<int> required) => Individuality.checkSignedIndividualitiesCount(
+      selfs: traits,
+      targets: required,
+      matchedFunc: Individuality.isPartialMatchArrayCount,
+      mismatchFunc: Individuality.isPartialMatchArrayCount,
+      countAbove: 2,
+      countBelow: 3,
+    );
+
+    expect(matches([200], [-200]), isTrue);
+    expect(matches([200, 200], [-200]), isFalse);
+    expect(matches([200, 200, 200], [-200]), isFalse);
+    expect(matches([200, 200, 200, 200], [-200]), isTrue);
+    expect(matches([100, 100, 200], [100, -200]), isTrue);
+    expect(matches([100, 100, 200, 200], [100, -200]), isFalse);
+    expect(matches([100, 200], [100, -200]), isFalse);
+  });
+
   group('Buff condition state', () {
     test('Buff value conditions use a single operator and threshold', () {
       expect(BuffScript.matchesValueCondition(0, '<=0'), isTrue);
@@ -327,6 +346,27 @@ void main() {
         }
       });
     }
+
+    test('ExcludeUnSubStateIndiv ignores only irremovable buff traits on self', () {
+      final battle = BattleData()..niceQuest = QuestPhase();
+      final owner = _addEnemy(battle, []);
+      final debuff = BuffData(
+        buff: Buff(id: -2, name: '', detail: '', vals: [3005]),
+        vals: DataVals({'UnSubState': 1}),
+        addOrder: 2,
+      );
+      owner.addBuff(debuff);
+      final normal = _conditionBuff({'INDIVIDUALITIE': 3005});
+      final filtered = _conditionBuff({'INDIVIDUALITIE': 3005, 'ExcludeUnSubStateIndiv': 1});
+      normal.updateActState(battle, owner);
+      filtered.updateActState(battle, owner);
+      expect(normal.checkAct(), isTrue);
+      expect(filtered.checkAct(), isFalse);
+
+      owner.addBuff(BuffData(buff: debuff.buff, vals: DataVals(), addOrder: 3));
+      filtered.updateActState(battle, owner);
+      expect(filtered.checkAct(), isTrue);
+    });
 
     test('signed conditions update when buff traits are added or removed', () {
       for (final (condition, expectedStates) in [

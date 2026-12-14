@@ -651,7 +651,10 @@ class BuffData {
     bool checkIndividualities(bool Function(List<int> traits) matches) {
       final targets = conditionTargets;
       if (targets == null) {
-        return matches([...owner.getTraits(addTraits: owner.getBuffTraits()), ...fieldTraits]);
+        return matches([
+          ...owner.getTraits(addTraits: owner.getBuffTraits(ignoreIndivUnreleaseable: ignoreUnreleaseable)),
+          ...fieldTraits,
+        ]);
       }
 
       // Apply the signed condition to each target before comparing how many targets passed.
