@@ -273,7 +273,11 @@ class FakerRuntimeCombine extends FakerRuntimeBase {
       final ce = db.gameData.craftEssencesById[userSvt.svtId];
       if (ce == null || userSvt.isLocked() || userSvt.isChoice() || userSvt.lv != 1) return false;
       final isExp = ce.flags.contains(SvtFlag.svtEquipExp);
-      if (!isExp && (userSvt.limitCount != 0 || !ownedMaxLimitSvtIds.contains(userSvt.svtId))) return false;
+      if (!isExp) {
+        if (userSvt.limitCount != 0) return false;
+        final requiresMaxLimitCopy = ce.rarity != 1 && ce.rarity != 2;
+        if (requiresMaxLimitCopy && !ownedMaxLimitSvtIds.contains(userSvt.svtId)) return false;
+      }
       if (ce.rarity > 4) {
         return false;
       } else if (ce.rarity == 4) {

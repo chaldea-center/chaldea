@@ -945,11 +945,7 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
         ].join('\n'),
       );
       if (raidInfo != null) {
-        subtitle = LevelProgressBar(
-          elapsed: raidInfo.totalDamage,
-          total: raidInfo.maxHp,
-          minHeight: 4,
-        );
+        subtitle = LevelProgressBar(elapsed: raidInfo.totalDamage, total: raidInfo.maxHp, minHeight: 4);
       }
     } else {
       title = Text('Raids');
