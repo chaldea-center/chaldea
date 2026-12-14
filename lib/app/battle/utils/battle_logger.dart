@@ -70,8 +70,8 @@ class BattleRecordManager {
       .._cardHistory = _cardHistory.toList();
   }
 
-  void message(String msg, {BattleServantData? target, bool showIndicator = false}) {
-    records.add(BattleMessageRecord(msg, target: target, showIndicator: showIndicator));
+  void message(String msg, {BattleServantData? target}) {
+    records.add(BattleMessageRecord(msg, target: target));
   }
 
   void messageRich(BattleMessageRecord msg) {
@@ -117,14 +117,12 @@ class BattleRecordManager {
     required bool uploadEligible,
     String? prefix,
     BattleSkillParams? param,
-    int? index,
   }) {
     if (!uploadEligible) {
       reasons.setUpload('${S.current.skill} ${skill.type.name}: ${skill.lName}');
     }
 
-    records.insert(
-      index ?? records.length,
+    records.add(
       BattleSkillRecord(
         prefix: prefix,
         activator: activator,
@@ -573,16 +571,9 @@ class BattleMessageRecord extends BattleRecord {
   final AlignmentGeometry? alignment;
   final TextStyle? style;
   final TextAlign? textAlign;
-  final bool showIndicator;
   final BattleServantData? target;
-  BattleMessageRecord(
-    this.message, {
-    BattleServantData? target,
-    this.alignment,
-    this.style,
-    this.textAlign,
-    this.showIndicator = false,
-  }) : target = target?.copy();
+  BattleMessageRecord(this.message, {BattleServantData? target, this.alignment, this.style, this.textAlign})
+    : target = target?.copy();
 
   @override
   BattleMessageRecord copy() {
@@ -592,7 +583,6 @@ class BattleMessageRecord extends BattleRecord {
       alignment: alignment,
       style: style?.copyWith(),
       textAlign: textAlign,
-      showIndicator: showIndicator,
     );
   }
 
@@ -736,18 +726,13 @@ class BattleSkillActivationRecord extends BattleRecord {
 
 class BattleSkillParams {
   int? selectAddIndex;
+  int? actSet;
   int? tdTypeChange;
-  final List<String> actSetDescriptions;
 
-  BattleSkillParams({this.selectAddIndex, this.tdTypeChange, List<String>? actSetDescriptions})
-    : actSetDescriptions = actSetDescriptions ?? [];
+  BattleSkillParams({this.selectAddIndex, this.actSet, this.tdTypeChange});
 
   BattleSkillParams copy() {
-    return BattleSkillParams(
-      selectAddIndex: selectAddIndex,
-      tdTypeChange: tdTypeChange,
-      actSetDescriptions: actSetDescriptions.toList(),
-    );
+    return BattleSkillParams(selectAddIndex: selectAddIndex, actSet: actSet, tdTypeChange: tdTypeChange);
   }
 }
 

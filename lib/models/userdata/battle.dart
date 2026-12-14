@@ -1258,8 +1258,6 @@ class BattleReplayDelegateData {
     }).toList();
   }
 
-  @JsonKey(includeIfNull: false)
-  int? finalChapterRaidClearCount;
   List<int?> actWeightSelections;
   List<int?> skillActSelectSelections;
   @JsonKey(readValue: BattleReplayDelegateData._readTdTypeChanges)
@@ -1268,9 +1266,10 @@ class BattleReplayDelegateData {
   List<bool> canActivateDecisions;
   List<int> damageSelections;
   List<List<int>> replaceMemberIndexes; // [(x,y)]
+  @JsonKey(includeIfNull: false)
+  int? finalChapterRaidClearCount;
 
   BattleReplayDelegateData({
-    this.finalChapterRaidClearCount,
     List<int?>? actWeightSelections,
     List<int?>? skillActSelectSelections,
     List<int>? tdTypeChanges,
@@ -1278,6 +1277,7 @@ class BattleReplayDelegateData {
     List<bool>? canActivateDecisions,
     List<int>? damageSelections,
     List<List<int>>? replaceMemberIndexes,
+    this.finalChapterRaidClearCount,
   }) : actWeightSelections = actWeightSelections ?? [],
        skillActSelectSelections = skillActSelectSelections ?? [],
        tdTypeChanges = tdTypeChanges ?? [],

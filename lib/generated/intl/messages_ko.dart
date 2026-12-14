@@ -145,6 +145,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "battle_damage_parameters": MessageLookupByLibrary.simpleMessage("데미지 매개변수"),
     "battle_damage_rate": MessageLookupByLibrary.simpleMessage("데미지 배율"),
     "battle_death": MessageLookupByLibrary.simpleMessage("퇴각"),
+    "battle_defeated_fantasy_trees": MessageLookupByLibrary.simpleMessage("격파한 공상수의 수"),
     "battle_edit_servant_option": MessageLookupByLibrary.simpleMessage("사운드 옵션조정"),
     "battle_enemy_remaining": MessageLookupByLibrary.simpleMessage("에너미의 남은수"),
     "battle_extra_rate": MessageLookupByLibrary.simpleMessage("엑스트라 데미지 계수"),

@@ -51,7 +51,12 @@ class BattleSimulationPage extends StatefulWidget {
 
 class _BattleSimulationPageState extends State<BattleSimulationPage> {
   late final BattleRuntime runtime = BattleRuntime(
-    battleData: BattleData(),
+    battleData: BattleData(
+      delegate: switch (widget.replayActions) {
+        final replay? => BattleReplayDelegate(replay.delegate),
+        null => null,
+      },
+    ),
     region: widget.region,
     originalOptions: widget.options.copy(),
     originalQuest: widget.questPhase,
@@ -76,7 +81,6 @@ class _BattleSimulationPageState extends State<BattleSimulationPage> {
   }
 
   Future<void> _initBattle() async {
-    battleData.replayDataRecord.finalChapterRaidClearCount = widget.replayActions?.delegate?.finalChapterRaidClearCount;
     await battleData.recordError(
       save: false,
       action: 'battle_init',
@@ -89,7 +93,7 @@ class _BattleSimulationPageState extends State<BattleSimulationPage> {
 
     final replayActions = widget.replayActions;
     if (replayActions != null) {
-      await replay(replayActions);
+      await _replay(replayActions);
       if (widget.replayTeamId != null && widget.replayTeamId != 0) {
         battleData.recorder.messageRich(
           BattleMessageRecord(
@@ -106,28 +110,29 @@ class _BattleSimulationPageState extends State<BattleSimulationPage> {
     if (mounted) setState(() {});
   }
 
-  // replay
-  Future<void> replay(BattleShareData replayActions) async {
+  Future<void> _replay(BattleShareData replayActions) async {
     battleData.recorder.reasons.setReplay('Replaying team');
     options.manualAllySkillTarget = false;
-    battleData.delegate = BattleReplayDelegate(replayActions.delegate ?? BattleReplayDelegateData());
-    for (final action in replayActions.actions) {
-      battleData.playerTargetIndex = action.options.playerTarget;
-      battleData.enemyTargetIndex = action.options.enemyTarget;
-      battleData.updateTargetedIndex();
+    try {
+      for (final action in replayActions.actions) {
+        battleData.playerTargetIndex = action.options.playerTarget;
+        battleData.enemyTargetIndex = action.options.enemyTarget;
+        battleData.updateTargetedIndex();
 
-      options.random = action.options.random;
-      options.threshold = action.options.threshold;
-      options.tailoredExecution = action.options.tailoredExecution;
-      if (action.type == BattleRecordDataType.skill) {
-        await _replaySkill(action);
-      } else if (action.type == BattleRecordDataType.attack) {
-        await _replayBattle(action);
+        options.random = action.options.random;
+        options.threshold = action.options.threshold;
+        options.tailoredExecution = action.options.tailoredExecution;
+        if (action.type == BattleRecordDataType.skill) {
+          await _replaySkill(action);
+        } else if (action.type == BattleRecordDataType.attack) {
+          await _replayBattle(action);
+        }
+
+        if (mounted) setState(() {});
       }
-
-      if (mounted) setState(() {});
+    } finally {
+      battleData.delegate = null;
     }
-    battleData.delegate = null;
   }
 
   Future<void> _replaySkill(BattleRecordData action) async {

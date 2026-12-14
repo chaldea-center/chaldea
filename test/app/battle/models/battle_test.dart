@@ -6,7 +6,9 @@ import 'package:chaldea/app/battle/functions/battle_point_calc.dart';
 import 'package:chaldea/app/battle/functions/function_executor.dart';
 import 'package:chaldea/app/battle/interactions/_delegate.dart';
 import 'package:chaldea/app/battle/models/battle.dart';
+import 'package:chaldea/app/battle/utils/battle_logger.dart';
 import 'package:chaldea/app/battle/utils/buff_utils.dart';
+import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/gamedata/individuality.dart';
 import 'package:chaldea/models/models.dart';
 
@@ -2097,6 +2099,63 @@ void main() async {
     });
   });
 
+  group('Final chapter raid opening', () {
+    for (final (savedCount, expectedCount) in [(null, 0), (0, 0), (7, 7), (27, 0)]) {
+      test('uses and records the validated replay count from $savedCount', () async {
+        final replay = BattleReplayDelegate(BattleReplayDelegateData(finalChapterRaidClearCount: savedCount));
+        final battle = _RaidOpeningBattle(delegate: replay)..options.simulateAi = true;
+        final quest = QuestPhase(id: 4000801, stages: [Stage(wave: 1), Stage(wave: 2)]);
+
+        await battle.init(quest, [], null);
+
+        expect(battle.waveCount, 2);
+        expect(replay.finalChapterRaidClearCount, isNull);
+        expect(battle.replayDataRecord.finalChapterRaidClearCount, expectedCount);
+        expect(battle.replayDataRecord.actWeightSelections, isEmpty);
+        expect(battle.loadedSkills, [if (expectedCount > 0) 94152200 + expectedCount]);
+        expect(battle.recorder.records.whereType<BattleSkillRecord>(), isEmpty);
+        final messages = battle.recorder.records.whereType<BattleMessageRecord>();
+        expect(messages.map((record) => record.message), ['${S.current.battle_defeated_fantasy_trees} $expectedCount']);
+      });
+    }
+
+    test('opening AI consumes its replay choice before action playback', () async {
+      final saved = BattleReplayDelegateData(actWeightSelections: [4, 5], finalChapterRaidClearCount: 1);
+      final replay = BattleReplayDelegate(saved);
+      final battle = _RaidOpeningBattle(
+        delegate: replay,
+        openingFunctions: [
+          NiceFunction(
+            funcId: 1,
+            funcType: FuncType.gainStar,
+            funcTargetType: FuncTargetType.ptAll,
+            svals: [
+              DataVals({'ActSet': 4, 'ActSetWeight': 1, 'Value': 8}),
+            ],
+          ),
+        ],
+      )..options.simulateAi = true;
+
+      await battle.init(QuestPhase(id: 4000801), [], null);
+
+      expect(battle.criticalStars, 8);
+      expect(await replay.actWeight!(null), 5);
+      expect(saved.actWeightSelections, [4, 5]);
+    });
+
+    test('ordinary and AI-disabled replays skip the raid setup', () async {
+      for (final (questId, simulateAi) in [(1, true), (4000801, false)]) {
+        final battle = _RaidOpeningBattle(delegate: BattleReplayDelegate(null))..options.simulateAi = simulateAi;
+
+        await battle.init(QuestPhase(id: questId, stages: [Stage(wave: 1), Stage(wave: 2)]), [], null);
+
+        expect(battle.replayDataRecord.finalChapterRaidClearCount, isNull);
+        expect(battle.loadedSkills, isEmpty);
+        expect(battle.recorder.records.whereType<BattleMessageRecord>(), isEmpty);
+      }
+    });
+  });
+
   group('Battle Popup Related Funcs', () {
     test('act set select', () async {
       final List<PlayerSvtData?> setting = [
@@ -2116,6 +2175,7 @@ void main() async {
       await battle.activateSvtSkill(0, 2);
       expect(await eliz.getBuffValue(battle, BuffAction.atk), 1500);
       expect(battle.criticalStars, moreOrLessEquals(0, epsilon: 0.1));
+      expect(battle.recorder.records.whereType<BattleSkillRecord>().last.param.actSet, 4);
 
       eliz.np = 10000;
       await battle.resetPlayerSkillCD(isMysticCode: false, svt: eliz);
@@ -2176,6 +2236,7 @@ void main() async {
       expect(battle.criticalStars, moreOrLessEquals(20, epsilon: 0.1));
 
       await battle.activateSvtSkill(0, 0);
+      expect(battle.recorder.records.whereType<BattleSkillRecord>().last.param.selectAddIndex, 1);
       final attack = await kuku.getBuffValue(battle, BuffAction.atk);
       expect(attack, 1500);
       expect(battle.criticalStars, moreOrLessEquals(10, epsilon: 0.1));
@@ -2481,4 +2542,17 @@ void main() async {
     //   expect(BattleData.isComboEnd(comboInterrupted, 2), false);
     // });
   });
+}
+
+class _RaidOpeningBattle extends BattleData {
+  _RaidOpeningBattle({super.delegate, this.openingFunctions = const []});
+
+  final List<int> loadedSkills = [];
+  final List<NiceFunction> openingFunctions;
+
+  @override
+  Future<BaseSkill?> loadSkill(int id, {bool showLoading = true}) async {
+    loadedSkills.add(id);
+    return BaseSkill(id: id, functions: openingFunctions);
+  }
 }

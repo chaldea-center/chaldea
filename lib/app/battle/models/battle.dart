@@ -20,7 +20,6 @@ import 'package:chaldea/widgets/widgets.dart';
 
 import '../functions/function_executor.dart';
 import '../interactions/_delegate.dart';
-import '../interactions/act_set_select.dart';
 import '../interactions/choose_targets.dart';
 import '../interactions/tailored_execution_confirm.dart';
 import 'ai.dart';
@@ -87,18 +86,11 @@ class BattleData {
   final BattleLogger battleLogger = BattleLogger();
   BuildContext? context;
 
+  BattleData({this.delegate});
+
   bool get mounted => context != null && context!.mounted;
 
   QuestPhase? niceQuest;
-  bool get isFinalChapterRaid => (niceQuest?.id ?? 0) >= 4000801 && (niceQuest?.id ?? 0) <= 4000848;
-
-  static const _maxFinalChapterRaidClearCount = 7;
-
-  int? get finalChapterRaidClearCount {
-    final count = replayDataRecord.finalChapterRaidClearCount;
-    if (count == null) return null;
-    return count < 0 || count > _maxFinalChapterRaidClearCount ? 0 : count;
-  }
 
   int? get eventId => niceQuest?.war?.eventId;
   Stage? curStage;
@@ -375,25 +367,9 @@ class BattleData {
     }
     await initActorSkills(enemies);
 
-    if (options.simulateAi && isFinalChapterRaid) {
-      final clearCountOptions = {
-        for (int count = 0; count <= _maxFinalChapterRaidClearCount; count++)
-          count: '${S.current.battle_defeated_fantasy_trees}  $count',
-      };
-      final clearCount =
-          finalChapterRaidClearCount ??
-          await FuncActSetSelector.showOptions(this, clearCountOptions, showSkip: false) ??
-          0;
-      replayDataRecord.finalChapterRaidClearCount = clearCount;
-      final message = FuncActSetSelector.describeSelection(clearCountOptions, clearCount);
-      if (message != null) {
-        battleLogger.action(message);
-        recorder.message(message, showIndicator: true);
-      }
-    }
-
     // start wave
     await fieldAi.actWaveStartAnimation(this);
+    await fieldAi.actFinalChapterRaidOpening(this);
     await fieldAi.actWaveStart(this);
 
     for (final svt in nonnullActors) {
@@ -1023,18 +999,8 @@ class BattleData {
         await withAction(() async {
           await _acquireTarget(null, skillIndex, skillInfo);
           recorder.skillActivation(this, null, skillIndex);
-          final param = BattleSkillParams();
-          final recordIndex = recorder.records.length;
-          await skillInfo.activate(this, param: param);
-          recorder.skill(
-            battleData: this,
-            activator: null,
-            skill: skillInfo,
-            fromPlayer: true,
-            uploadEligible: true,
-            param: param,
-            index: recordIndex,
-          );
+          await skillInfo.activate(this);
+          recorder.skill(battleData: this, activator: null, skill: skillInfo, fromPlayer: true, uploadEligible: true);
           await checkFinalChapterRaid2FieldAi();
         });
       },
@@ -1052,17 +1018,13 @@ class BattleData {
             ' - ${S.current.skill}: ${skill.lName.l}',
           );
           final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.custom, skillLv: skillLv);
-          final param = BattleSkillParams();
-          final recordIndex = recorder.records.length;
-          await skillInfo.activate(this, activator: actor, defaultToPlayer: isAlly, param: param);
+          await skillInfo.activate(this, activator: actor, defaultToPlayer: isAlly);
           recorder.skill(
             battleData: this,
             activator: actor,
             skill: skillInfo,
             fromPlayer: isAlly,
             uploadEligible: false,
-            param: param,
-            index: recordIndex,
           );
           await checkFinalChapterRaid2FieldAi();
         });

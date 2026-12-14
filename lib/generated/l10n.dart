@@ -1125,10 +1125,10 @@ class S {
     return Intl.message('Defeated', name: 'battle_death', desc: '', locale: localeName, args: []);
   }
 
-  /// `Defeated Fantasy Trees`
+  /// `Defeated Trees of Emptiness`
   String get battle_defeated_fantasy_trees {
     return Intl.message(
-      'Defeated Fantasy Trees',
+      'Defeated Trees of Emptiness',
       name: 'battle_defeated_fantasy_trees',
       desc: '',
       locale: localeName,

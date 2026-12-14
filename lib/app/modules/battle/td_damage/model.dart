@@ -211,10 +211,9 @@ class TdDmgSolver {
     MysticCodeData mcData,
     BattleDelegate delegate,
   ) async {
-    final battleData = BattleData();
+    final battleData = BattleData(delegate: delegate);
     final data = TdDmgResult(svtData, battleData);
     final attacker = data.originalSvtData.copy();
-    battleData.delegate = delegate;
     battleData.options
       ..random = options.random
       ..threshold = options.probabilityThreshold;

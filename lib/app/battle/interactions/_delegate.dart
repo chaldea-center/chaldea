@@ -6,8 +6,11 @@ import 'package:chaldea/utils/extension.dart';
 import '../models/battle.dart';
 
 class BattleDelegate {
+  // Selections supplied by both replay and the NP damage calculator.
   Future<int?> Function(BattleServantData? actor)? actWeight;
   Future<int?> Function(BattleServantData? actor)? skillActSelect;
+
+  // Decisions restored from saved replay queues.
   Future<int?> Function(BattleServantData? actor, List<int> tdIndex)? tdTypeChange;
   Future<BattleServantData?> Function(List<BattleServantData> targets)? ptRandom;
   Future<bool> Function(bool curResult)? canActivate;
@@ -18,12 +21,17 @@ class BattleDelegate {
   )?
   replaceMember;
 
+  // Overrides supplied by the NP damage calculator.
   int? Function(BattleServantData? actor, int baseOC, int upOC)? decideOC;
-  bool? Function(BattleServantData? actor, BaseSkill? skill)? whetherSkill;
   bool? Function(BattleServantData? actor)? whetherTd;
-
   int? Function(BattleServantData actor, BattleData battleData, NiceFunction? func, DataVals vals)? hpRatio;
   DamageNpSEDecision? Function(BattleServantData? actor, NiceFunction? func, DataVals vals)? damageNpSE;
+
+  // Optional skill activation override with no current production provider.
+  bool? Function(BattleServantData? actor, BaseSkill? skill)? whetherSkill;
+
+  // One-time opening input restored from saved replay data.
+  int? finalChapterRaidClearCount;
 }
 
 class DamageNpSEDecision {
@@ -36,7 +44,7 @@ class DamageNpSEDecision {
 class BattleReplayDelegate extends BattleDelegate {
   final BattleReplayDelegateData _data;
 
-  BattleReplayDelegate(BattleReplayDelegateData data) : _data = data.copy() {
+  BattleReplayDelegate(BattleReplayDelegateData? data) : _data = data?.copy() ?? BattleReplayDelegateData() {
     actWeight = (actor) async {
       if (_data.actWeightSelections.isEmpty) {
         return null;
@@ -110,5 +118,7 @@ class BattleReplayDelegate extends BattleDelegate {
 
       return Tuple2(onFieldSelection, backupSelection);
     };
+
+    finalChapterRaidClearCount = _data.finalChapterRaidClearCount ?? 0;
   }
 }

@@ -174,7 +174,7 @@ class BattleSkillInfoData {
     }
 
     if (curSkill.type == SkillType.active) {
-      await activator?.activateBuff(battleData, BuffAction.functionSkillBefore, skillParam: param);
+      await activator?.activateBuff(battleData, BuffAction.functionSkillBefore);
     }
 
     final targetedAlly = battleData.getTargetedAlly(activator, defaultToPlayer: defaultToPlayer);
@@ -233,7 +233,7 @@ class BattleSkillInfoData {
       );
     }
     for (final svt in wouldAffectTargets) {
-      await svt.activateBuff(battleData, BuffAction.functionSkillTargetedBefore, skillInfo: this, skillParam: param);
+      await svt.activateBuff(battleData, BuffAction.functionSkillTargetedBefore, skillInfo: this);
     }
 
     int? selectedActionIndex;
@@ -288,19 +288,14 @@ class BattleSkillInfoData {
     );
 
     if (curSkill.type == SkillType.active) {
-      await activator?.activateBuff(battleData, BuffAction.functionSkillAfter, skillParam: param);
-      await activator?.activateBuff(battleData, BuffAction.functionSkillAfterMainOnly, skillParam: param);
+      await activator?.activateBuff(battleData, BuffAction.functionSkillAfter);
+      await activator?.activateBuff(battleData, BuffAction.functionSkillAfterMainOnly);
     }
     for (final svt in wouldAffectTargets) {
       if (type == SkillInfoType.commandSpell) {
         final csId = resultFunctions.firstOrNull?.svals.firstOrNull?.CommandSpellId;
         if (csId == 1 || csId == 9) {
-          await svt.activateBuff(
-            battleData,
-            BuffAction.functionClassboardCommandSpellAfter,
-            skillInfo: this,
-            skillParam: param,
-          );
+          await svt.activateBuff(battleData, BuffAction.functionClassboardCommandSpellAfter, skillInfo: this);
         }
       }
     }
@@ -309,7 +304,6 @@ class BattleSkillInfoData {
       await svt.activateBuff(
         battleData,
         BuffAction.functionedFunction,
-        skillParam: param,
         receivedFunctionsList: svt.receivedFunctionsList,
       );
     }
