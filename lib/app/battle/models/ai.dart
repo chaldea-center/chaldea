@@ -74,7 +74,7 @@ class FieldAiManager with _AiManagerBase {
   Future<void> actWaveStartAnimation(BattleData battleData) async {
     await simpleAiAct(battleData, AiTiming.beforeWaveStartAnimation);
     if (!battleData.options.simulateAi || !battleData.isFinalChapterRaid) return;
-    final clearCount = battleData.replayDataRecord.finalChapterRaidClearCount ?? 0;
+    final clearCount = battleData.finalChapterRaidClearCount ?? 0;
     if (clearCount == 0) return;
     final skill = await battleData.loadSkill(94152200 + clearCount);
     if (skill == null) return;
