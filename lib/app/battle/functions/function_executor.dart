@@ -1182,12 +1182,12 @@ class FunctionExecutor {
     if (dataVals.TriggeredTargetHpRange != null || dataVals.TriggeredTargetHpRateRange != null) {
       targets.retainWhere((svt) {
         if (dataVals.TriggeredTargetHpRange != null &&
-            !DataVals.isSatisfyRangeText(svt.hp, ranges: dataVals.TriggeredTargetHpRange)) {
+            !DataVals.isSatisfyRangeText(svt.hp, ranges: dataVals.TriggeredTargetHpRange, forceEqual: true)) {
           return false;
         }
         final svtHpRate = (svt.hp / svt.maxHp * 1000).toInt();
         if (dataVals.TriggeredTargetHpRateRange != null &&
-            !DataVals.isSatisfyRangeText(svtHpRate, ranges: dataVals.TriggeredTargetHpRateRange)) {
+            !DataVals.isSatisfyRangeText(svtHpRate, ranges: dataVals.TriggeredTargetHpRateRange, forceEqual: true)) {
           return false;
         }
         return true;

@@ -460,37 +460,50 @@ class DataVals {
     return [...?AddIndividualtyList, ...?AddIndividualityEx];
   }
 
-  /// [TriggeredTargetHpRange], [TriggeredTargetHpRateRange]
-  /// [CheckOverChargeStageRange], [CheckBattlePointPhaseRange]
-  /// [TriggeredFieldCountRange] always force equal checks
+  static final _rangeClausePattern = RegExp(r'^(?:(<=|>=|!=|<>|==|=|<|>)\s*(\d+)|(\d+)\s*(<=|>=|<|>)?)$');
+
+  /// JP DataVals.IsSatisfyRangeCondition splits on '/' and requires all clauses to pass.
+  /// The battle callers in BattleLogicFunctionProcess.FunctionUnitCheck use inclusive bounds:
+  /// - IsSatisfyFieldCountCondition ([TriggeredFieldCountRange]) and IsSatisfyTargetHpCondition
+  ///   ([TriggeredTargetHpRange], [TriggeredTargetHpRateRange]) use IsSatisfyAboveBelowCondition with '<'.
+  /// - IsSatisfyOverChargeStageRangeCondition ([CheckOverChargeStageRange]),
+  ///   IsSatisfyBattlePointPhaseRangeCondition ([CheckBattlePointPhaseRange]), and
+  ///   IsSatisfyTargetBattlePointRateCondition ([TriggeredTargetBattlePointRateRange])
+  ///   use IsSatisfyAboveBelowCond with '<='.
+  /// Other operator spellings are Chaldea extensions. Bare numbers, '=', '==', '!=', and '<>'
+  /// use equality semantics based on the separate single comparison in `BuffScript.matchesValueCondition`.
   static bool isSatisfyRangeText(int value, {String? rangeText, List<String>? ranges, bool forceEqual = false}) {
-    if (ranges == null && rangeText != null) ranges = rangeText.split('/').map((e) => e.trim()).toList();
-    if (ranges == null || ranges.isEmpty) return true;
+    final clauses = ranges ?? rangeText?.split('/') ?? const <String>[];
+    if (clauses.length == 1 && clauses.single.isEmpty) return true;
+    for (final clause in clauses) {
+      final match = _rangeClausePattern.firstMatch(clause.trim());
+      if (match == null) return false;
+      final threshold = int.tryParse((match.group(2) ?? match.group(3))!);
+      if (threshold == null) return false;
 
-    for (final range in ranges) {
-      bool? _check(RegExp reg, bool Function(int target) compare) {
-        final m = reg.firstMatch(range);
-        if (m == null) return null;
-        assert(int.tryParse(m.group(1) ?? '') != null, '$reg: $range');
-        return compare(int.parse(m.group(1)!));
-      }
-
-      bool? result =
-          _check(RegExp(r'^<(\d+)$'), (target) => value < target || (forceEqual && value <= target)) ??
-          _check(RegExp(r'^<=(\d+)$'), (target) => value <= target) ??
-          _check(RegExp(r'^>(\d+)$'), (target) => value > target || (forceEqual && value >= target)) ??
-          _check(RegExp(r'^>=(\d+)$'), (target) => value >= target) ??
-          _check(RegExp(r'^(\d+)>$'), (target) => value < target || (forceEqual && value <= target)) ??
-          _check(RegExp(r'^(\d+)>=$'), (target) => value <= target) ??
-          _check(RegExp(r'^(\d+)<$'), (target) => value > target || (forceEqual && value >= target)) ??
-          _check(RegExp(r'^(\d+)<=$'), (target) => value >= target);
-      _check(RegExp(r'^=*(\d+)$'), (target) => value == target);
-      assert(result != null, 'Unknown compare type: $range');
-      if (result == false) return false;
+      final operator =
+          match.group(1) ??
+          switch (match.group(4)) {
+            '<' => '>',
+            '<=' => '>=',
+            '>' => '<',
+            '>=' => '<=',
+            _ => '=',
+          };
+      final matches = switch (operator) {
+        '<' => forceEqual ? value <= threshold : value < threshold,
+        '>' => forceEqual ? value >= threshold : value > threshold,
+        '<=' => value <= threshold,
+        '>=' => value >= threshold,
+        '!=' || '<>' => value != threshold,
+        _ => value == threshold,
+      };
+      if (!matches) return false;
     }
     return true;
   }
 
+  /// Formats range clauses for display. The original clauses are used for battle checks.
   static List<String> beautifyRangeTexts(List<String> ranges) {
     if (ranges.length == 1) {
       final m = RegExp(r'^(\d+)(<=|<)$').firstMatch(ranges.single);

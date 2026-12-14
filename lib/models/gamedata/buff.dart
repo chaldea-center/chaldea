@@ -153,6 +153,29 @@ class BuffScript with DataScriptBase {
   List<int>? get INDIVIDUALITIE_AND => const TraitListConverter().fromJsonNull(source["INDIVIDUALITIE_AND"]);
   List<int>? get INDIVIDUALITIE_OR => const TraitListConverter().fromJsonNull(source["INDIVIDUALITIE_OR"]);
   int? get individualityCondTargetType => toInt('individualityCondTargetType');
+
+  /// JP BuffEntity.BuffConditionIndividualityData.CompareValue defaults to at least one matching actor.
+  String get individualityTargetCount {
+    final condition = source['individualityTargetCount']?.toString();
+    return condition == null || condition.isEmpty ? '>=1' : condition;
+  }
+
+  static final _nonDigits = RegExp(r'[^0-9]');
+
+  /// Used by BuffConditionIndividualityData.CompareValue via BattleUtility.CheckValueSatisfiesCondition
+  /// and ParseConditionValue, and directly by CondBuffValueData.CompareValue in the JP client.
+  /// The entire string selects one operator and one Int32 threshold, including when it contains a slash.
+  static bool matchesValueCondition(int value, String condition) {
+    final parsed = int.tryParse(condition.replaceAll(_nonDigits, ''));
+    final threshold = parsed != null && parsed <= 0x7fffffff ? parsed : 0;
+    if (condition.contains('!=') || condition.contains('<>')) return value != threshold;
+
+    final inclusive = condition.contains('=');
+    if (condition.contains('>')) return inclusive ? value >= threshold : value > threshold;
+    if (condition.contains('<')) return inclusive ? value <= threshold : value < threshold;
+    return value == threshold;
+  }
+
   List<int>? get UpBuffRateBuffIndiv =>
       const TraitListConverter().fromJsonNull(source["UpBuffRateBuffIndiv"]); // Oberon
   int? get TargetIndiv => const TraitConverter().fromJsonNull(source["TargetIndiv"]);

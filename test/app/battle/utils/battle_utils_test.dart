@@ -947,4 +947,26 @@ void main() async {
     expect(DataVals.isSatisfyRangeText(2, ranges: ["1<=", "<=1"]), false);
     expect(DataVals.isSatisfyRangeText(1, ranges: ["0<=", "<=2"]), true);
   });
+
+  test('DataVals range checks combine clauses and handle equality operators', () {
+    expect(DataVals.isSatisfyRangeText(1, rangeText: '>=2/<=5'), isFalse);
+    expect(DataVals.isSatisfyRangeText(2, rangeText: '>=2/<=5'), isTrue);
+    expect(DataVals.isSatisfyRangeText(5, rangeText: '>=2/<=5'), isTrue);
+    expect(DataVals.isSatisfyRangeText(6, rangeText: '>=2/<=5'), isFalse);
+
+    for (final operator in ['', '=', '==']) {
+      expect(DataVals.isSatisfyRangeText(2, rangeText: '${operator}2'), isTrue);
+      expect(DataVals.isSatisfyRangeText(3, rangeText: '${operator}2'), isFalse);
+    }
+    for (final operator in ['!=', '<>']) {
+      expect(DataVals.isSatisfyRangeText(2, rangeText: '${operator}2'), isFalse);
+      expect(DataVals.isSatisfyRangeText(3, rangeText: '${operator}2'), isTrue);
+    }
+    expect(DataVals.isSatisfyRangeText(2, rangeText: '2</<5', forceEqual: true), isTrue);
+    expect(DataVals.isSatisfyRangeText(5, rangeText: '<5', forceEqual: true), isTrue);
+    expect(DataVals.isSatisfyRangeText(6, rangeText: '<5', forceEqual: true), isFalse);
+    expect(DataVals.isSatisfyRangeText(2, rangeText: ''), isTrue);
+    expect(DataVals.isSatisfyRangeText(2, ranges: ['']), isTrue);
+    expect(DataVals.isSatisfyRangeText(2, rangeText: '>=2/invalid'), isFalse);
+  });
 }

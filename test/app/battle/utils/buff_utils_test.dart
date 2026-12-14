@@ -218,6 +218,90 @@ void main() {
   });
 
   group('Buff condition state', () {
+    test('Buff value conditions use a single operator and threshold', () {
+      expect(BuffScript.matchesValueCondition(0, '<=0'), isTrue);
+      expect(BuffScript.matchesValueCondition(2, '<2'), isFalse);
+      expect(BuffScript.matchesValueCondition(2, '=2'), isTrue);
+      expect(BuffScript.matchesValueCondition(2, '<>3'), isTrue);
+      expect(BuffScript.matchesValueCondition(2, '!=2'), isFalse);
+      expect(BuffScript.matchesValueCondition(5, '>=2/<=5'), isFalse);
+      expect(BuffScript.matchesValueCondition(25, '>=2/<=5'), isTrue);
+    });
+
+    test('OR checks negative traits separately for each target', () {
+      final battle = BattleData()..niceQuest = QuestPhase();
+      final owner = _addEnemy(battle, []);
+      _addEnemy(battle, [100]);
+      _addEnemy(battle, [200]);
+      final buff = _conditionBuff({
+        'INDIVIDUALITIE_OR': [-100, -200],
+        'individualityCondTargetType': BuffConditionTargetType.ptOtherAll.value,
+      });
+
+      buff.updateActState(battle, owner);
+      expect(buff.checkAct(), isTrue);
+
+      // Both forbidden traits are now present on each target.
+      battle.niceQuest = QuestPhase(individuality: [100, 200]);
+      buff.updateActState(battle, owner);
+      expect(buff.checkAct(), isFalse);
+    });
+
+    test('field traits participate in each target check', () {
+      final battle = BattleData()..niceQuest = QuestPhase(individuality: [300]);
+      final owner = _addEnemy(battle, []);
+      _addEnemy(battle, [100]);
+      _addEnemy(battle, [200]);
+
+      for (final condition in [
+        {
+          'INDIVIDUALITIE_OR': [300],
+        },
+        {
+          'INDIVIDUALITIE_AND': [300],
+        },
+        {'INDIVIDUALITIE': 300},
+      ]) {
+        final buff = _conditionBuff({
+          ...condition,
+          'individualityCondTargetType': BuffConditionTargetType.ptOtherAll.value,
+          'individualityTargetCount': '=2',
+        });
+
+        buff.updateActState(battle, owner);
+        expect(buff.checkAct(), isTrue, reason: '$condition');
+      }
+    });
+
+    test('compares the number of actors that match the condition', () {
+      final battle = BattleData()..niceQuest = QuestPhase();
+      final owner = _addEnemy(battle, [100]);
+
+      bool matches(String? targetCount) {
+        final buff = _conditionBuff({
+          'INDIVIDUALITIE': 100,
+          'individualityCondTargetType': BuffConditionTargetType.ptOtherAll.value,
+          'individualityTargetCount': ?targetCount,
+        });
+        buff.updateActState(battle, owner);
+        return buff.checkAct();
+      }
+
+      expect(matches(null), isFalse);
+      expect(matches('<=0'), isTrue);
+      _addEnemy(battle, [200]);
+      expect(matches('<=0'), isTrue);
+      _addEnemy(battle, [100]);
+      expect(matches(null), isTrue);
+      expect(matches('<=0'), isFalse);
+      expect(matches('=1'), isTrue);
+      expect(matches('>=2'), isFalse);
+      _addEnemy(battle, [100]);
+      expect(matches('=1'), isFalse);
+      expect(matches('>=2'), isTrue);
+      expect(matches('!=2'), isFalse);
+    });
+
     for (final overrideTarget in [false, true]) {
       test('MULTI_OR accepts any matching child (overrideTarget=$overrideTarget)', () {
         for (final (_, traits, _, _, _, _) in conditionCases) {
