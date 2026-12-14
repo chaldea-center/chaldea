@@ -91,6 +91,15 @@ class BattleData {
 
   QuestPhase? niceQuest;
   bool get isFinalChapterRaid => (niceQuest?.id ?? 0) >= 4000801 && (niceQuest?.id ?? 0) <= 4000848;
+
+  static const _maxFinalChapterRaidClearCount = 7;
+
+  int? get finalChapterRaidClearCount {
+    final count = replayDataRecord.finalChapterRaidClearCount;
+    if (count == null) return null;
+    return count < 0 || count > _maxFinalChapterRaidClearCount ? 0 : count;
+  }
+
   int? get eventId => niceQuest?.war?.eventId;
   Stage? curStage;
   FieldAiManager fieldAi = FieldAiManager();
@@ -368,10 +377,14 @@ class BattleData {
 
     if (options.simulateAi && isFinalChapterRaid) {
       final clearCountOptions = {
-        for (int count = 0; count <= 7; count++) count: '${S.current.battle_defeated_fantasy_trees}  $count',
+        for (int count = 0; count <= _maxFinalChapterRaidClearCount; count++)
+          count: '${S.current.battle_defeated_fantasy_trees}  $count',
       };
-      final clearCount = replayDataRecord.finalChapterRaidClearCount ??=
-          await FuncActSetSelector.showOptions(this, clearCountOptions, showSkip: false) ?? 0;
+      final clearCount =
+          finalChapterRaidClearCount ??
+          await FuncActSetSelector.showOptions(this, clearCountOptions, showSkip: false) ??
+          0;
+      replayDataRecord.finalChapterRaidClearCount = clearCount;
       final message = FuncActSetSelector.describeSelection(clearCountOptions, clearCount);
       if (message != null) {
         battleLogger.action(message);
