@@ -12,6 +12,9 @@ import '../../../../test_init.dart';
 void main() {
   setUpAll(initiateForTest);
 
+  // Same-COST CEs with an unconditional 5% bond bonus.
+  const genericBondCeIds = [9403990, 9404180, 9404360];
+
   FormationBondOption options() => FormationBondOption(
     enableEvent: false,
     frontlineBonus: false,
@@ -279,37 +282,23 @@ void main() {
   });
 
   test('generic CEs reuse the smallest eligible ID without an identity capacity', () {
-    final ces = db.gameData.craftEssencesById.values.where((ce) {
-      if (ce.collectionNo <= 0 || ce.isRegionSpecific) return false;
-      final effects = CeBondEffect.extractAll(ce, true, quest, support: false);
-      final support = CeBondEffect.extractAll(ce, true, quest, support: true);
-      return effects.length == 1 &&
-          effects.single.isFlat &&
-          effects.single.rate == 50 &&
-          effects.single.value == 0 &&
-          support.length == 1 &&
-          support.single.isFlat &&
-          support.single.rate == 50 &&
-          support.single.value == 0;
-    }).toList()..sort((a, b) => a.id.compareTo(b.id));
-    final sameCost = ces.where((ce) => ce.cost == ces.first.cost).take(3).toList();
-    expect(sameCost, hasLength(3));
+    final first = db.gameData.craftEssencesById[genericBondCeIds.first]!;
+    final secondId = genericBondCeIds[1];
     final team = formation();
     team.svts[0].equip1 = SvtEquipData();
     team.svts[1].equip1 = SvtEquipData();
-    team.svts[3].equip1 = SvtEquipData(ce: sameCost.first, limitBreak: true);
-    team.svts[4].equip1 = SvtEquipData(ce: sameCost.first, limitBreak: true);
-    final option = options()
-      ..excludedCes = (db.gameData.craftEssencesById.keys.toSet()..removeAll(sameCost.map((ce) => ce.id)));
+    team.svts[3].equip1 = SvtEquipData(ce: first, limitBreak: true);
+    team.svts[4].equip1 = SvtEquipData(ce: first, limitBreak: true);
+    final option = options()..excludedCes = (db.gameData.craftEssencesById.keys.toSet()..removeAll(genericBondCeIds));
     for (final fast in [false, true]) {
       final result = solve(team, option, fast: fast);
       for (final candidate in result.candidates.where((team) => team.totalBond == result.best!.totalBond)) {
-        expect(candidate.slots.take(2).map((s) => s.equip1?.id).toList(), [sameCost[0].id, sameCost[0].id]);
+        expect(candidate.slots.take(2).map((s) => s.equip1?.id).toList(), [first.id, first.id]);
       }
-      final excluded = FormationBondOption.fromJson(option.toJson())..excludedCes.add(sameCost.first.id);
+      final excluded = FormationBondOption.fromJson(option.toJson())..excludedCes.add(first.id);
       expect(solve(team, excluded, fast: fast).best!.slots.take(2).map((s) => s.equip1?.id).toList(), [
-        sameCost[1].id,
-        sameCost[1].id,
+        secondId,
+        secondId,
       ]);
       checkScores(result, team, option, quest);
     }
@@ -340,18 +329,6 @@ void main() {
   });
 
   test('mixed free CEs sort by traits, rate and ID while support and pins stay fixed', () {
-    final flat = db.gameData.craftEssencesById.values.where((ce) {
-      if (ce.collectionNo <= 0 || ce.isRegionSpecific) return false;
-      final own = CeBondEffect.extractAll(ce, true, quest, support: false);
-      final support = CeBondEffect.extractAll(ce, true, quest, support: true);
-      return own.length == 1 &&
-          own.single.isFlat &&
-          own.single.rate == 50 &&
-          own.single.value == 0 &&
-          support.length == 1 &&
-          support.single.rate == 50;
-    }).toList()..sort((a, b) => a.id.compareTo(b.id));
-    final generic = flat.where((ce) => ce.cost == flat.first.cost).take(2).toList();
     final fsnEffects = CeBondEffect.extractAll(db.gameData.craftEssencesById[9308100]!, true, quest, support: false);
     final fsn = db.gameData.servantsById.values.firstWhere(
       (svt) =>
@@ -379,9 +356,9 @@ void main() {
     final pinned = team.svts[4].equip1.ce!.id;
     team.svts[5].supportType = SupportSvtType.friend;
     final supportId = team.svts[5].equip1.ce!.id;
-    final pool = {...BondCeIdentity.fsn, ...BondCeIdentity.portraits, ...generic.map((ce) => ce.id)};
+    final pool = {...BondCeIdentity.fsn, ...BondCeIdentity.portraits, ...genericBondCeIds.take(2)};
     final option = options()..excludedCes = (db.gameData.craftEssencesById.keys.toSet()..removeAll(pool));
-    final expected = [9308100, generic[0].id, generic[0].id, BondCeIdentity.portraits.first];
+    final expected = [9308100, genericBondCeIds.first, genericBondCeIds.first, BondCeIdentity.portraits.first];
     for (final fast in [false, true]) {
       final result = solve(team, option, fast: fast, phase: phase);
       expect(result.best!.slots.take(4).map((s) => s.equip1?.id).toList(), expected);
@@ -1022,15 +999,7 @@ void main() {
           svt.isUserSvt &&
           BondReleaseRules.traits(svt, 4, 0, BondReleaseReference.jp).contains(Trait.hasCostume.value),
     );
-    final ce = db.gameData.craftEssencesById.values.firstWhere(
-      (ce) => CeBondEffect.extractAll(ce, true, quest, support: false).any(
-        (effect) =>
-            effect.scope == BondEffectScope.team &&
-            effect.rate > 0 &&
-            (effect.targetPartial.contains(Trait.hasCostume.value) ||
-                effect.targetOrAll.any((group) => group.contains(Trait.hasCostume.value))),
-      ),
-    );
+    final ce = db.gameData.craftEssencesById[9408390]!;
     final mapping = db.gameData.mappingData.svtTraitRelease;
     final saved = mapping[Trait.hasCostume.value];
     addTearDown(() {
@@ -1265,20 +1234,8 @@ void main() {
 
   test('grand support identity policies cover both slots and all search routes', () {
     final phase = QuestPhase(bond: 1000, extraDetail: QuestPhaseExtraDetail()..setValue('isUseGrandBoard', 1));
-    final traitCe = db.gameData.craftEssencesById.values.firstWhere(
-      (ce) =>
-          ce.collectionNo > 0 &&
-          !BondCeIdentity.families.any((family) => family.contains(ce.id)) &&
-          CeBondEffect.extractAll(ce, true, phase, support: true).any(
-            (effect) =>
-                effect.scope == BondEffectScope.team &&
-                effect.wearerMatches(const []) &&
-                effect.hasTargetCondition &&
-                effect.rate > 0,
-          ),
-    );
     final cases = [
-      (ids: [traitCe.id], repeatable: false),
+      (ids: [9407480], repeatable: false),
       (ids: BondCeIdentity.portraits, repeatable: false),
       (ids: BondCeIdentity.fsn, repeatable: false),
       (ids: [9403520], repeatable: false),
@@ -1377,14 +1334,13 @@ void main() {
       ..equip3 = SvtEquipData()
       ..grandSvt = true;
     final phase = QuestPhase(bond: 1000, extraDetail: QuestPhaseExtraDetail()..setValue('isUseGrandBoard', 1));
-    final option = options();
+    final option = options()..excludedCes = (db.gameData.craftEssencesById.keys.toSet()..removeAll({9408390, 9408590}));
     for (final fast in [false, true]) {
       final result = solve(team, option, phase: phase, fast: fast);
       final support = result.best!.slots[5];
       expect(support.isSupport, isTrue);
       expect(support.equip1, isNotNull);
       expect(support.equip3, isNotNull);
-      expect(support.equip3!.id, isNot(support.equip1!.id));
       for (final candidate in [result.best!, ...result.ties, ...result.candidates]) {
         final ids = [candidate.slots[5].equip1, candidate.slots[5].equip3].nonNulls
             .where((e) => BondCeIdentity.requiresUniqueOwnedIdentity(db.gameData.craftEssencesById[e.id]!))

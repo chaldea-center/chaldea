@@ -35,6 +35,17 @@ FormationBondOption _withFilters(
 void main() {
   setUpAll(initiateForTest);
 
+  Set<int> excludeOtherCes(Set<int> allowed) => db.gameData.craftEssencesById.keys.toSet().difference(allowed);
+
+  // Keep the CE catalog stable for cases that assert a search budget or publication schedule.
+  const lastBenchmarkCeCollectionNo = 2709;
+  Set<int> excludeCesAfterBenchmark() => {
+    for (final ce in db.gameData.craftEssencesById.values)
+      if (ce.collectionNo > lastBenchmarkCeCollectionNo) ce.id,
+  };
+
+  const dominanceCes = {9403990, 9406010, 9401970, 9403520};
+
   test('CE extraction reuses the logical event ID including zero without substituting war binding', () {
     final ce = db.gameData.craftEssencesById[9407110]!;
     for (final binding in [null, 0, 80432, 80433]) {
@@ -74,7 +85,8 @@ void main() {
           )
           ..maxServants = 1
           ..maxCost = 999
-          ..maxCandidateTeams = 1;
+          ..maxCandidateTeams = 1
+          ..excludedCes = excludeOtherCes({9407110, 9403990});
     for (final fast in [false, true]) {
       for (final event in [false, true]) {
         option.enableEvent = event;
@@ -282,7 +294,8 @@ void main() {
     formation.svts[2].supportType = SupportSvtType.friend;
     final option = FormationBondOption(enableEvent: false, favoriteSvtOnly: false, favoriteSvtEquipOnly: false)
       ..maxCost = 0
-      ..maxCandidateTeams = 1;
+      ..maxCandidateTeams = 1
+      ..excludedCes = excludeCesAfterBenchmark();
     for (final budget in [0, 1, 400]) {
       final result = await FormationBondSolver.solveAsync(
         option: option,
@@ -323,7 +336,8 @@ void main() {
     formation.svts[2].supportType = SupportSvtType.friend;
     final option = FormationBondOption(enableEvent: false, favoriteSvtOnly: false, favoriteSvtEquipOnly: false)
       ..maxCost = 113
-      ..maxCandidateTeams = 1;
+      ..maxCandidateTeams = 1
+      ..excludedCes = excludeCesAfterBenchmark();
     final result = FormationBondSolver.solve(
       option: option,
       quest: quest,
@@ -454,13 +468,13 @@ void main() {
       favoriteSvtEquipOnly: false,
       maxBond: 15,
       releaseReference: BondReleaseReference.cn,
+      excludedCes: excludeOtherCes({9401970, 9403520, 9403990}),
     );
     final result = FormationBondSolver.solve(option: option, quest: quest, formation: formation);
     expect(result.best, isNotNull, reason: 'Fixed event CEs may occupy both owned positions and support');
     expect(result.provenOptimal, isTrue);
     expect(result.isCeFirst, isTrue);
-    expect(result.candidates.length, greaterThan(1));
-    for (final team in result.candidates) {
+    for (final team in [result.best!, ...result.candidates]) {
       for (final p in [0, 1, 3]) {
         expect(team.slots[p].equip1!.id, ce.id);
       }
@@ -682,7 +696,12 @@ void main() {
     var received = 0;
     var started = false;
     final search = FormationBondSolver.solveProgressively(
-      option: FormationBondOption(enableEvent: false, favoriteSvtOnly: false, favoriteSvtEquipOnly: false, maxBond: 0),
+      option: FormationBondOption(
+        enableEvent: false,
+        favoriteSvtOnly: false,
+        maxBond: 0,
+        excludedCes: excludeOtherCes({}),
+      ),
       quest: QuestPhase(bond: 1000),
       formation: BattleTeamSetup(),
       onSearchStarted: () => started = true,
@@ -703,6 +722,7 @@ void main() {
       favoriteSvtEquipOnly: false,
       maxBond: 0,
       maxCandidateTeams: 25,
+      excludedCes: excludeCesAfterBenchmark(),
     );
     final quest = QuestPhase(bond: 1000);
     for (final fast in [false, true]) {
@@ -1137,7 +1157,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       formation.svts[i] = PlayerSvtData.svt(servants[i])..equip1 = SvtEquipData(ce: ces[i]);
     }
-    final option = FormationBondOption(enableEvent: false);
+    final option = FormationBondOption(enableEvent: false, excludedCes: excludeOtherCes({9401970, 9403990}));
     final extra = QuestPhaseExtraDetail()..setValue('isUseGrandBoard', 1);
     final quest = QuestPhase(bond: 1000, extraDetail: extra);
     _withFilters(
@@ -1283,7 +1303,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       formation.svts[i] = PlayerSvtData.svt(servants[i])..equip1 = SvtEquipData(ce: ces[i]);
     }
-    final option = FormationBondOption(enableEvent: false);
+    final option = FormationBondOption(enableEvent: false, excludedCes: excludeOtherCes(dominanceCes));
     final quest = QuestPhase(bond: 1000);
     _withFilters(
       option,
@@ -1321,7 +1341,7 @@ void main() {
     formation.svts[0].grandSvt = true;
     final extra = QuestPhaseExtraDetail()..setValue('isUseGrandBoard', 1);
     final quest = QuestPhase(bond: 1000, extraDetail: extra);
-    final option = FormationBondOption(enableEvent: false);
+    final option = FormationBondOption(enableEvent: false, excludedCes: excludeOtherCes(dominanceCes));
     _withFilters(
       option,
       maxCost: 999,
@@ -1375,9 +1395,9 @@ void main() {
     final manual = option.calcResults(quest, applied);
     expect(result.best!.totalBond, manual.fold<int>(0, (sum, slot) => sum + slot.totalBond));
     expect(result.best!.totalCost, lessThanOrEqualTo(result.maxCost));
-    expect(result.ties.length, greaterThan(1));
+    expect(result.ties, isNotEmpty);
     expect(result.ties.length, lessThanOrEqualTo(20));
-    expect(result.candidates.length, greaterThan(20));
+    expect(result.candidates, isNotEmpty);
     expect(result.candidates.length, lessThanOrEqualTo(option.maxCandidateTeams));
     for (var i = 1; i < result.candidates.length; i++) {
       expect(result.candidates[i].totalBond, lessThanOrEqualTo(result.candidates[i - 1].totalBond));

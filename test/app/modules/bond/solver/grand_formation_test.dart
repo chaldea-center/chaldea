@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:chaldea/app/battle/models/user.dart';
 import 'package:chaldea/app/modules/bond/bond_rules.dart';
 import 'package:chaldea/app/modules/bond/formation_bond_calc.dart';
-import 'package:chaldea/app/modules/bond/solver/bond_effect.dart';
 import 'package:chaldea/app/modules/bond/solver/solver.dart';
 import 'package:chaldea/models/models.dart';
 
@@ -161,13 +160,7 @@ void main() {
         ..favorite = true
         ..grandSvt = grands.contains(svt.id);
     }
-    final ce = db.gameData.craftEssencesById.values.firstWhere((ce) {
-      if (ce.collectionNo <= 0 || BondCeIdentity.requiresUniqueOwnedIdentity(ce) || !ce.canBeGrandSvtRewardEquip) {
-        return false;
-      }
-      final effects = CeBondEffect.extractAll(ce, true, quest, support: false);
-      return effects.isNotEmpty && effects.every((e) => e.scope == BondEffectScope.team && e.isFlat && e.rate > 0);
-    });
+    final ce = db.gameData.craftEssencesById[9403990]!;
     final option = FormationBondOption(
       maxServants: 2,
       maxCost: 32,
