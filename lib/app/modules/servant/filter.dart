@@ -62,8 +62,7 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
             (svtPlan.costumes[costume.battleCharaId] ?? 0) > (svtStat.cur.costumes[costume.battleCharaId] ?? 0),
         ].any((e) => e))
           SvtPlanScope.costume,
-        // don't use cur.bondLimit < plan.bondLimit
-        if (!svtStat.isReachBondLimit) SvtPlanScope.bond,
+        if (svtStat.bond < svtPlan.bondLimit) SvtPlanScope.bond,
         if ([
           svtPlan.grail > svtStat.cur.grail,
           svtPlan.fouHp5 > svtStat.cur.fouHp5,
