@@ -1559,11 +1559,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
         children: [
           ListTile(
             dense: true,
-            leading: db.getIconImage(
-              Items.lantern?.icon ?? "https://static.atlasacademy.io/JP/Items/1000.png",
-              width: 24,
-              height: 24,
-            ),
+            leading: db.getIconImage(Items.lantern?.icon ?? AssetURL.i.items(Items.lanternId), width: 24, height: 24),
             title: Text(Items.lantern?.lName.l ?? 'カルデアの夢火'),
             trailing: Text.rich(
               TextSpan(
@@ -1598,11 +1594,34 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
             onTap: () {
               router.pushPage(
                 UserSvtFiltratedPage.collection(
-                  title: Text(Items.lantern?.lName.l ?? 'カルデアの夢火'),
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      Text(S.current.consumed),
+                      Tooltip(
+                        message: Items.lantern?.lName.l ?? 'カルデアの夢火',
+                        child: db.getIconImage(
+                          Items.lantern?.icon ?? AssetURL.i.items(Items.lanternId),
+                          width: 24,
+                          height: 24,
+                        ),
+                      ),
+                      const Text('/'),
+                      Tooltip(
+                        message: Items.greatLantern?.lName.l ?? 'カルデアの大夢火',
+                        child: db.getIconImage(
+                          Items.greatLantern?.icon ?? AssetURL.i.items(Items.greatLanternId),
+                          width: 24,
+                          height: 24,
+                        ),
+                      ),
+                    ],
+                  ),
                   userSvtCollections: report.usedLanternSvt,
                   getCollectionStatus: (collection) {
                     return [
-                      '+${collection.usedLanternCount}',
+                      '${collection.usedLanternCount} / ${collection.usedGreatLanternCount}',
                       '${collection.friendshipRank}/${collection.maxFriendshipRank}',
                     ].join('\n');
                   },
@@ -1612,11 +1631,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
           ),
           ListTile(
             dense: true,
-            leading: db.getIconImage(
-              Items.grail?.icon ?? "https://static.atlasacademy.io/JP/Items/7999.png",
-              width: 24,
-              height: 24,
-            ),
+            leading: db.getIconImage(Items.grail?.icon ?? AssetURL.i.items(Items.grailId), width: 24, height: 24),
             title: Text(Items.grail?.lName.l ?? '聖杯'),
             trailing: Text.rich(
               TextSpan(
@@ -1651,11 +1666,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
           ),
           ListTile(
             dense: true,
-            leading: db.getIconImage(
-              Items.crystal?.icon ?? "https://static.atlasacademy.io/JP/Items/6999.png",
-              width: 24,
-              height: 24,
-            ),
+            leading: db.getIconImage(Items.crystal?.icon ?? AssetURL.i.items(Items.crystalId), width: 24, height: 24),
             title: Text(Items.crystal?.lName.l ?? '伝承結晶'),
             trailing: Text.rich(
               TextSpan(
@@ -1688,7 +1699,7 @@ class _FgoAnnualReportRealPageState extends State<FgoAnnualReportRealPage> {
           ListTile(
             dense: true,
             leading: db.getIconImage(
-              Items.svtAnonymous?.icon ?? "https://static.atlasacademy.io/JP/Items/17.png",
+              Items.svtAnonymous?.icon ?? AssetURL.i.items(Items.svtAnonymousId),
               width: 24,
               height: 24,
             ),

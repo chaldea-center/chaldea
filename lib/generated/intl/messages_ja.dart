@@ -157,6 +157,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "bond": MessageLookupByLibrary.simpleMessage("絆"),
     "bond_craft": MessageLookupByLibrary.simpleMessage("絆礼装"),
     "bond_eff": MessageLookupByLibrary.simpleMessage("絆効率"),
+    "bond_lanterns": MessageLookupByLibrary.simpleMessage("夢火"),
     "bond_limit": MessageLookupByLibrary.simpleMessage("絆上限"),
     "bootstrap_page_title": MessageLookupByLibrary.simpleMessage("ガイドページ"),
     "branch_quest": MessageLookupByLibrary.simpleMessage("ブランチクエスト"),

@@ -122,10 +122,12 @@ class _ImportCSVPageState extends State<ImportCSVPage> {
                           for (final row in parsedRows) {
                             final svt = db.gameData.servantsWithDup[row.collectionNo];
                             if (svt == null) continue;
-                            db.curUser.servants[row.collectionNo] = row.mergeStatus(
-                              db.curUser.servants[row.collectionNo],
+                            final status = row.mergeStatus(db.curUser.servants[row.collectionNo], svt: svt);
+                            db.curUser.servants[row.collectionNo] = status;
+                            db.curSvtPlan[row.collectionNo] = row.mergePlan(
+                              db.curSvtPlan[row.collectionNo],
+                              minBondLimit: status.cur.bondLimit,
                             );
-                            db.curSvtPlan[row.collectionNo] = row.mergePlan(db.curSvtPlan[row.collectionNo]);
                             final coinId = svt.coin?.item.id;
                             if (coinId != null && row.coin != null) {
                               db.curUser.items[coinId] = row.coin!;

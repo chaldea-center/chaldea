@@ -340,6 +340,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "blacklist": MessageLookupByLibrary.simpleMessage("Blacklist"),
     "bond": MessageLookupByLibrary.simpleMessage("Bond"),
     "bond_all_ascensions_eligible": MessageLookupByLibrary.simpleMessage("Applies to all ascensions."),
+    "bond_at_limit": MessageLookupByLibrary.simpleMessage("At Cap"),
+    "bond_below_limit": MessageLookupByLibrary.simpleMessage("Below Cap"),
     "bond_bonus": MessageLookupByLibrary.simpleMessage("Bond Bonus"),
     "bond_clear_excess_positions": MessageLookupByLibrary.simpleMessage(
       "All settings in positions beyond this limit will be cleared (servants, support, CEs, Grand, etc.).",
@@ -353,6 +355,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "bond_fixed_grands_over_limit": MessageLookupByLibrary.simpleMessage(
       "The team exceeds the limit for fixed owned Grand Servants. Increase the limit or change the team.",
     ),
+    "bond_lanterns": MessageLookupByLibrary.simpleMessage("Lanterns"),
     "bond_limit": MessageLookupByLibrary.simpleMessage("Bond Limit"),
     "bond_max_grand_servants": MessageLookupByLibrary.simpleMessage("Max Grand Servants (excluding support)"),
     "bond_max_servants": MessageLookupByLibrary.simpleMessage("Max servants"),
@@ -628,6 +631,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "duplicated_servant": MessageLookupByLibrary.simpleMessage("Duplicated Servant"),
     "duplicated_servant_duplicated": MessageLookupByLibrary.simpleMessage("Duplicated"),
     "duplicated_servant_primary": MessageLookupByLibrary.simpleMessage("Primary"),
+    "duplicated_servant_primary_plan_hint": MessageLookupByLibrary.simpleMessage("Uses the primary copy\'s plan."),
     "edge_swipe_pop_gesture": MessageLookupByLibrary.simpleMessage("Force Enable Edge-swipe pop gesture"),
     "edit": MessageLookupByLibrary.simpleMessage("Edit"),
     "effect_scope": MessageLookupByLibrary.simpleMessage("Effect Scope"),

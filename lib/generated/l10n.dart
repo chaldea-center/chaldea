@@ -1380,6 +1380,16 @@ class S {
     );
   }
 
+  /// `At Cap`
+  String get bond_at_limit {
+    return Intl.message('At Cap', name: 'bond_at_limit', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Below Cap`
+  String get bond_below_limit {
+    return Intl.message('Below Cap', name: 'bond_below_limit', desc: '', locale: localeName, args: []);
+  }
+
   /// `Bond Bonus`
   String get bond_bonus {
     return Intl.message('Bond Bonus', name: 'bond_bonus', desc: '', locale: localeName, args: []);
@@ -1437,6 +1447,11 @@ class S {
       locale: localeName,
       args: [],
     );
+  }
+
+  /// `Lanterns`
+  String get bond_lanterns {
+    return Intl.message('Lanterns', name: 'bond_lanterns', desc: '', locale: localeName, args: []);
   }
 
   /// `Bond Limit`
@@ -2968,6 +2983,17 @@ class S {
   /// `Primary`
   String get duplicated_servant_primary {
     return Intl.message('Primary', name: 'duplicated_servant_primary', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Uses the primary copy's plan.`
+  String get duplicated_servant_primary_plan_hint {
+    return Intl.message(
+      'Uses the primary copy\'s plan.',
+      name: 'duplicated_servant_primary_plan_hint',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
   }
 
   /// `Force Enable Edge-swipe pop gesture`

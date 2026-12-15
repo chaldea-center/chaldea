@@ -145,6 +145,7 @@ class _SvtCombinePageState extends State<SvtCombinePage> with FakerRuntimeStateM
   Widget get body {
     final baseUserSvt = mstData.userSvt[options.baseUserSvtId];
     final collection = mstData.userSvtCollection[baseUserSvt?.svtId];
+    final bondLimitItemId = collection?.bondLimitUpgradeItemId;
     final svt = baseUserSvt?.dbSvt;
     Map<int, int> materialCounts = {};
     for (final userSvt in mstData.userSvt) {
@@ -418,28 +419,19 @@ class _SvtCombinePageState extends State<SvtCombinePage> with FakerRuntimeStateM
         ),
         ListTile(
           title: Text('羁绊等级上限提升'),
-          subtitle: Wrap(children: [_item(Items.lanternId, 1)]),
+          subtitle: bondLimitItemId == null ? null : Wrap(children: [_item(bondLimitItemId, 1)]),
           trailing: FilledButton(
-            onPressed:
-                collection != null &&
-                    collection.friendshipRank < kBondLvMax &&
-                    collection.friendshipRank == collection.maxFriendshipRank
+            onPressed: bondLimitItemId != null
                 ? () {
-                    if (collection.friendshipRank >= kNormalLanternBondLvMax) {
-                      SimpleConfirmDialog(
-                        title: Text('Bond Lv ${collection.friendshipRank}>=$kNormalLanternBondLvMax'),
-                        content: Text('Unlock bond limit in game!'),
-                      ).showDialog(context);
-                      return;
-                    }
-                    final lanternNum = mstData.getItemOrSvtNum(Items.lanternId);
+                    final itemName = db.gameData.items[bondLimitItemId]?.lName.l ?? bondLimitItemId.toString();
+                    final lanternNum = mstData.getItemOrSvtNum(bondLimitItemId);
                     SimpleConfirmDialog(
                       title: Text('羁绊等级上限提升'),
-                      content: Text('${Items.lantern?.lName.l} $lanternNum-1'),
+                      content: Text('$itemName $lanternNum-1'),
                       onTapOk: () {
                         runtime.runTask(() {
-                          if (lanternNum < 1) {
-                            throw SilentException('${Items.lantern?.lName.l} not enough');
+                          if (mstData.getItemOrSvtNum(bondLimitItemId) < 1) {
+                            throw SilentException('$itemName not enough');
                           }
                           return runtime.agent.servantFriendshipExceed(baseUserSvtId: baseUserSvt.id);
                         });

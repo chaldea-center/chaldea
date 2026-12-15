@@ -15,6 +15,8 @@ class PlanDataSheetConverter {
   static const _rarity = 'rarity';
   static const _svtClass = 'class';
   static const _coin = 'coin';
+  static const _bond = 'bond';
+  static const _bondValue = 'bondValue';
 
   static const _favorite = 'favorite';
   static const _ascension = 'ascension';
@@ -63,6 +65,8 @@ class PlanDataSheetConverter {
     _favorite,
     _priority,
     _coin,
+    _bond,
+    _bondValue,
     for (final k in _planHeaders) ...[k, '${k}_t'],
   ];
 
@@ -73,6 +77,8 @@ class PlanDataSheetConverter {
     _svtClass: () => S.current.svt_class,
     _priority: () => S.current.priority,
     _coin: () => S.current.servant_coin,
+    _bond: () => S.current.bond,
+    _bondValue: () => S.current.info_bond_points,
     _favorite: () => S.current.favorite,
     _ascension: () => S.current.ascension,
     _skill1: () => '${S.current.active_skill_short} 1',
@@ -161,6 +167,8 @@ class PlanDataSheetConverter {
       _coin: db.curUser.items[svt.coin?.item.id] ?? "",
       _favorite: status.cur.favorite ? 1 : 0,
       _priority: status.priority,
+      _bond: status.bond,
+      _bondValue: status.bondValue,
       ..._svtPlanToCsv(status.cur, false),
       ..._svtPlanToCsv(plan, true),
     };
@@ -178,12 +186,24 @@ class PlanDataSheetConverter {
       return int.tryParse(v);
     }
 
-    final plan = _svtPlanFromCsv(rowData, true);
-    final status = SvtStatus(cur: _svtPlanFromCsv(rowData, false), priority: _toInt(_priority) ?? 1);
-
-    final coin = _toInt(_coin);
-
-    return ParedSvtCsvRow(collectionNo: _toInt(_id)!, status: status, plan: plan, coin: coin);
+    final bond = (
+      level: _toInt(_bond),
+      value: _toInt(_bondValue),
+      currentLimit: _toInt(_bondLimit),
+      targetLimit: _toInt('${_bondLimit}_t'),
+    );
+    return ParedSvtCsvRow._(
+      bond,
+      collectionNo: _toInt(_id)!,
+      status: SvtStatus(
+        cur: _svtPlanFromCsv(rowData, false),
+        priority: _toInt(_priority) ?? 1,
+        bond: bond.level ?? 0,
+        bondValue: bond.value ?? 0,
+      ),
+      plan: _svtPlanFromCsv(rowData, true),
+      coin: _toInt(_coin),
+    );
   }
 
   List<List<String>> generateCSV(bool includeAll, bool includeFavorite) {
@@ -234,22 +254,38 @@ class ParedSvtCsvRow {
   SvtStatus status;
   SvtPlan plan;
   int? coin;
+  final ({int? level, int? value, int? currentLimit, int? targetLimit}) _bond;
 
-  ParedSvtCsvRow({required this.collectionNo, required this.status, required this.plan, this.coin});
+  ParedSvtCsvRow._(this._bond, {required this.collectionNo, required this.status, required this.plan, this.coin});
 
   // modify in-place
-  SvtStatus mergeStatus(SvtStatus? dest) {
-    if (dest == null) return SvtStatus.fromJson(status.toJson());
-    final src = status;
-    dest
-      ..priority = src.priority
-      ..cur = mergePlan(dest.cur, src.cur);
-    return dest;
+  SvtStatus mergeStatus(SvtStatus? dest, {Servant? svt}) {
+    final previousLevel = dest?.bond ?? 0;
+    final current = _mergePlan(dest?.cur, status.cur, hasBondLimit: _bond.currentLimit != null);
+    final limit = current.bondLimit;
+    // Older CSVs saved the cap alone. Preserve an existing level if it is compatible with that cap.
+    final level =
+        _bond.level ??
+        (_bond.currentLimit == null
+            ? previousLevel
+            : previousLevel.clamp(limit > kBondLvDefaultMax ? limit - 1 : 0, limit));
+    final points = _bond.value ?? (level == previousLevel ? dest?.bondValue ?? 0 : 0);
+    return (dest ?? SvtStatus())
+      ..priority = status.priority
+      ..cur = current
+      ..bond = level
+      ..bondValue = points
+      ..validateBond(svt);
   }
 
   // modify in-place
-  SvtPlan mergePlan(SvtPlan? dest, [SvtPlan? src]) {
-    src ??= plan;
+  SvtPlan mergePlan(SvtPlan? dest, {int minBondLimit = kBondLvDefaultMax}) {
+    final merged = _mergePlan(dest, plan, hasBondLimit: _bond.targetLimit != null);
+    merged.bondLimit = max(minBondLimit, merged.bondLimit);
+    return merged;
+  }
+
+  SvtPlan _mergePlan(SvtPlan? dest, SvtPlan src, {required bool hasBondLimit}) {
     if (dest == null) return SvtPlan.fromJson(src.toJson());
     dest
       ..favorite = src.favorite
@@ -263,7 +299,7 @@ class ParedSvtCsvRow {
       ..fouAtk4 = src.fouAtk4
       ..fouHp3 = src.fouHp3
       ..fouAtk3 = src.fouAtk3
-      ..bondLimit = src.bondLimit
+      ..bondLimit = hasBondLimit ? src.bondLimit : dest.bondLimit
       ..npLv = src.npLv;
     return dest;
   }

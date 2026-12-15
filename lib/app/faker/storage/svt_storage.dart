@@ -220,10 +220,7 @@ class _SvtStoragePageState extends State<SvtStoragePage> with FakerRuntimeStateM
       if (card.skillLvs.any((e) => e < 9)) UserSvtCombineType.skill,
       if (appendLvs[1] == 0 && coinNum >= 120 || (appendLvs[1] > 0 && appendLvs[1] < 9)) UserSvtCombineType.append2,
       if (appendLvs.any((lv) => lv == 0 && coinNum >= 120 || (lv > 0 && lv < 9))) UserSvtCombineType.appendAny,
-      if (collection != null &&
-          collection.friendshipRank < kBondLvMax &&
-          collection.friendshipRank == collection.maxFriendshipRank)
-        UserSvtCombineType.bondLimit,
+      if (collection?.bondLimitUpgradeItemId != null) UserSvtCombineType.bondLimit,
       if (collection != null && collection.friendshipRank < kBondLvDefaultMax) UserSvtCombineType.bondLessThan10,
       if (mstData.userSvtCommandCode[card.svtId]?.userCommandCodeIds.any((e) => e == -1) ?? true)
         UserSvtCombineType.ccUnlock,

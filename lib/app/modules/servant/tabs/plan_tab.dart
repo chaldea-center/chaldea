@@ -546,7 +546,8 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
     final theme = Theme.of(context);
 
     Widget dropdown(BondPlanField field, int value, int minLevel) {
-      final editable = (field == BondPlanField.targetLimit || !enhanceMode) && maxLevel >= max(minLevel, 1);
+      final editable =
+          (!enhanceMode || (field == BondPlanField.targetLimit && !svt.isDupSvt)) && maxLevel >= max(minLevel, 1);
       return Semantics(
         label: field.label,
         child: DropdownButton<int>(
@@ -593,20 +594,34 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
           ),
           trailingIcon: IconButton(
             icon: Icon(Icons.info_outline, color: theme.colorScheme.primary),
-            onPressed: () => LevelingCostPage(
-              title: S.current.bond_limit,
-              curLv: current.cur.bondLimit,
-              targetLv: target.bondLimit,
-              costList: {
-                for (int level = kBondLvDefaultMax; level < kBondLvMax; level++)
-                  level: LvlUpMaterial(
-                    items: [
-                      ItemAmount(amount: 1, item: level < kNormalLanternBondLvMax ? Items.lantern : Items.greatLantern),
-                    ],
-                    qp: QpCost.bondLimit(level, level + 1),
-                  ),
-              },
-            ).showDialog(context),
+            tooltip: svt.isDupSvt ? S.current.bond_lanterns : null,
+            onPressed: () {
+              if (svt.isDupSvt) {
+                SimpleConfirmDialog(
+                  title: Text(S.current.bond_lanterns),
+                  content: Text(S.current.duplicated_servant_primary_plan_hint),
+                  showCancel: false,
+                ).showDialog(context);
+                return;
+              }
+              LevelingCostPage(
+                title: S.current.bond_limit,
+                curLv: current.cur.bondLimit,
+                targetLv: target.bondLimit,
+                costList: {
+                  for (int level = kBondLvDefaultMax; level < kBondLvMax; level++)
+                    level: LvlUpMaterial(
+                      items: [
+                        ItemAmount(
+                          amount: 1,
+                          item: level < kNormalLanternBondLvMax ? Items.lantern : Items.greatLantern,
+                        ),
+                      ],
+                      qp: QpCost.bondLimit(level, level + 1),
+                    ),
+                },
+              ).showDialog(context);
+            },
           ),
         ),
         CustomTile(

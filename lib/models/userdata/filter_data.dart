@@ -237,6 +237,7 @@ class SvtFilterData with FilterDataMixin {
 
   final bondCompare = FilterGroupData<CompareOperator>(options: {CompareOperator.lessThan});
   final bondValue = FilterRadioData<int>();
+  final bondLimitState = FilterRadioData<SvtBondLimitState>();
   int customBondValue = -1;
   int? getBondValue() {
     final v = bondValue.radioValue;
@@ -289,6 +290,7 @@ class SvtFilterData with FilterDataMixin {
     miscStatus,
     // bondCompare,
     bondValue,
+    bondLimitState,
     // priority,
     region,
     obtain,
@@ -1048,9 +1050,11 @@ enum SvtPlanScope {
   active,
   append,
   costume,
-  bond,
-  misc, //fou, grail, bond
+  bondLimit,
+  misc, // fou, grail
 }
+
+enum SvtBondLimitState { atLimit, belowLimit }
 
 enum SvtStatusState {
   asc3,

@@ -51,6 +51,8 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
     if (filterData.planCompletion.options.isNotEmpty) {
       if (!svtStat.favorite) return false;
       final planCompletion = <SvtPlanScope>[
+        // The select-all marker must be neutral when every selected scope is required.
+        if (filterData.planCompletion.matchAll) SvtPlanScope.all,
         if (svtPlan.ascension > svtStat.cur.ascension) SvtPlanScope.ascension,
         if ([for (var i = 0; i < kActiveSkillNums.length; i++) svtPlan.skills[i] > svtStat.cur.skills[i]].any((e) => e))
           SvtPlanScope.active,
@@ -62,8 +64,7 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
             (svtPlan.costumes[costume.battleCharaId] ?? 0) > (svtStat.cur.costumes[costume.battleCharaId] ?? 0),
         ].any((e) => e))
           SvtPlanScope.costume,
-        // don't use cur.bondLimit < plan.bondLimit
-        if (!svtStat.isReachBondLimit) SvtPlanScope.bond,
+        if (svtStat.cur.bondLimit < svtPlan.bondLimit) SvtPlanScope.bondLimit,
         if ([
           svtPlan.grail > svtStat.cur.grail,
           svtPlan.fouHp5 > svtStat.cur.fouHp5,
@@ -110,6 +111,11 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
       if (filterData.bondCompare.options.every((c) => !c.test(bond, comparedBond!))) {
         return false;
       }
+    }
+    if (filterData.bondLimitState.isNotEmpty) {
+      if (!svtStat.favorite) return false;
+      final state = svtStat.isReachBondLimit ? SvtBondLimitState.atLimit : SvtBondLimitState.belowLimit;
+      if (!filterData.bondLimitState.matchOne(state)) return false;
     }
 
     // class name
@@ -473,6 +479,19 @@ class _ServantFilterPageState extends FilterPageState<SvtFilterData, ServantFilt
                   }
                 },
               ),
+              FilterGroup<SvtBondLimitState>(
+                combined: true,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(36, 36),
+                innerPadding: const .symmetric(horizontal: 8),
+                options: SvtBondLimitState.values,
+                values: filterData.bondLimitState,
+                optionBuilder: (v) => Text(switch (v) {
+                  .atLimit => S.current.bond_at_limit,
+                  .belowLimit => S.current.bond_below_limit,
+                }),
+                onFilterChanged: (_, _) => update(),
+              ),
               FilterGroup<int>(
                 padding: EdgeInsets.zero,
                 title: Text(S.current.bond_bonus, style: textStyle),
@@ -528,7 +547,7 @@ class _ServantFilterPageState extends FilterPageState<SvtFilterData, ServantFilt
                   SvtPlanScope.active => S.current.active_skill_short,
                   SvtPlanScope.append => S.current.append_skill_short,
                   SvtPlanScope.costume => S.current.costume,
-                  SvtPlanScope.bond => S.current.bond,
+                  SvtPlanScope.bondLimit => S.current.bond_lanterns,
                   SvtPlanScope.misc => S.current.general_others,
                 });
               },
