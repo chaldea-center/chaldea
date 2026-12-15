@@ -18,9 +18,12 @@ import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
 import '../battle/formation/team.dart';
+import '../quest/breakdown/quest_phase.dart';
 import '../quest/breakdown/restriction.dart';
+import 'bond_quest_picker.dart';
 import 'bond_rules.dart';
 import 'formation_bond_calc.dart';
+import 'local_team_export.dart';
 import 'solver/results.dart';
 import 'solver/solver.dart';
 
@@ -143,12 +146,28 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
 
   @override
   void dispose() {
+    QuestPhaseWidget.removePhaseSelectCallback(_onQuestPhasePickedFromBrowse);
     _runtime.stopSearch();
     _runtime.resultRevision.dispose();
     _tabController.dispose();
     if (_runtime.restored) saveData();
     if (_runtime.userBacked) unawaited(db.saveUserData());
     super.dispose();
+  }
+
+  void _onQuestPhasePickedFromBrowse(QuestPhase picked) {
+    QuestPhaseWidget.removePhaseSelectCallback(_onQuestPhasePickedFromBrowse);
+    if (!mounted) return;
+    updateSharedInput(() {
+      questEntity = picked;
+      option.quest = BattleQuestInfo.quest(picked);
+      option.maxGrandServants = null;
+    });
+  }
+
+  void _browseQuestFromEvents() {
+    QuestPhaseWidget.addPhaseSelectCallback(_onQuestPhasePickedFromBrowse);
+    router.push(url: Routes.events, detail: true);
   }
 
   /// Persist runtime formation/quest into the option supplied to this page.
@@ -432,237 +451,268 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
         eventCampaignToggles.add((event, campaign, enabled));
       }
     }
-    final inputContent = ListView(
-      padding: const EdgeInsets.fromLTRB(4, 6, 4, 12),
-      children: [
-        TileGroup(
-          header: '${S.current.quest} / ${S.current.bond}',
-          footer: option.releaseReference == BondReleaseReference.questClosedAt
-              ? S.current.bond_release_quest_closed_hint
-              : null,
+    final totalManualBond = Maths.sum(results.map((e) => e.totalBond));
+    final standardCost = ConstData.userLevel[ConstData.maxUserLevel]?.maxCost ?? 0;
+    final effectiveMaxCost = option.maxCost ?? standardCost;
+    final overCost = effectiveMaxCost > 0 && formation.totalCost > effectiveMaxCost;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final inputContent = LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontalPad = max(4.0, (constraints.maxWidth - 720) / 2);
+        return ListView(
+          padding: EdgeInsets.fromLTRB(horizontalPad, 6, horizontalPad, 16),
           children: [
-            _BondQuestPicker(
-              info: option.quest,
-              quest: quest,
-              onChanged: (v) => updateSharedInput(() {
-                questEntity = v;
-                option.quest = v == null ? null : BattleQuestInfo.quest(v);
-                option.maxGrandServants = null;
-              }),
-            ),
-            ListTile(
-              dense: true,
-              title: Text(
-                '${S.current.time}(${S.current.servant}/${S.current.craft_essence_short}/${S.current.costume})',
-              ),
-              trailing: DropdownButton<BondReleaseReference>(
-                value: option.releaseReference,
-                underline: const SizedBox.shrink(),
-                items: [
-                  for (final reference in BondReleaseReference.values)
-                    DropdownMenuItem(
-                      value: reference,
-                      enabled: reference != BondReleaseReference.questClosedAt || dateEnabled,
-                      child: Text(
-                        reference == BondReleaseReference.questClosedAt
-                            ? (dateEnabled
-                                  ? Region.jp.getDateTimeByOffset(quest!.closedAt).toString().substring(0, 10)
-                                  : S.current.date)
-                            : reference.region.localName,
-                        style: reference == BondReleaseReference.questClosedAt && !dateEnabled
-                            ? TextStyle(color: Theme.of(context).disabledColor)
-                            : null,
-                      ),
-                    ),
-                ],
-                onChanged: (reference) {
-                  if (reference != null) updateSharedInput(() => option.releaseReference = reference);
-                },
-              ),
-            ),
-          ],
-        ),
-        TileGroup(
-          header: S.current.team,
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-          children: [
-            TeamSetupCard(
-              formation: formation,
-              quest: quest,
-              playerRegion: Region.jp,
-              playerSvtSource: option.favoriteSvtOnly
-                  ? PreferPlayerSvtDataSource.current
-                  : PreferPlayerSvtDataSource.none,
-              svtInfoBuilder: (_) => null,
-              ceInfoBuilder: (_, _) => null,
-              onChanged: () => updateSharedInput(() {}),
-            ),
-            Center(
-              child: Wrap(
-                crossAxisAlignment: .center,
-                children: [
-                  Text('${S.current.clear}  '),
-                  TextButton(style: kTextButtonDenseStyle, onPressed: clearSvtInfo, child: Text(S.current.servant)),
-                  TextButton(
-                    style: kTextButtonDenseStyle,
-                    onPressed: clearCeInfo,
-                    child: Text(S.current.craft_essence_short),
+            TileGroup(
+              header: '${S.current.quest} / ${S.current.bond}',
+              footer: option.releaseReference == BondReleaseReference.questClosedAt
+                  ? S.current.bond_release_quest_closed_hint
+                  : null,
+              children: [
+                BondQuestCard(
+                  info: option.quest,
+                  quest: quest,
+                  teapotTimes: option.teapotTimes,
+                  onBrowseFromEvents: _browseQuestFromEvents,
+                  onChanged: (v) => updateSharedInput(() {
+                    questEntity = v;
+                    option.quest = BattleQuestInfo.quest(v);
+                    option.maxGrandServants = null;
+                  }),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  dense: true,
+                  title: Text(
+                    '${S.current.time} (${S.current.servant}/${S.current.craft_essence_short}/${S.current.costume})',
                   ),
-                ],
-              ),
+                  trailing: DropdownButton<BondReleaseReference>(
+                    value: option.releaseReference,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      for (final reference in BondReleaseReference.values)
+                        DropdownMenuItem(
+                          value: reference,
+                          enabled: reference != BondReleaseReference.questClosedAt || dateEnabled,
+                          child: Text(
+                            reference == BondReleaseReference.questClosedAt
+                                ? (dateEnabled
+                                      ? Region.jp.getDateTimeByOffset(quest!.closedAt).toString().substring(0, 10)
+                                      : S.current.date)
+                                : reference.region.localName,
+                            style: reference == BondReleaseReference.questClosedAt && !dateEnabled
+                                ? TextStyle(color: theme.disabledColor)
+                                : null,
+                          ),
+                        ),
+                    ],
+                    onChanged: (reference) {
+                      if (reference != null) updateSharedInput(() => option.releaseReference = reference);
+                    },
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        TileGroup(
-          header: '${S.current.general_custom} / ${S.current.bond} 15 / ${S.current.bond_limit}',
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: [
-                  for (final index in range(option.svtBonus.length))
-                    Expanded(child: Center(child: buildExtraBonus(index))),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: [
-                  for (final index in range(results.length))
-                    Expanded(child: Center(child: buildResult(index, results[index]))),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text.rich(
-                TextSpan(
-                  text: '${S.current.total} ',
+            TileGroup(
+              header: S.current.team,
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+              children: [
+                TeamSetupCard(
+                  formation: formation,
+                  quest: quest,
+                  playerRegion: Region.jp,
+                  playerSvtSource: option.favoriteSvtOnly
+                      ? PreferPlayerSvtDataSource.current
+                      : PreferPlayerSvtDataSource.none,
+                  svtInfoBuilder: (_) => null,
+                  ceInfoBuilder: (_, _) => null,
+                  onChanged: () => updateSharedInput(() {}),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
                   children: [
-                    TextSpan(
-                      text: Maths.sum(results.map((e) => e.totalBond)).toString(),
-                      style: TextStyle(color: Theme.of(context).colorScheme.secondary),
+                    TextButton.icon(
+                      style: kTextButtonDenseStyle,
+                      onPressed: formation.svts.every((s) => s.isEmpty)
+                          ? null
+                          : () {
+                              final saved = formation.toFormationData();
+                              final defaultName = quest == null
+                                  ? '${S.current.bond} ${totalManualBond.formatSep()}'
+                                  : '${quest.lDispName} · ${S.current.bond} ${totalManualBond.formatSep()}';
+                              exportBondTeamToLocal(
+                                context: context,
+                                formation: saved,
+                                quest: quest,
+                                defaultName: defaultName,
+                              );
+                            },
+                      icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+                      label: Text(S.current.bond_export_local_team),
                     ),
-                    const TextSpan(text: '  COST '),
-                    TextSpan(
-                      text: formation.totalCost.toString(),
-                      style: TextStyle(color: Theme.of(context).colorScheme.secondary),
+                    TextButton(
+                      style: kTextButtonDenseStyle,
+                      onPressed: clearSvtInfo,
+                      child: Text('${S.current.clear} ${S.current.servant}'),
+                    ),
+                    TextButton(
+                      style: kTextButtonDenseStyle,
+                      onPressed: clearCeInfo,
+                      child: Text('${S.current.clear} ${S.current.craft_essence_short}'),
                     ),
                   ],
                 ),
-                textAlign: TextAlign.center,
-              ),
+              ],
             ),
-          ],
-        ),
-        TileGroup(
-          header: '${S.current.bond_bonus} ${S.current.settings_tab_name}',
-          children: [
-            SimpleAccordion(
-              headerBuilder: (context, expanded) => ListTile(
-                dense: true,
-                title: Text(S.current.event),
-                subtitle: Text(
-                  '${(option.enableEvent ? 1 : 0) + eventCampaignToggles.where((entry) => entry.$3).length}'
-                  '/${eventCampaignToggles.length + 1}',
-                ),
-              ),
-              contentBuilder: (context) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SwitchListTile.adaptive(
-                    dense: true,
-                    title: Text(S.current.event_skill),
-                    subtitle: eventSkillIds.isEmpty
-                        ? null
-                        : Text('${db.gameData.events[eventId]?.lShortName.l ?? eventId}'),
-                    value: option.enableEvent,
-                    onChanged: (v) => updateSharedInput(() => option.enableEvent = v),
-                  ),
-                  if (eventSkillIds.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          for (final skillId in eventSkillIds)
-                            Text.rich(
-                              SharedBuilder.textButtonSpan(
-                                context: context,
-                                text: db.gameData.baseSkills[skillId]?.lName.l ?? skillId.toString(),
-                                onTap: () => router.push(url: Routes.skillI(skillId)),
-                              ),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                        ],
+            TileGroup(
+              header: '${S.current.general_custom} / ${S.current.bond} 15 / ${S.current.bond_limit}',
+              children: [
+                _buildBonusAndPreviewTable(context, results),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.favorite, size: 16, color: colors.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${S.current.total} ${totalManualBond.formatSep()}',
+                        style: theme.textTheme.titleSmall?.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
                       ),
+                      const SizedBox(width: 20),
+                      Text(
+                        'COST ${formation.totalCost}/$effectiveMaxCost',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: overCost ? colors.error : colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            TileGroup(
+              header: '${S.current.bond_bonus} ${S.current.settings_tab_name}',
+              children: [
+                SimpleAccordion(
+                  headerBuilder: (context, expanded) => ListTile(
+                    dense: true,
+                    title: Text(S.current.event),
+                    subtitle: Text(
+                      '${(option.enableEvent ? 1 : 0) + eventCampaignToggles.where((entry) => entry.$3).length}'
+                      '/${eventCampaignToggles.length + 1}',
                     ),
-                  for (final (event, campaign, enabled) in eventCampaignToggles)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: SwitchListTile.adaptive(
-                            dense: true,
-                            title: Text(event.lShortName.l),
-                            subtitle: Text(
-                              '${S.current.bond} ${campaign.calcType.operatorText}${campaign.value.format(percent: true, base: 10)}'
-                              '\n${strTime(event.startedAt)}~${strTime(event.endedAt)}',
-                            ),
-                            value: enabled,
-                            onChanged: (v) =>
-                                updateSharedInput(() => (option.campaigns[event.id] ??= {})[campaign.idx] = v),
+                  ),
+                  contentBuilder: (context) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SwitchListTile.adaptive(
+                        dense: true,
+                        title: Text(S.current.event_skill),
+                        subtitle: eventSkillIds.isEmpty
+                            ? null
+                            : Text('${db.gameData.events[eventId]?.lShortName.l ?? eventId}'),
+                        value: option.enableEvent,
+                        onChanged: (v) => updateSharedInput(() => option.enableEvent = v),
+                      ),
+                      if (eventSkillIds.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              for (final skillId in eventSkillIds)
+                                Text.rich(
+                                  SharedBuilder.textButtonSpan(
+                                    context: context,
+                                    text: db.gameData.baseSkills[skillId]?.lName.l ?? skillId.toString(),
+                                    onTap: () => router.push(url: Routes.skillI(skillId)),
+                                  ),
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                            ],
                           ),
                         ),
-                        IconButton(
-                          onPressed: event.routeTo,
-                          icon: Icon(DirectionalIcons.keyboard_arrow_forward(context)),
+                      for (final (event, campaign, enabled) in eventCampaignToggles)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: SwitchListTile.adaptive(
+                                dense: true,
+                                title: Text(event.lShortName.l),
+                                subtitle: Text(
+                                  '${S.current.bond} ${campaign.calcType.operatorText}${campaign.value.format(percent: true, base: 10)}'
+                                  '\n${strTime(event.startedAt)}~${strTime(event.endedAt)}',
+                                ),
+                                value: enabled,
+                                onChanged: (v) =>
+                                    updateSharedInput(() => (option.campaigns[event.id] ??= {})[campaign.idx] = v),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: event.routeTo,
+                              icon: Icon(DirectionalIcons.keyboard_arrow_forward(context)),
+                            ),
+                          ],
                         ),
-                      ],
+                    ],
+                  ),
+                ),
+                ListTile(
+                  dense: true,
+                  leading: Item.iconBuilder(
+                    context: context,
+                    item: null,
+                    itemId: Items.teapotId,
+                    width: 28,
+                    jumpToDetail: false,
+                  ),
+                  title: Text(Transl.itemNames('星見のティーポット').l),
+                  trailing: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    style: ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 10)),
                     ),
-                ],
-              ),
+                    segments: const [
+                      ButtonSegment<int>(value: 1, label: Text('×1')),
+                      ButtonSegment<int>(value: 2, label: Text('×2')),
+                      ButtonSegment<int>(value: 3, label: Text('×3')),
+                    ],
+                    selected: {option.teapotTimes},
+                    onSelectionChanged: (values) {
+                      final v = values.firstOrNull;
+                      if (v == null || v == option.teapotTimes) return;
+                      setState(() => option.teapotTimes = v);
+                      if (_runtime.userBacked) db.notifyUserdata();
+                    },
+                  ),
+                ),
+                SwitchListTile.adaptive(
+                  dense: true,
+                  value: option.frontlineBonus,
+                  title: Text('${S.current.bond_bonus}: ${S.current.team_starting_member}'),
+                  subtitle: Text(
+                    '${Transl.funcTargetType(FuncTargetType.self).l}+20%; '
+                    '[${S.current.support_servant_short}] ${Transl.funcTargetType(FuncTargetType.ptFull).l} +4%',
+                  ),
+                  onChanged: (v) => updateSharedInput(() => option.frontlineBonus = v),
+                ),
+              ],
             ),
-            ListTile(
-              dense: true,
-              leading: Item.iconBuilder(
-                context: context,
-                item: null,
-                itemId: Items.teapotId,
-                width: 28,
-                jumpToDetail: false,
-              ),
-              title: Text(Transl.itemNames('星見のティーポット').l),
-              trailing: DropdownButton<int>(
-                value: option.teapotTimes,
-                items: [
-                  for (final times in [1, 2, 3])
-                    DropdownMenuItem(value: times, child: Text(times == 1 ? '--' : '×$times')),
-                ],
-                onChanged: (v) {
-                  setState(() {
-                    if (v != null) option.teapotTimes = v;
-                  });
-                  if (_runtime.userBacked) db.notifyUserdata();
-                },
-              ),
-            ),
-            SwitchListTile.adaptive(
-              dense: true,
-              value: option.frontlineBonus,
-              title: Text('${S.current.bond_bonus}: ${S.current.team_starting_member}'),
-              subtitle: Text(
-                '${Transl.funcTargetType(FuncTargetType.self).l}+20%; '
-                '[${S.current.support_servant_short}] ${Transl.funcTargetType(FuncTargetType.ptFull).l} +4%',
-              ),
-              onChanged: (v) => updateSharedInput(() => option.frontlineBonus = v),
-            ),
+            ..._solverSection(),
           ],
-        ),
-        ..._solverSection(),
-      ],
+        );
+      },
     );
     return Scaffold(
       appBar: AppBar(
@@ -738,27 +788,46 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
   List<Widget> _solverSection() {
     final grandRules = BondGrandRules.forQuest(questEntity);
     final standardCost = ConstData.userLevel[ConstData.maxUserLevel]?.maxCost ?? 0;
+    final effectiveCost = option.maxCost ?? standardCost;
+    final colors = Theme.of(context).colorScheme;
+    final summaryChips = <String>[
+      'COST ≤ $effectiveCost',
+      '${option.maxServants.clamp(1, 6)} ${S.current.servant}',
+      if (grandRules != null) '${S.current.grand_servant} ≤ ${grandRules.ownedLimit(option.maxGrandServants)}',
+      if (option.favoriteSvtOnly) '${S.current.favorite} ${S.current.servant}',
+      if (option.favoriteSvtEquipOnly) '${S.current.favorite} ${S.current.craft_essence_short}',
+      if (option.excludedSvts.isNotEmpty || option.excludedCes.isNotEmpty)
+        '${S.current.exclude} ${option.excludedSvts.length + option.excludedCes.length}',
+    ];
     return [
-      Card(
-        color: Theme.of(context).colorScheme.secondaryContainer,
-        margin: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-        child: ListTile(
-          dense: true,
-          leading: Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.onSecondaryContainer),
-          title: Text(S.current.drop_calc_solve),
-          subtitle: const Text('Limits and filters'),
-        ),
-      ),
       TileGroup(
-        header: S.current.settings_general,
+        header: '${S.current.drop_calc_solve} · ${S.current.settings_general}',
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final chip in summaryChips)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(chip, style: Theme.of(context).textTheme.labelSmall),
+                  ),
+              ],
+            ),
+          ),
           ListTile(
             dense: true,
             title: const Text('COST'),
             subtitle: Text('${Region.jp.localName} COST ${ConstData.maxUserCost} (Lv.${ConstData.maxUserLevel})'),
             trailing: TextButton(
               onPressed: () => _editNumber(
-                title: 'Max COST',
+                title: 'COST',
                 initial: option.maxCost ?? standardCost,
                 update: (v) => option.maxCost = v == 0 ? null : v,
                 hintText: '0 = ${S.current.general_default}',
@@ -775,6 +844,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
             title: Text(S.current.bond_max_servants),
             trailing: DropdownButton<int>(
               value: option.maxServants.clamp(1, 6),
+              underline: const SizedBox.shrink(),
               items: [for (var n = 1; n <= 6; n++) DropdownMenuItem(value: n, child: Text('$n'))],
               onChanged: (n) {
                 if (n != null) updateSharedInput(() => option.maxServants = n);
@@ -787,6 +857,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
               title: Text(S.current.bond_max_grand_servants),
               trailing: DropdownButton<int>(
                 value: grandRules.ownedLimit(option.maxGrandServants),
+                underline: const SizedBox.shrink(),
                 items: [
                   for (var count = 0; count <= grandRules.maxOwned; count++)
                     DropdownMenuItem(value: count, child: Text('$count')),
@@ -796,24 +867,19 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
                 },
               ),
             ),
-          // ListTile(
-          //   dense: true,
-          //   title: const Text('Max teams kept'),
-          //   trailing: Row(
-          //     mainAxisSize: MainAxisSize.min,
-          //     children: [
-          //       Text('${option.maxCandidateTeams}'),
-          //       const SizedBox(width: 4),
-          //       const Icon(Icons.chevron_right, size: 20),
-          //     ],
-          //   ),
-          //   onTap: () => InputCancelOkDialog.number(
-          //     title: 'Candidate teams (1–200)',
-          //     initValue: option.maxCandidateTeams,
-          //     validate: (v) => v >= 1 && v <= 200,
-          //     onSubmit: (v) => updateSharedInput(() => option.maxCandidateTeams = v),
-          //   ).showDialog(context),
-          // ),
+          ListTile(
+            dense: true,
+            title: Text(S.current.bond_max_candidates),
+            trailing: TextButton(
+              onPressed: () => InputCancelOkDialog.number(
+                title: '${S.current.bond_max_candidates} (1–200)',
+                initValue: option.maxCandidateTeams,
+                validate: (v) => v >= 1 && v <= 200,
+                onSubmit: (v) => updateSharedInput(() => option.maxCandidateTeams = v),
+              ).showDialog(context),
+              child: Text('${option.maxCandidateTeams}'),
+            ),
+          ),
         ],
       ),
       TileGroup(
@@ -898,61 +964,117 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
     ];
   }
 
-  Widget buildExtraBonus(int index) {
-    final deckSvt = formation.svts.getOrNull(index);
-    if (deckSvt == null || deckSvt.svt == null || deckSvt.supportType.isSupport) return const SizedBox.shrink();
-    final detail = option.svtBonus[index];
+  Widget _buildBonusAndPreviewTable(BuildContext context, List<SvtBondBonusResult> results) {
+    final labelStyle = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    const labelWidth = 62.0;
 
-    Widget _textButton(String text, VoidCallback onTap) {
-      Widget child = InkWell(
+    Widget row(String label, List<Widget> cells) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            SizedBox(
+              width: labelWidth,
+              child: Text(label, style: labelStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            for (final cell in cells) Expanded(child: Center(child: cell)),
+          ],
+        ),
+      );
+    }
+
+    Widget slotButton(String text, VoidCallback onTap) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(4),
         onTap: onTap,
         child: Container(
-          constraints: BoxConstraints(minHeight: 18),
-          padding: EdgeInsets.symmetric(vertical: 2),
+          constraints: const BoxConstraints(minHeight: 22),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: AutoSizeText(
             text,
             maxLines: 1,
-            minFontSize: 2,
-            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+            minFontSize: 8,
+            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 12),
           ),
         ),
       );
-      return child;
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _textButton('+${detail.addValue}', () {
-          InputCancelOkDialog.number(
-            title: 'Bond Add Value',
-            autofocus: true,
-            initValue: detail.addValue,
-            validate: (v) => v >= 0,
-            onSubmit: (value) => updateSharedInput(() => detail.addValue = value),
-          ).showDialog(context);
-        }),
-        _textButton('+${detail.addRate.format(percent: true, base: 10)}', () {
-          InputCancelOkDialog(
-            title: 'Bond Add Percent(%)',
-            autofocus: true,
-            initValue: (detail.addValue / 10).format(),
-            validate: (s) => (double.parse(s) * 10).toInt() >= 0,
-            onSubmit: (s) => updateSharedInput(() => detail.addRate = (double.parse(s) * 10).toInt()),
-          ).showDialog(context);
-        }),
-        Checkbox(
-          visualDensity: VisualDensity.compact,
-          value: detail.isBond15,
-          onChanged: (v) => updateSharedInput(() => detail.isBond15 = v!),
-        ),
-        Checkbox(
-          visualDensity: VisualDensity.compact,
-          value: detail.isBondReachLimit,
-          onChanged: (v) => updateSharedInput(() => detail.isBondReachLimit = v!),
-        ),
-      ],
+    final slotCount = option.svtBonus.length;
+    bool isOwnedFixed(int index) {
+      final deck = formation.svts.getOrNull(index);
+      return deck != null && deck.svt != null && !deck.supportType.isSupport;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          row('#', [for (var i = 0; i < slotCount; i++) Text('#${i + 1}', style: labelStyle)]),
+          row(S.current.bond_fixed_value, [
+            for (var i = 0; i < slotCount; i++)
+              if (!isOwnedFixed(i))
+                Text('–', style: labelStyle)
+              else
+                slotButton('+${option.svtBonus[i].addValue}', () {
+                  InputCancelOkDialog.number(
+                    title: S.current.bond_fixed_value,
+                    autofocus: true,
+                    initValue: option.svtBonus[i].addValue,
+                    validate: (v) => v >= 0,
+                    onSubmit: (value) => updateSharedInput(() => option.svtBonus[i].addValue = value),
+                  ).showDialog(context);
+                }),
+          ]),
+          row(S.current.bond_percent_rate, [
+            for (var i = 0; i < slotCount; i++)
+              if (!isOwnedFixed(i))
+                Text('–', style: labelStyle)
+              else
+                slotButton('+${option.svtBonus[i].addRate.format(percent: true, base: 10)}', () {
+                  InputCancelOkDialog(
+                    title: S.current.bond_percent_rate,
+                    autofocus: true,
+                    initValue: (option.svtBonus[i].addRate / 10).format(),
+                    validate: (s) {
+                      final parsed = double.tryParse(s);
+                      return parsed != null && (parsed * 10).round() >= 0;
+                    },
+                    onSubmit: (s) =>
+                        updateSharedInput(() => option.svtBonus[i].addRate = (double.parse(s) * 10).round()),
+                  ).showDialog(context);
+                }),
+          ]),
+          row('${S.current.bond} 15', [
+            for (var i = 0; i < slotCount; i++)
+              if (!isOwnedFixed(i))
+                Text('–', style: labelStyle)
+              else
+                Checkbox(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  value: option.svtBonus[i].isBond15,
+                  onChanged: (v) => updateSharedInput(() => option.svtBonus[i].isBond15 = v ?? false),
+                ),
+          ]),
+          row(S.current.bond_limit, [
+            for (var i = 0; i < slotCount; i++)
+              if (!isOwnedFixed(i))
+                Text('–', style: labelStyle)
+              else
+                Checkbox(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  value: option.svtBonus[i].isBondReachLimit,
+                  onChanged: (v) => updateSharedInput(() => option.svtBonus[i].isBondReachLimit = v ?? false),
+                ),
+          ]),
+          const Divider(height: 12),
+          row(S.current.bond, [for (var i = 0; i < results.length; i++) buildResult(i, results[i])]),
+        ],
+      ),
     );
   }
 
@@ -1012,87 +1134,6 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [_row('+${totalBond - result.baseValue}', 0.9), _row(totalBond.toString())],
-    );
-  }
-}
-
-/// Quest (id + phase) picker for the combined team and solver page.
-///
-/// Resolves the chosen quest phase from local game data first and falls back to
-/// the network; reports the resolved phase through [onChanged] (null on failure).
-class _BondQuestPicker extends StatelessWidget {
-  final BattleQuestInfo? info;
-  final QuestPhase? quest;
-  final ValueChanged<QuestPhase?> onChanged;
-
-  const _BondQuestPicker({required this.info, required this.quest, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final quest = this.quest ?? db.gameData.getQuestPhase(info?.id ?? 0, info?.phase);
-    final metadata = quest ?? db.gameData.quests[info?.id];
-    final bond = quest?.bond ?? db.gameData.questPhaseDetails[(info?.id ?? 0) * 100 + (info?.phase ?? 1)]?.bond;
-    return ListTile(
-      dense: true,
-      title: Text('${S.current.quest} ID'),
-      subtitle: Text('${metadata?.lNameWithChapter ?? '—'}\n${S.current.base_bond}: ${bond ?? '—'}'),
-      onTap: metadata?.routeTo,
-      trailing: TextButton(
-        onPressed: () {
-          InputCancelOkDialog.number(
-            title: '${S.current.quest} ID',
-            initValue: info?.id ?? quest?.id,
-            validate: (v) => v > 0,
-            onSubmit: (v) async {
-              final _quest = db.gameData.quests[v] ?? await showEasyLoading(() => AtlasApi.quest(v));
-              if (!context.mounted) return;
-              if (_quest == null) {
-                EasyLoading.showError(S.current.not_found);
-                return;
-              }
-              int? phase;
-              if (_quest.phases.length == 1) {
-                phase = _quest.phases.single;
-              } else {
-                phase = await router.showDialog<int>(
-                  builder: (context) => SimpleDialog(
-                    title: Text(S.current.quest_phase),
-                    children: [
-                      for (final phase in _quest.phases)
-                        ListTile(
-                          enabled: !_quest.phasesNoBattle.contains(phase),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                          onTap: () => Navigator.pop(context, phase),
-                          title: Text('${S.current.quest_phase} $phase'),
-                        ),
-                    ],
-                  ),
-                );
-              }
-              if (phase == null || !_quest.phases.contains(phase)) return;
-
-              final questPhase =
-                  db.gameData.getQuestPhase(_quest.id, phase) ??
-                  await showEasyLoading(() => AtlasApi.questPhase(_quest.id, phase!));
-              if (!context.mounted) return;
-              if (questPhase == null) {
-                EasyLoading.showError(S.current.not_found);
-                return;
-              }
-              onChanged(questPhase);
-            },
-          ).showDialog(context);
-        },
-        child: Text(
-          quest == null
-              ? info == null
-                    ? '0'
-                    : '${info!.id}/${info!.phase}'
-              : quest.phases.length > 1
-              ? '${quest.id}/${quest.phase}'
-              : '${quest.id}',
-        ),
-      ),
     );
   }
 }
