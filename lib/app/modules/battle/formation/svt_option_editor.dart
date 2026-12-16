@@ -768,12 +768,56 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
     classStatTypes.remove(0);
     classStatTypes.sort();
 
+    final data = playerSvtData.classBoardData;
+    void updateBoards({required bool fill}) {
+      setState(() {
+        data.classBoardSquares.clear();
+        if (!fill || playerSvtData.grandSvt) {
+          data.grandClassBoardSquares.clear();
+          data.classStatistics.clear();
+        }
+        if (fill) {
+          if (baseClassBoard != null) {
+            data.classBoardSquares.addAll(ClassBoardPlan.full(baseClassBoard).enhancedSquares);
+          }
+          if (grandBoard != null && playerSvtData.grandSvt) {
+            data.grandClassBoardSquares.addAll(ClassBoardPlan.full(grandBoard).enhancedSquares);
+            for (final type in classStatTypes) {
+              data.getClassStatistic(type, dispSvt.classId).typeVal = _getMaxCounts(type).single.toInt();
+            }
+          }
+        }
+      });
+    }
+
     return TileGroup(
       header: S.current.class_board,
       children: [
-        if (baseClassBoard != null) _buildBoard(baseClassBoard, playerSvtData.classBoardData.classBoardSquares),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisAlignment: .center,
+            spacing: 8,
+            children: [
+              TextButton(
+                style: kTextButtonDenseStyle,
+                onPressed: () => updateBoards(fill: false),
+                child: Text(S.current.clear),
+              ),
+              TextButton(
+                style: kTextButtonDenseStyle,
+                onPressed: classStatTypes.every((type) => _getMaxCounts(type).length == 1)
+                    ? () => updateBoards(fill: true)
+                    : null,
+                child: const Text("MAX"),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1, thickness: 0.5, indent: 16, endIndent: 16),
+        if (baseClassBoard != null) _buildBoard(baseClassBoard, data.classBoardSquares),
         if (grandBoard != null && playerSvtData.grandSvt) ...[
-          _buildBoard(grandBoard, playerSvtData.classBoardData.grandClassBoardSquares),
+          _buildBoard(grandBoard, data.grandClassBoardSquares),
           DividerWithTitle(
             indent: 16,
             titleWidget: Text.rich(
@@ -782,38 +826,6 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-          ),
-          Row(
-            mainAxisAlignment: .center,
-            spacing: 8,
-            children: [
-              TextButton(
-                style: kTextButtonDenseStyle,
-                onPressed: () {
-                  setState(() {
-                    playerSvtData.classBoardData.classStatistics.clear();
-                  });
-                },
-                child: Text(S.current.clear),
-              ),
-              TextButton(
-                style: kTextButtonDenseStyle,
-                onPressed: classStatTypes.every((type) => _getMaxCounts(type).length == 1)
-                    ? () {
-                        setState(() {
-                          playerSvtData.classBoardData.classStatistics.clear();
-                          for (final type in classStatTypes) {
-                            playerSvtData.classBoardData
-                                .getClassStatistic(type, dispSvt.classId)
-                                .typeVal = _getMaxCounts(type).single
-                                .toInt();
-                          }
-                        });
-                      }
-                    : null,
-                child: Text("MAX"),
-              ),
-            ],
           ),
           for (final type in classStatTypes) _buildTypeVal(type),
         ],
