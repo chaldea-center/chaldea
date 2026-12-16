@@ -9,7 +9,7 @@ class ReportWebPreview {
   static const _placeholder = '__CHALDEA_PAYLOAD_B64__';
   static const _atlasProxyPlaceholder = '__CHALDEA_ATLAS_PROXY__';
   // The comment keeps the template valid JavaScript before injection.
-  static const _prefsPlaceholder = '/*__CHALDEA_PREFS__*/{}';
+  static final _prefsPlaceholder = RegExp(r'/\*__CHALDEA_PREFS__\*/\s*\{\}');
   static const layoutIds = {'master-portrait', 'chaldea-star-chart', 'companion-album'};
   static final asset = ReportWebPreview(rootBundle);
 
@@ -47,8 +47,7 @@ class ReportWebPreview {
   Future<String> _loadTemplate() async {
     final template = await _bundle.loadString(assetPath, cache: false);
     for (final placeholder in [_placeholder, _atlasProxyPlaceholder, _prefsPlaceholder]) {
-      final first = template.indexOf(placeholder);
-      if (first < 0 || first != template.lastIndexOf(placeholder)) {
+      if (placeholder.allMatches(template).length != 1) {
         throw FormatException('Expected one report template placeholder: $placeholder');
       }
     }

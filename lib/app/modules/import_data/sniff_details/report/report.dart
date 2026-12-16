@@ -18,6 +18,7 @@ import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/gamedata/mst_data.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/packages/app_info.dart';
+import 'package:chaldea/packages/file_plus/file_plus.dart';
 import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/packages/platform/platform.dart';
@@ -57,7 +58,7 @@ class FgoAnnualReportPage extends StatefulWidget {
     this.showClassicGrandSupport = false,
   });
 
-  static bool get supportsWebReport => PlatformU.isMobile || PlatformU.isMacOS;
+  static bool get supportsWebReport => PlatformU.isMobile || PlatformU.isMacOS || PlatformU.isWindows;
 
   @override
   State<FgoAnnualReportPage> createState() => _FgoAnnualReportPageState();
@@ -86,6 +87,18 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
   void dispose() {
     _webViewportWidth?.dispose();
     super.dispose();
+  }
+
+  Future<void> _openWindowsReport(String html) async {
+    final file = FilePlus(joinPaths(db.paths.tempDir, 'chaldea-report.html'));
+    try {
+      await file.writeAsString(html);
+      if (!mounted) return;
+      if (!await openFile(file.path)) EasyLoading.showError(S.current.error);
+    } catch (e, s) {
+      logger.e('open report in browser failed', e, s);
+      if (mounted) EasyLoading.showError(e.toString());
+    }
   }
 
   Future<void> loadData({bool refresh = false}) async {
@@ -133,13 +146,14 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
         final proxy = HostsX.proxy;
         html = await ReportWebPreview.asset.render(
           ChaldeaReportViewData.fromReport(data).toJson(),
-          prefs: {'layout': db.settings.display.chaldeaReportLayout},
+          prefs: {if (!PlatformU.isWindows) 'layout': db.settings.display.chaldeaReportLayout},
           atlasProxy: (api: proxy.atlasApi, assets: proxy.atlasAsset),
         );
       }
       if (!mounted) return;
       _data = data;
       _webHtml = html;
+      if (PlatformU.isWindows && html != null) await _openWindowsReport(html);
     } catch (e, s) {
       loadError = e;
       logger.e('load report data failed', e, s);
@@ -205,7 +219,7 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
             ),
           ];
           final html = _webHtml;
-          if (widget.web && html != null && errors.isEmpty) {
+          if (widget.web && !PlatformU.isWindows && html != null && errors.isEmpty) {
             final tabletWidth = ReportWebActions.tabletViewportWidth;
             final viewportWidth = _webViewportWidth ??= ValueNotifier(w < tabletWidth ? tabletWidth : null);
             return WebViewPage.html(
@@ -233,7 +247,15 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
 
           Widget body;
           bool hasData = false;
-          if (!widget.web && errors.isEmpty && data != null) {
+          if (PlatformU.isWindows && html != null && errors.isEmpty) {
+            body = Center(
+              child: FilledButton.icon(
+                onPressed: loading ? null : () => _openWindowsReport(html),
+                icon: const Icon(Icons.open_in_browser),
+                label: Text(S.current.open_in_browser),
+              ),
+            );
+          } else if (!widget.web && errors.isEmpty && data != null) {
             hasData = true;
             body = SingleChildScrollView(
               child: Center(
