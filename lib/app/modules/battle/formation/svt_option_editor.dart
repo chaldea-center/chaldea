@@ -122,43 +122,15 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
           });
         },
       ),
-      SliderWithPrefix(
+      FouSlider(
         label: 'ATK ${S.current.foukun}',
-        min: 0,
-        max: 3000,
         value: playerSvtData.atkFou,
-        // division: 200,
-        valueFormatter: (v) => '+$v',
-        onChange: (v) {
-          _updateState(() {
-            int v2 = (v / 10).round();
-            if (v2 > 200) {
-              v2 = v2 ~/ 10 * 10;
-            } else if (v2 > 100) {
-              v2 = v2 ~/ 2 * 2;
-            }
-            playerSvtData.atkFou = v2 * 10;
-          });
-        },
+        onChange: (v) => _updateState(() => playerSvtData.atkFou = v),
       ),
-      SliderWithPrefix(
+      FouSlider(
         label: 'HP ${S.current.foukun}',
-        min: 0,
-        max: 3000,
         value: playerSvtData.hpFou,
-        // division: 200,
-        valueFormatter: (v) => '+$v',
-        onChange: (v) {
-          _updateState(() {
-            int v2 = (v / 10).round();
-            if (v2 > 200) {
-              v2 = v2 ~/ 10 * 10;
-            } else if (v2 > 100) {
-              v2 = v2 ~/ 2 * 2;
-            }
-            playerSvtData.hpFou = v2 * 10;
-          });
-        },
+        onChange: (v) => _updateState(() => playerSvtData.hpFou = v),
       ),
     ];
     final activeSkills = [
@@ -210,6 +182,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
                 ..add(activeSkills.getOrNull(index) ?? const SizedBox.shrink())
                 ..add(appendSkills.getOrNull(index) ?? const SizedBox.shrink());
             }
+            if (children.length.isOdd) children.add(const SizedBox.shrink());
             break;
         }
         return children.map((e) => Responsive(small: 12, middle: 6, child: e)).toList();
@@ -1548,6 +1521,47 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
     playerSvtData
       ..commandCodes.fillRange(0, playerSvtData.commandCodes.length, null)
       ..cardStrengthens.fillRange(0, playerSvtData.cardStrengthens.length, 0);
+  }
+}
+
+class FouSlider extends StatefulWidget {
+  final String label;
+  final int value;
+  final ValueChanged<int> onChange;
+
+  const FouSlider({super.key, required this.label, required this.value, required this.onChange});
+
+  @override
+  State<FouSlider> createState() => _FouSliderState();
+}
+
+class _FouSliderState extends State<FouSlider> {
+  bool _stopAt2000 = false;
+
+  void _applyValue(double value) {
+    int units = (value / 10).round();
+    if (units > 200) {
+      units = _stopAt2000 ? 200 : units ~/ 10 * 10;
+    } else if (units > 100) {
+      units = units ~/ 2 * 2;
+    }
+    final newValue = units * 10;
+    if (newValue == widget.value) return;
+    widget.onChange(newValue);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SliderWithPrefix(
+      label: widget.label,
+      min: 0,
+      max: 3000,
+      value: widget.value,
+      valueFormatter: (v) => '+$v',
+      onChangeStart: (_) => _stopAt2000 = widget.value < 2000,
+      onChange: (v) => _applyValue(v),
+      onEdit: _applyValue,
+    );
   }
 }
 

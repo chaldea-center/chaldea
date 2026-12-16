@@ -10,6 +10,7 @@ class SliderWithPrefix extends StatelessWidget {
   final int min;
   final int max;
   final int value;
+  final ValueChanged<double>? onChangeStart;
   final ValueChanged<double> onChange;
   final ValueChanged<double>? onEdit;
   final int? division;
@@ -25,6 +26,7 @@ class SliderWithPrefix extends StatelessWidget {
     required this.min,
     required this.max,
     required this.value,
+    this.onChangeStart,
     required this.onChange,
     this.onEdit,
     this.division,
@@ -87,6 +89,7 @@ class SliderWithPrefix extends StatelessWidget {
         divisions: max > min ? (division ?? max - min) : null,
         value: value.toDouble(),
         label: valueText,
+        onChangeStart: onChangeStart,
         onChanged: (v) {
           onChange(v);
         },
