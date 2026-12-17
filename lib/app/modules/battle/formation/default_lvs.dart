@@ -54,27 +54,15 @@ class _PlayerSvtDefaultLvEditPageState extends State<PlayerSvtDefaultLvEditPage>
               });
             },
           ),
-          SliderWithPrefix(
+          FouSlider(
             label: 'ATK ${S.current.foukun}',
-            min: 0,
-            max: 200,
-            value: defaultLvs.atkFou,
-            onChange: (v) {
-              setState(() {
-                defaultLvs.atkFou = v.round();
-              });
-            },
+            value: defaultLvs.atkFou * 10,
+            onChange: (v) => setState(() => defaultLvs.atkFou = v ~/ 10),
           ),
-          SliderWithPrefix(
+          FouSlider(
             label: 'HP ${S.current.foukun}',
-            min: 0,
-            max: 200,
-            value: defaultLvs.hpFou,
-            onChange: (v) {
-              setState(() {
-                defaultLvs.hpFou = v.round();
-              });
-            },
+            value: defaultLvs.hpFou * 10,
+            onChange: (v) => setState(() => defaultLvs.hpFou = v ~/ 10),
           ),
           const Divider(height: 16),
           CheckboxListTile(

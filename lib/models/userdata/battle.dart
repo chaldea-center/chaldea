@@ -720,7 +720,7 @@ class PlayerSvtDefaultData {
   int activeSkillLv;
   List<int> appendLvs;
 
-  int atkFou; // 0-100-200
+  int atkFou; // 0-100-200-300
   int hpFou;
   List<int> cardStrengthens;
 
@@ -753,8 +753,8 @@ class PlayerSvtDefaultData {
     lv = lv.clamp(1, 120);
     tdLv = tdLv.clamp(1, 5);
     limitCount = limitCount.clamp(0, 4);
-    atkFou = atkFou.clamp(0, 200);
-    hpFou = hpFou.clamp(0, 200);
+    atkFou = atkFou.clamp(0, 300);
+    hpFou = hpFou.clamp(0, 300);
     activeSkillLv = activeSkillLv.clamp(1, 10);
     for (int index = 0; index < appendLvs.length; index++) {
       appendLvs[index] = appendLvs[index].clamp(0, 10);

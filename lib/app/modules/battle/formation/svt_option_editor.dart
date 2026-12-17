@@ -1536,47 +1536,6 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
   }
 }
 
-class FouSlider extends StatefulWidget {
-  final String label;
-  final int value;
-  final ValueChanged<int> onChange;
-
-  const FouSlider({super.key, required this.label, required this.value, required this.onChange});
-
-  @override
-  State<FouSlider> createState() => _FouSliderState();
-}
-
-class _FouSliderState extends State<FouSlider> {
-  bool _stopAt2000 = false;
-
-  void _applyValue(double value) {
-    int units = (value / 10).round();
-    if (units > 200) {
-      units = _stopAt2000 ? 200 : units ~/ 10 * 10;
-    } else if (units > 100) {
-      units = units ~/ 2 * 2;
-    }
-    final newValue = units * 10;
-    if (newValue == widget.value) return;
-    widget.onChange(newValue);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SliderWithPrefix(
-      label: widget.label,
-      min: 0,
-      max: 3000,
-      value: widget.value,
-      valueFormatter: (v) => '+$v',
-      onChangeStart: (_) => _stopAt2000 = widget.value < 2000,
-      onChange: (v) => _applyValue(v),
-      onEdit: _applyValue,
-    );
-  }
-}
-
 class CraftEssenceOptionEditPage extends StatefulWidget {
   final PlayerSvtData playerSvtData;
   final SvtEquipTarget equipTarget;

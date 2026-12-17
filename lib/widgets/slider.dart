@@ -160,3 +160,47 @@ class _CustomTrackShape extends RoundedRectSliderTrackShape {
     return Rect.fromLTWH(trackLeft, trackTop, trackWidth, trackHeight);
   }
 }
+
+class FouSlider extends StatefulWidget {
+  final String label;
+  final int value;
+  final ValueChanged<int>? onChange;
+  final bool titled;
+
+  const FouSlider({super.key, required this.label, required this.value, required this.onChange, this.titled = false});
+
+  @override
+  State<FouSlider> createState() => _FouSliderState();
+}
+
+class _FouSliderState extends State<FouSlider> {
+  bool _stopAt2000 = false;
+
+  void _applyValue(double value, {bool stopAt2000 = false}) {
+    int units = (value / 10).round();
+    if (units > 200) {
+      units = stopAt2000 ? 200 : units ~/ 10 * 10;
+    } else if (units > 100) {
+      units = units ~/ 2 * 2;
+    }
+    final newValue = units * 10;
+    if (newValue == widget.value) return;
+    widget.onChange?.call(newValue);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SliderWithPrefix(
+      titled: widget.titled,
+      enableInput: widget.onChange != null,
+      label: widget.label,
+      min: 0,
+      max: 3000,
+      value: widget.value,
+      valueFormatter: (v) => widget.onChange == null ? '-' : '+$v',
+      onChangeStart: (_) => _stopAt2000 = widget.value < 2000,
+      onChange: (v) => _applyValue(v, stopAt2000: _stopAt2000),
+      onEdit: _applyValue,
+    );
+  }
+}
