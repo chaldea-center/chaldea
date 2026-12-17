@@ -631,7 +631,7 @@ class SvtPlan {
   int getFouAtk() {
     if (fouAtk5 > 0) return 2000 + fouAtk5 * 100;
     if (fouAtk4 > 0) return 1000 + fouAtk4 * 20;
-    return fouHp3 * 50;
+    return fouAtk3 * 50;
   }
 
   void validate([SvtPlan? lower, Servant? svt]) {

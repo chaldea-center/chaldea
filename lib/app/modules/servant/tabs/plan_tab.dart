@@ -475,7 +475,7 @@ class _SvtPlanTabState extends State<SvtPlanTab> {
           minVal: 0,
           maxVal: 20,
           labelFormatter: (v) => (v * 50).toString(),
-          trailingLabelFormatter: (a, b) => '${curVal.fouAtk3 * 50}→${targetVal.fouHp3 * 50}',
+          trailingLabelFormatter: (a, b) => '${curVal.fouAtk3 * 50}→${targetVal.fouAtk3 * 50}',
           onValueChanged: (_start, _end) {
             status.cur.favorite = true;
             curVal.fouAtk3 = _start;
