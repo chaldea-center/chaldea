@@ -144,12 +144,17 @@ class _EffectSearchPageState extends State<EffectSearchPage>
     }
 
     if (card is Servant) {
+      final mappingData = db.gameData.mappingData;
+      final effectRegion = region ?? Region.jp;
       bool _isScopeEmpty = filterData.effectScope.options.isEmpty;
       functions = [
         if (_isScopeEmpty || filterData.effectScope.options.contains(SvtEffectScope.active))
-          for (final skill in card.skills) ..._filterFunc(skill),
+          for (final skill in card.skills)
+            if (mappingData.isSvtSkillRelease(svtId: card.id, skillId: skill.id, region: effectRegion))
+              ..._filterFunc(skill),
         if (_isScopeEmpty || filterData.effectScope.options.contains(SvtEffectScope.td))
-          for (final np in card.noblePhantasms) ..._filterFunc(np),
+          for (final np in card.noblePhantasms)
+            if (mappingData.isSvtTdRelease(svtId: card.id, tdId: np.id, region: effectRegion)) ..._filterFunc(np),
         if (_isScopeEmpty || filterData.effectScope.options.contains(SvtEffectScope.append))
           for (final skill in card.appendPassive) ..._filterFunc(skill.skill),
         if (_isScopeEmpty || filterData.effectScope.options.contains(SvtEffectScope.passive))

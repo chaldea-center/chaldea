@@ -449,6 +449,20 @@ class MappingData {
     if (releasedSvtIds == null) return true;
     return releasedSvtIds.contains(svtCollectionNo);
   }
+
+  bool isSvtSkillRelease({required int svtId, required int skillId, required Region region}) {
+    if (region.isJP) return true;
+    final priorities = skillPriority[svtId]?.ofRegion(region);
+    if (priorities == null) return true;
+    return priorities.containsKey(skillId);
+  }
+
+  bool isSvtTdRelease({required int svtId, required int tdId, required Region region}) {
+    if (region.isJP) return true;
+    final priorities = tdPriority[svtId]?.ofRegion(region);
+    if (priorities == null) return true;
+    return priorities.containsKey(tdId);
+  }
 }
 
 /// Shortcut for [MappingBase]
