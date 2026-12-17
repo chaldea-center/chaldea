@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -120,9 +121,17 @@ class ServerFeedbackHandler extends ReportHandler {
     Archive archive = Archive();
 
     for (final fn in attachments) {
-      if (FilePlus(fn).existsSync()) {
-        final bytes = await FilePlus(fn).readAsBytes();
+      final isNativeLog = !kIsWeb && p.extension(fn) == '.log';
+      // A log path skipped at startup can still exist as a FIFO.
+      if (isNativeLog && FileStat.statSync(fn).type != FileSystemEntityType.file) continue;
+      final file = FilePlus(fn);
+      if (!file.existsSync()) continue;
+      try {
+        final bytes = await file.readAsBytes();
         archive.addFile(ArchiveFile(p.basename(fn), bytes.length, bytes));
+      } on FileSystemException catch (e) {
+        if (!isNativeLog) rethrow;
+        logger_.logger.console('Could not attach log file: $e');
       }
     }
     for (final entry in generatedAttachments.entries) {

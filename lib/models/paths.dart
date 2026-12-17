@@ -20,6 +20,9 @@ class PathManager {
   /// persistent data/config store path
   String? _persistentPath;
 
+  Future<void>? _rootPathInitialization;
+  String? _crashLogForCatcher;
+
   bool androidUseExternalStorage = false;
 
   // ignore: unused_element
@@ -44,7 +47,9 @@ class PathManager {
     return result;
   }
 
-  Future<void> initRootPath({String? testAppPath}) async {
+  Future<void> initRootPath({String? testAppPath}) => _rootPathInitialization ??= _initRootPath(testAppPath);
+
+  Future<void> _initRootPath(String? testAppPath) async {
     // await _debugPath(
     //     '1-ApplicationDocuments', () => getApplicationDocumentsDirectory());
     // await _debugPath(
@@ -57,14 +62,13 @@ class PathManager {
     // await _debugPath(
     //     '8-ExternalStorages', () => getExternalStorageDirectories());
 
-    if (_appPath != null) return;
     if (testAppPath != null) {
       _appPath = testAppPath;
       return;
     }
     if (PlatformU.isWeb) {
       _persistentPath = _appPath = 'web';
-      LoggerUtils.initiateLoggerPath('');
+      await LoggerUtils.initiateLoggerPath();
       return;
     }
 
@@ -119,6 +123,9 @@ class PathManager {
     }
 
     logger.t('appPath: $_appPath');
+    await LoggerUtils.initiateLoggerPath(appLog);
+    _prepareCrashLog();
+
     // ensure directory exist
     for (String dir in [
       _persistentPath!,
@@ -131,21 +138,31 @@ class PathManager {
       backupDir,
       backupDirUser,
       backupDirSettings,
-      logDir,
       hiveDir,
       assetsDir,
       atlasAssetsDir,
     ]) {
       Directory(dir).createSync(recursive: true);
     }
-    // logger
-    LoggerUtils.initiateLoggerPath(appLog);
-    // crash files
-    final File crashFile = File(crashLog);
-    if (!crashFile.existsSync()) {
-      crashFile.writeAsString('chaldea.crash.log\n', flush: true);
+  }
+
+  void _prepareCrashLog() {
+    try {
+      final path = crashLog;
+      LoggerUtils.rollLogFiles(path, 3, 1024 * 1024);
+      final file = File(path).openSync(mode: FileMode.writeOnlyAppend);
+      try {
+        if (file.lengthSync() == 0) {
+          file.writeStringSync('chaldea.crash.log\n');
+          file.flushSync();
+        }
+      } finally {
+        file.closeSync();
+      }
+      _crashLogForCatcher = path;
+    } catch (e, s) {
+      logger.w('Crash file logging disabled', e, s);
     }
-    LoggerUtils.rollLogFiles(crashFile.path, 3, 1 * 1024 * 1024);
   }
 
   String convertIosPath(String p) {
@@ -193,6 +210,8 @@ class PathManager {
   String get appLog => join(logDir, 'log.log');
 
   String get crashLog => join(logDir, 'crash.log');
+
+  String? get crashLogForCatcher => _crashLogForCatcher;
 
   bool get isAppPathValid {
     if (!PlatformU.isWindows) return true;

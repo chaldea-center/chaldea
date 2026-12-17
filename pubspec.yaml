@@ -85,7 +85,7 @@ dependencies:
   just_audio_windows: ^0.2.0
   # just_audio_mpv: ^0.1.4  # manually install mpv on linux
   kana_kit: ^2.1.1
-  logger: ^2.3.0
+  logger: ^2.8.0
   lpinyin: ^2.0.3
   markdown: ^7.0.0
   material_ui: ^1.0.0

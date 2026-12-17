@@ -128,7 +128,6 @@ class _Database {
   // methods
   Future<void> initiate() async {
     itemCenter.init();
-    await paths.initRootPath();
 
     // init hive web fs first
     if (kIsWeb) {

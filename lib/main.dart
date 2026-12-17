@@ -32,6 +32,7 @@ void main() async {
   dynamic initError, initStack;
   Catcher2Options? catcherOptions;
   try {
+    await db.paths.initRootPath();
     await _initiateCommon();
     await db.initiate();
     final privacy = db.settings.display.privacy;
@@ -43,7 +44,7 @@ void main() async {
     // _ChaldeaState.afterFirstLayout() — after the first frame renders, so the
     // user never sees a black screen and the app stays interactive.
     catcherOptions = CatcherUtil.getOptions(
-      logPath: db.paths.crashLog,
+      logPath: db.paths.crashLogForCatcher,
       feedbackHandler: ServerFeedbackHandler(
         requireConsent: true,
         screenshotController: db.runtimeData.screenshotController,
