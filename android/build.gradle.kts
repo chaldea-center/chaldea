@@ -35,6 +35,18 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+
+// GroMore declares compileSdk 31, below the minimum required by its AndroidX dependencies.
+subprojects {
+    if (name == "flutter_gromore_ads") {
+        afterEvaluate {
+            extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+                compileSdk = project(":app").extensions.getByType<com.android.build.api.dsl.ApplicationExtension>().compileSdk
+            }
+        }
+    }
+}
+
 // Force Kotlin version alignment for plugin subprojects that declare their own
 // buildscript classpath (e.g. alarm 5.13.1 pins Kotlin 2.2.20,
 // which conflicts with the root project's Kotlin 2.4.20).

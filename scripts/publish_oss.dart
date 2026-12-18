@@ -63,8 +63,8 @@ void main(List<String> args) async {
       'oss://$bucketName/$key',
       '-f',
       if (key.endsWith('.html') || key == 'flutter_bootstrap.js' || key.startsWith('canvas/')) ...[
-        '--meta',
-        'Cache-Control:no-cache',
+        '--cache-control',
+        'no-cache',
       ],
     ], runInShell: true);
     if (res.exitCode == 0) {

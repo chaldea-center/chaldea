@@ -19,7 +19,7 @@ version: 2.6.2+992
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
-  flutter: 3.50.0
+  flutter: 3.50.3
 
 dependencies:
   flutter:
@@ -75,7 +75,7 @@ dependencies:
   font_awesome_flutter: ^11.0.0
   github: ^9.16.0
   hive: ^2.2.3
-  home_widget: ^0.10.0
+  home_widget: ^0.11.0
   html: ^0.15.3
   http: ^1.2.0
   image: ^4.9.0
@@ -132,7 +132,7 @@ dev_dependencies:
   intl_utils: # ^2.6.1
     git: https://github.com/chaldea-center/intl_utils.git
   json_serializable: ^6.14.0
-  tidy_imports: ^2.1.0
+  tidy_imports: ^3.1.0
   # flutter_launcher_icons: ^0.8.1
 
 #flutter_icons:
