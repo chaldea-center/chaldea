@@ -84,7 +84,7 @@ class ShopEventListPage extends StatelessWidget {
 
     final now = DateTime.now().timestamp;
 
-    const _kShownShopTypes = <ShopType>[.mana, .rarePri, .revivalItem, .exRoomShop];
+    const _kShownShopTypes = <ShopType>[.mana, .rarePri, .revivalItem, .angelicBazaar];
     children.addAll([for (final shopType in _kShownShopTypes) _buildShopType(context, shopType)]);
 
     final mstData = runtime.mstData;
@@ -93,7 +93,7 @@ class ShopEventListPage extends StatelessWidget {
         ListTile(
           dense: true,
           leading: db.getIconImage(AssetURL.i.items(Items.dropBoxGoldIconId), width: 24, height: 24),
-          title: Text('${Transl.enums(ShopType.exRoomShop, (e) => e.shopType).l} (Daily)'),
+          title: Text('${Transl.enums(ShopType.angelicBazaar, (e) => e.shopType).l} (Daily)'),
           trailing: Icon(DirectionalIcons.keyboard_arrow_forward(context)),
           onTap: () => router.pushPage(ExRoomShopPage(runtime: runtime)),
         ),
@@ -154,7 +154,7 @@ class ShopEventListPage extends StatelessWidget {
       ShopType.mana => Items.manaPrism?.icon,
       ShopType.rarePri => Items.rarePrism?.icon,
       ShopType.revivalItem => Items.revivalItem?.icon,
-      ShopType.exRoomShop => Items.exRoomItem?.icon,
+      ShopType.angelicBazaar => Items.exRoomItem?.icon,
       _ => null,
     };
 

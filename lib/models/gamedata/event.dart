@@ -618,7 +618,7 @@ class MstMasterMission with RouteInfo {
     if (a == 1) return MissionType.weekly;
     if (a == 2) return MissionType.limited;
     if (a == 3) return MissionType.daily;
-    if (a == 4) return MissionType.exRoom;
+    if (a == 4) return MissionType.hellishOrdeal;
     final b = id ~/ 10000;
     if (b == 8) return MissionType.complete;
     if (id == MasterMission.kExtraMasterMissionId) return MissionType.extra;
@@ -2213,8 +2213,8 @@ enum ShopType {
   eventSvtEquip(16),
   exchangeSvtCoin(17),
   classBoardReset(18),
-  exRoomShop(19),
-  exRoomShopDaily(20);
+  angelicBazaar(19),
+  angelicBazaarDaily(20);
 
   const ShopType(this.value);
   final int value;
@@ -2241,7 +2241,7 @@ enum MissionProgressType {
   bool get isClearOrAchieve => this == clear || this == achieve;
 }
 
-enum MissionType { none, event, weekly, daily, extra, limited, complete, random, exRoom }
+enum MissionType { none, event, weekly, daily, extra, limited, complete, random, hellishOrdeal }
 
 enum MissionRewardType { gift, extra, set }
 

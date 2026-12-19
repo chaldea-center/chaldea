@@ -548,8 +548,8 @@ const _$ShopTypeEnumMap = {
   ShopType.eventSvtEquip: 'eventSvtEquip',
   ShopType.exchangeSvtCoin: 'exchangeSvtCoin',
   ShopType.classBoardReset: 'classBoardReset',
-  ShopType.exRoomShop: 'exRoomShop',
-  ShopType.exRoomShopDaily: 'exRoomShopDaily',
+  ShopType.angelicBazaar: 'angelicBazaar',
+  ShopType.angelicBazaarDaily: 'angelicBazaarDaily',
 };
 
 const _$PayTypeEnumMap = {
@@ -793,7 +793,7 @@ const _$MissionTypeEnumMap = {
   MissionType.limited: 'limited',
   MissionType.complete: 'complete',
   MissionType.random: 'random',
-  MissionType.exRoom: 'exRoom',
+  MissionType.hellishOrdeal: 'hellishOrdeal',
 };
 
 const _$MissionRewardTypeEnumMap = {

@@ -46,7 +46,7 @@ class _ExRoomShopPageState extends State<ExRoomShopPage> with FakerRuntimeStateM
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(Transl.enums(ShopType.exRoomShop, (e) => e.shopType).l),
+        title: Text(Transl.enums(ShopType.angelicBazaar, (e) => e.shopType).l),
         actions: [runtime.buildMenuButton(context)],
       ),
       body: FakerTileTheme(
@@ -229,7 +229,7 @@ class ShopDailyInfo {
     assert(item != null, 'Item $targetItemId not found');
     return NiceShop(
       id: shopDaily.shopId,
-      shopType: .exRoomShopDaily,
+      shopType: .angelicBazaarDaily,
       releaseConditions: [],
       slot: 0,
       priority: 130,
