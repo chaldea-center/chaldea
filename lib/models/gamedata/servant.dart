@@ -752,17 +752,21 @@ class Servant extends BasicServant {
     return _obtains;
   }
 
-  Set<int> get traitsAll {
-    if (_traitsAll != null) return _traitsAll!;
-    List<int> _traits = [];
-    _traits.addAll(traits);
-    for (var v in ascensionAdd.individuality2.all.values) {
-      _traits.addAll(v);
-    }
-    for (final t in traitAdd) {
-      _traits.addAll(t.trait);
-    }
-    return _traitsAll = _traits.toSet();
+  Set<int> get traitsAll => getAllTraits();
+
+  /// Excludes form-specific traits by limit count or costume battle character ID.
+  Set<int> getAllTraits({Set<int> excludedLimitCounts = const {}}) {
+    if (excludedLimitCounts.isEmpty && _traitsAll != null) return _traitsAll!;
+    final excluded = excludedLimitCounts.map(battleCharaToLimitCount).toSet();
+    final allTraits = {
+      ...traits,
+      for (final (limit, ids) in ascensionAdd.individuality2.all.items)
+        if (!excluded.contains(battleCharaToLimitCount(limit))) ...ids,
+      for (final add in traitAdd)
+        if (!excluded.contains(battleCharaToLimitCount(add.limitCount))) ...add.trait,
+    };
+    if (excluded.isEmpty) _traitsAll = allTraits;
+    return allTraits;
   }
 
   Set<int>? _traitsAll;

@@ -1009,7 +1009,10 @@ void main() {
         mapping[Trait.hasCostume.value] = saved;
       }
     });
-    mapping[Trait.hasCostume.value] = MappingList(cn: [], tw: [], na: []);
+    // Empty lists mean "unknown region data" and are treated as released,
+    // so use a populated list without the target to mark the trait unreleased.
+    const unreleased = [0];
+    mapping[Trait.hasCostume.value] = MappingList(cn: unreleased, tw: unreleased, na: unreleased);
     final baseTraits = List<int>.of(target.traits);
     final team = formation(first: target);
     team.svts[0].limitCount = 4;

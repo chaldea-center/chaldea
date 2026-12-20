@@ -445,24 +445,21 @@ class MappingData {
 
   bool isSvtTraitRelease({required int svtCollectionNo, required int trait, required Region region}) {
     if (region.isJP) return true;
-    final releasedSvtIds = svtTraitRelease[trait]?.ofRegion(region);
-    if (releasedSvtIds == null) return true;
-    return releasedSvtIds.contains(svtCollectionNo);
+    return _isReleased(svtTraitRelease[trait]?.ofRegion(region), svtCollectionNo);
   }
 
   bool isSvtSkillRelease({required int svtId, required int skillId, required Region region}) {
     if (region.isJP) return true;
-    final priorities = skillPriority[svtId]?.ofRegion(region);
-    if (priorities == null) return true;
-    return priorities.containsKey(skillId);
+    return _isReleased(skillPriority[svtId]?.ofRegion(region)?.keys, skillId);
   }
 
   bool isSvtTdRelease({required int svtId, required int tdId, required Region region}) {
     if (region.isJP) return true;
-    final priorities = tdPriority[svtId]?.ofRegion(region);
-    if (priorities == null) return true;
-    return priorities.containsKey(tdId);
+    return _isReleased(tdPriority[svtId]?.ofRegion(region)?.keys, tdId);
   }
+
+  // Only a populated regional list or priority map can rule out a JP entry.
+  static bool _isReleased(Iterable<int>? ids, int id) => ids == null || ids.isEmpty || ids.contains(id);
 }
 
 /// Shortcut for [MappingBase]

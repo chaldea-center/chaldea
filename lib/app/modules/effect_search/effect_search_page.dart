@@ -125,7 +125,8 @@ class _EffectSearchPageState extends State<EffectSearchPage>
       } else if (card is MysticCode) {
         release = db.gameData.mappingData.mcRelease;
       }
-      if (release?.ofRegion(region)?.contains(card.id) != true) {
+      final released = release?.ofRegion(region);
+      if (released != null && released.isNotEmpty && !released.contains(card.id)) {
         return false;
       }
     }

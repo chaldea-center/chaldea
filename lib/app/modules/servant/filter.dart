@@ -132,17 +132,27 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
       }
     }
 
-    if (filterData.tdCardType.options.isNotEmpty && filterData.tdType.options.isNotEmpty) {
-      if (!svt.noblePhantasms.any(
+    final region = filterData.region.radioValue ?? Region.jp;
+    final mappingData = db.gameData.mappingData;
+    final releasedServants = mappingData.entityRelease.ofRegion(region);
+    if (!region.isJP && releasedServants != null && releasedServants.isNotEmpty && !releasedServants.contains(svt.id)) {
+      return false;
+    }
+
+    final noblePhantasms = region.isJP
+        ? svt.noblePhantasms
+        : svt.noblePhantasms.where((td) => mappingData.isSvtTdRelease(svtId: svt.id, tdId: td.id, region: region));
+    if (filterData.tdCardType.isNotEmpty && filterData.tdType.isNotEmpty) {
+      if (!noblePhantasms.any(
         (np) => filterData.tdCardType.contain(np.svt.card) && filterData.tdType.contain(np.damageType),
       )) {
         return false;
       }
     } else {
-      if (!filterData.tdCardType.matchAny(svt.noblePhantasms.map((e) => e.svt.card).toList())) {
+      if (!filterData.tdCardType.matchAny(noblePhantasms.map((np) => np.svt.card))) {
         return false;
       }
-      if (!filterData.tdType.matchAny(svt.noblePhantasms.map((e) => e.damageType))) {
+      if (!filterData.tdType.matchAny(noblePhantasms.map((np) => np.damageType))) {
         return false;
       }
     }
@@ -152,14 +162,6 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
       return false;
     }
     // end plan status
-
-    final region = filterData.region.radioValue;
-    if (region != null && region != Region.jp) {
-      final released = db.gameData.mappingData.entityRelease.ofRegion(region);
-      if (released?.contains(svt.id) == false) {
-        return false;
-      }
-    }
 
     if (!filterData.obtain.matchAny(svt.obtains)) {
       return false;
@@ -201,7 +203,7 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
           limits.map((limitCount) {
             final traits = svt.getIndividuality(eventId, limitCount);
             if (!useCostumeTraitForRegion.isJP && traits.contains(Trait.hasCostume.value)) {
-              if (!db.gameData.mappingData.isSvtTraitRelease(
+              if (!mappingData.isSvtTraitRelease(
                 svtCollectionNo: svt.collectionNo,
                 trait: Trait.hasCostume.value,
                 region: useCostumeTraitForRegion,
@@ -220,12 +222,10 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
       }
     }
     if (filterData.effectType.isNotEmpty || filterData.targetTrait.isNotEmpty || filterData.effectTarget.isNotEmpty) {
-      final mappingData = db.gameData.mappingData;
-      final effectRegion = region ?? Region.jp;
       List<BaseFunction> funcs = [
         if (filterData.effectScope.contain(SvtEffectScope.active))
           for (final skill in svt.skills)
-            if (mappingData.isSvtSkillRelease(svtId: svt.id, skillId: skill.id, region: effectRegion))
+            if (mappingData.isSvtSkillRelease(svtId: svt.id, skillId: skill.id, region: region))
               ...skill.filteredFunction(includeTrigger: true),
         if (filterData.effectScope.contain(SvtEffectScope.passive))
           for (final skill in svt.classPassive) ...skill.filteredFunction(includeTrigger: true),
@@ -236,9 +236,7 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
         if (filterData.effectScope.contain(SvtEffectScope.append))
           for (final skill in svt.appendPassive) ...skill.skill.filteredFunction(includeTrigger: true),
         if (filterData.effectScope.contain(SvtEffectScope.td))
-          for (final td in svt.noblePhantasms)
-            if (mappingData.isSvtTdRelease(svtId: svt.id, tdId: td.id, region: effectRegion))
-              ...td.filteredFunction(includeTrigger: true),
+          for (final td in noblePhantasms) ...td.filteredFunction(includeTrigger: true),
       ];
       if (filterData.effectTarget.isNotEmpty) {
         funcs.retainWhere((func) {
@@ -278,26 +276,17 @@ class ServantFilterPage extends FilterPage<SvtFilterData> {
     return true;
   }
 
-  static Iterable<int> _traitsForRegion(Servant svt, Region? region) {
-    if (region == null || region.isJP) return svt.traitsAll;
+  static Iterable<int> _traitsForRegion(Servant svt, Region region) {
+    if (region.isJP) return svt.traitsAll;
     final mapping = db.gameData.mappingData;
     final released = mapping.costumeRelease.ofRegion(region);
-    final Set<int> traits;
-    if (released == null || released.isEmpty) {
-      traits = svt.traitsAll;
-    } else {
-      final individuality = svt.ascensionAdd.individuality2;
-      traits = {
-        ...svt.traits,
-        for (final ids in individuality.ascension.values) ...ids,
-        for (final (battleCharaId, ids) in individuality.costume.items)
-          if (released.contains(battleCharaId)) ...ids,
-      };
-      for (final add in svt.traitAdd) {
-        final costume = add.limitCount >= 10 ? svt.getCostume(add.limitCount) : null;
-        if (costume == null || released.contains(costume.battleCharaId)) traits.addAll(add.trait);
-      }
-    }
+    final traits = svt.getAllTraits(
+      excludedLimitCounts: {
+        if (released != null && released.isNotEmpty)
+          for (final limit in {...svt.costume.keys, ...svt.ascensionAdd.individuality2.costume.keys})
+            if (!released.contains(svt.getCostume(limit)?.battleCharaId ?? limit)) limit,
+      },
+    );
     return traits.where(
       (id) => mapping.isSvtTraitRelease(svtCollectionNo: svt.collectionNo, trait: id, region: region),
     );
