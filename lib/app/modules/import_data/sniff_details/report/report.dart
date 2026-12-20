@@ -9,16 +9,13 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 import 'package:chaldea/app/app.dart';
-import 'package:chaldea/app/modules/common/web_page.dart';
 import 'package:chaldea/app/modules/quest/quest_list.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/gamedata/mst_data.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/packages/app_info.dart';
-import 'package:chaldea/packages/file_plus/file_plus.dart';
 import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/packages/platform/platform.dart';
@@ -33,14 +30,31 @@ import 'details.dart';
 import 'report_data.dart';
 import 'report_grand_support.dart';
 import 'report_grand_support_board.dart';
+import 'report_local_html.dart';
 import 'report_share_codec.dart';
 import 'report_view_data.dart';
-import 'report_web_assets.dart';
 import 'report_web_capture.dart';
 import 'report_web_preview.dart';
+import 'report_web_view.dart';
 import 'settings.dart';
 
 const _greyColor = Color(0xFFBDBDBD); // Colors.grey.shade400;
+
+enum _ReportWebHost {
+  embedded,
+  localHtml,
+  flutterWeb;
+
+  static _ReportWebHost? get current {
+    if (PlatformU.isMobile || PlatformU.isMacOS) return embedded;
+    if (PlatformU.isWindows || PlatformU.isLinux) return localHtml;
+    if (PlatformU.isWeb) return flutterWeb;
+    return null;
+  }
+
+  // Flutter Web uses the classic report until it has a host for the HTML preview.
+  bool get available => this != flutterWeb;
+}
 
 class FgoAnnualReportPage extends StatefulWidget {
   final MasterDataManager mstData;
@@ -58,7 +72,9 @@ class FgoAnnualReportPage extends StatefulWidget {
     this.showClassicGrandSupport = false,
   });
 
-  static bool get supportsWebReport => PlatformU.isMobile || PlatformU.isMacOS || PlatformU.isWindows;
+  static bool get supportsWebReport => _ReportWebHost.current?.available ?? false;
+
+  _ReportWebHost? get _webHost => web && supportsWebReport ? _ReportWebHost.current : null;
 
   @override
   State<FgoAnnualReportPage> createState() => _FgoAnnualReportPageState();
@@ -68,6 +84,7 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
   Region? _region;
   FgoAnnualReportData? _data;
   String? _webHtml;
+  bool _openHtmlOnReady = false;
   bool loading = false;
   Object? loadError;
 
@@ -87,18 +104,6 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
   void dispose() {
     _webViewportWidth?.dispose();
     super.dispose();
-  }
-
-  Future<void> _openWindowsReport(String html) async {
-    final file = FilePlus(joinPaths(db.paths.tempDir, 'chaldea-report.html'));
-    try {
-      await file.writeAsString(html);
-      if (!mounted) return;
-      if (!await openFile(file.path)) EasyLoading.showError(S.current.error);
-    } catch (e, s) {
-      logger.e('open report in browser failed', e, s);
-      if (mounted) EasyLoading.showError(e.toString());
-    }
   }
 
   Future<void> loadData({bool refresh = false}) async {
@@ -142,18 +147,19 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
       );
       if (!mounted || FgoAnnualReportData.blockingReasons(region).isNotEmpty) return;
       String? html;
-      if (widget.web) {
+      final webHost = widget._webHost;
+      if (webHost != null) {
         final proxy = HostsX.proxy;
         html = await ReportWebPreview.asset.render(
           ChaldeaReportViewData.fromReport(data).toJson(),
-          prefs: {if (!PlatformU.isWindows) 'layout': db.settings.display.chaldeaReportLayout},
+          prefs: {if (webHost == .embedded) 'layout': db.settings.display.chaldeaReportLayout},
           atlasProxy: (api: proxy.atlasApi, assets: proxy.atlasAsset),
         );
       }
       if (!mounted) return;
       _data = data;
       _webHtml = html;
-      if (PlatformU.isWindows && html != null) await _openWindowsReport(html);
+      _openHtmlOnReady = !refresh;
     } catch (e, s) {
       loadError = e;
       logger.e('load report data failed', e, s);
@@ -174,7 +180,8 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
 
   @override
   Widget build(BuildContext context) {
-    ThemeData themeData = widget.web ? AppTheme.light() : AppTheme.dark();
+    final webHost = widget._webHost;
+    ThemeData themeData = webHost == null ? AppTheme.dark() : AppTheme.light();
     themeData = themeData.copyWith(
       tooltipTheme: themeData.tooltipTheme.copyWith(waitDuration: const Duration(milliseconds: 500)),
     );
@@ -201,7 +208,7 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
             if (loadError != null) errors.add(Text('${S.current.error}:\n$loadError'));
           }
           final w = constraints.maxWidth, h = constraints.maxHeight;
-          if (!widget.web && (w < 200 || h < 400)) {
+          if (webHost == null && (w < 200 || h < 400)) {
             errors.add(Text('${S.current.chaldea_report_window_size_warn}\nw≥200,h≥400\n(w=$w,h=$h)'));
           }
 
@@ -219,18 +226,12 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
             ),
           ];
           final html = _webHtml;
-          if (widget.web && !PlatformU.isWindows && html != null && errors.isEmpty) {
+          if (webHost == .embedded && html != null && errors.isEmpty) {
             final tabletWidth = ReportWebActions.tabletViewportWidth;
             final viewportWidth = _webViewportWidth ??= ValueNotifier(w < tabletWidth ? tabletWidth : null);
-            return WebViewPage.html(
+            return ReportWebView(
               key: ObjectKey(data),
               html: html,
-              configureHtmlController: (controller) async {
-                controller.addJavaScriptChannel('ChaldeaReport', onMessageReceived: _onReportMessage);
-                ReportWebAssets(controller).attach();
-              },
-              title: S.current.chaldea_report_title,
-              darkMode: false,
               actions: [
                 if (_showWebShareLink && data != null)
                   IconButton(
@@ -241,21 +242,19 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
                 ...actions,
               ],
               viewportWidth: viewportWidth,
-              htmlAction: (controller) => ReportWebActions(controller: controller, viewportWidth: viewportWidth),
             );
           }
 
           Widget body;
           bool hasData = false;
-          if (PlatformU.isWindows && html != null && errors.isEmpty) {
-            body = Center(
-              child: FilledButton.icon(
-                onPressed: loading ? null : () => _openWindowsReport(html),
-                icon: const Icon(Icons.open_in_browser),
-                label: Text(S.current.open_in_browser),
-              ),
+          if (webHost == .localHtml && html != null && data != null && errors.isEmpty) {
+            body = ReportLocalHtmlView(
+              key: ObjectKey(data),
+              userId: data.userGame.userId,
+              html: html,
+              openOnReady: _openHtmlOnReady,
             );
-          } else if (!widget.web && errors.isEmpty && data != null) {
+          } else if (webHost == null && errors.isEmpty && data != null) {
             hasData = true;
             body = SingleChildScrollView(
               child: Center(
@@ -283,7 +282,7 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
               centerTitle: true,
               actions: [
                 ...actions,
-                if (!widget.web)
+                if (webHost == null)
                   IconButton(
                     tooltip: S.current.share,
                     onPressed: hasData ? doScreenshot : null,
@@ -296,21 +295,6 @@ class _FgoAnnualReportPageState extends State<FgoAnnualReportPage> {
         },
       ),
     );
-  }
-
-  void _onReportMessage(JavaScriptMessage message) {
-    if (!mounted) return;
-    final Object? event;
-    try {
-      event = jsonDecode(message.message);
-    } on FormatException {
-      return;
-    }
-    if (event case {'type': 'layoutChanged', 'layout': final String layout}) {
-      if (!ReportWebPreview.layoutIds.contains(layout) || db.settings.display.chaldeaReportLayout == layout) return;
-      db.settings.display.chaldeaReportLayout = layout;
-      db.notifySettings();
-    }
   }
 
   Future<void> _copyWebReportLink(FgoAnnualReportData report) async {
