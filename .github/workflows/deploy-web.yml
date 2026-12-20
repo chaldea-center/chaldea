@@ -71,16 +71,24 @@ jobs:
         env:
           GH_PAT: ${{ secrets.GH_PAGES_TOKEN }}
 
-      - uses: yizhoumo/setup-ossutil@v2
+      - name: Install ossutil
         if: github.ref == 'refs/heads/main'
-        with:
-          ossutil-version: "1.7.18"
-          endpoint: ${{ secrets.OSS_ENDPOINT }}
-          access-key-id: ${{ secrets.OSS_ACCESS_KEY_ID }}
-          access-key-secret: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+        run: |
+          set -euo pipefail
+          version=2.4.1
+          curl -fsSL -o ossutil.zip \
+            "https://gosspublic.alicdn.com/ossutil/v2/${version}/ossutil-${version}-linux-amd64.zip"
+          unzip -q ossutil.zip
+          chmod +x "ossutil-${version}-linux-amd64/ossutil"
+          echo "${PWD}/ossutil-${version}-linux-amd64" >> "$GITHUB_PATH"
 
       - name: Stage Chinese report share pages and publish to OSS
         if: github.ref == 'refs/heads/main'
+        env:
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_REGION: ${{ secrets.OSS_REGION }}
         run: |
           install -Dm644 build/report-share/zh/chaldea-report.html build/web/view/chaldea-report/index.html
           install -Dm644 build/report-share/zh/chaldea-report.html build/web/view/chaldea-report.html
