@@ -11,6 +11,7 @@ import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
 import '../summon_detail_page.dart';
+import '../summon_simulator_page.dart';
 import 'gacha_parser.dart';
 
 class GachaGroupPage extends StatefulWidget {
@@ -64,6 +65,8 @@ class _GachaGroupPageState extends State<GachaGroupPage> {
     if (guessGachaName.isEmpty && gachas.isNotEmpty) {
       guessGachaName = gachas.first.gacha.lName;
     }
+    // Only groups with resolved cards become simulator probabilities.
+    final simulatorIndex = gachas.indexWhere((gacha) => gacha.groups.any((group) => group.cards.isNotEmpty));
 
     return ListView(
       children: [
@@ -117,7 +120,11 @@ class _GachaGroupPageState extends State<GachaGroupPage> {
                 final summon = toLimitedSummon();
                 router.pushPage(SummonDetailPage(summon: summon));
               },
-              child: Text('${S.current.details}/${S.current.simulator}'),
+              child: Text(S.current.details),
+            ),
+            FilledButton.tonal(
+              onPressed: simulatorIndex < 0 ? null : () => _openSimulator(simulatorIndex),
+              child: Text(S.current.simulator),
             ),
           ],
         ),
@@ -647,6 +654,31 @@ class _GachaGroupPageState extends State<GachaGroupPage> {
     if (mounted) {
       setState(() {});
     }
+  }
+
+  Future<void> _openSimulator(int index) async {
+    final summon = toLimitedSummon();
+    if (summon.isLuckyBag) {
+      final type = await showDialog<SummonType>(
+        context: context,
+        useRootNavigator: false,
+        builder: (context) => SimpleDialog(
+          title: Text(S.current.lucky_bag),
+          children: [
+            for (final type in [SummonType.gssr, SummonType.gssrsr])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop<SummonType>(context, type),
+                child: Text(Transl.enums(type, (enums) => enums.summonType).l),
+              ),
+          ],
+        ),
+      );
+      if (!mounted || type == null) return;
+      summon.type = type;
+    }
+    router.push(
+      child: SummonSimulatorPage(summon: summon, initIndex: index),
+    );
   }
 
   LimitedSummon toLimitedSummon() {

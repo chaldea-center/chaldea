@@ -540,7 +540,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
                       errorWidget: (context, url, error) => CachedImage(imageUrl: Atlas.common.unknownEnemyIcon),
                     ),
                     title: Text(name, textScaler: const TextScaler.linear(0.9)),
-                    onTap: () => Navigator.pop(context, limitCount),
+                    onTap: () => Navigator.pop<int>(context, limitCount),
                   ),
                 );
               }
@@ -559,12 +559,10 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
                 );
               }
 
-              return SimpleConfirmDialog(
+              return SimpleDialog(
                 title: Text(S.current.battle_change_ascension),
-                content: SingleChildScrollView(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: children),
-                ),
-                showOk: false,
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 12, 24, 16),
+                children: children,
               );
             },
           );

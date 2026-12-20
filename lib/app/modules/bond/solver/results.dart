@@ -375,9 +375,24 @@ class BondSolverResultsTab extends StatelessWidget {
     return preview;
   }
 
+  /// The slot's account-owned servant, or null for support/NPC/unresolvable ids.
+  Servant? _ownServant(BondSolvedSlot slot) {
+    final id = slot.servantId;
+    if (id == null || slot.isSupport) return null;
+    final svt = db.gameData.servantsById[id] ?? db.gameData.entities[id];
+    return svt is Servant ? svt : null;
+  }
+
+  String _bondLevelText(BondSolvedSlot slot) {
+    final status = _ownServant(slot)?.status;
+    if (status?.favorite != true) return 'Lv.-';
+    return 'Lv.${status!.bond}/${status.cur.bondLimit}';
+  }
+
   Widget _bondValues(BuildContext context, BondSolvedTeam team) {
     final byPosition = {for (final slot in team.slots) slot.position: slot};
     final base = (quest?.bond ?? 0) * teapotTimes;
+    final levelGroup = AutoSizeGroup();
     final deltaGroup = AutoSizeGroup();
     final totalGroup = AutoSizeGroup();
     return Row(
@@ -415,6 +430,13 @@ class BondSolverResultsTab extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            AutoSizeText(
+                              _bondLevelText(slot),
+                              group: levelGroup,
+                              maxLines: 1,
+                              minFontSize: 8,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
                             AutoSizeText(
                               delta >= 0 ? '+$delta' : '$delta',
                               group: deltaGroup,
@@ -456,7 +478,10 @@ class BondSolverResultsTab extends StatelessWidget {
     );
     final requirement = _ascensionRequirement(team, target);
     final targetSvt = db.gameData.servantsById[target.servantId] ?? db.gameData.entities[target.servantId];
-    final status = !target.isSupport && targetSvt is Servant ? targetSvt.status : null;
+    final ownSvt = _ownServant(target);
+    final status = ownSvt?.status;
+    final favoriteStatus = status?.favorite == true ? status : null;
+    final nextBond = ownSvt == null || favoriteStatus == null ? null : favoriteStatus.bondNext(ownSvt);
     final formSvt = (target.fixedServant ? formation.svts[target.position].dispSvt : null) ?? targetSvt;
     String limitName(int limit) {
       final name = formSvt is Servant ? formSvt.getLimitName(limit) : '$limit';
@@ -488,8 +513,11 @@ class BondSolverResultsTab extends StatelessWidget {
           child: Column(
             mainAxisSize: .min,
             children: [
-              if (status?.favorite == true)
-                _bondDetailRow('${S.current.bond} Lv.', '${status!.bond}/${status.cur.bondLimit}'),
+              _bondDetailRow(
+                '${S.current.bond} Lv.',
+                favoriteStatus == null ? '-' : '${favoriteStatus.bond}/${favoriteStatus.cur.bondLimit}',
+              ),
+              _bondDetailRow('NEXT', nextBond == null || nextBond == 0 ? '-' : nextBond.formatSep()),
               _bondDetailRow(S.current.base_bond, _formatBond(quest.bond)),
               _bondDetailRow(
                 '${S.current.total} ${S.current.bond}',

@@ -124,11 +124,13 @@ class FgoAnnualReportData {
   int get limitedPullCount => totalSummonPullCount - storyPullCount - unknownPullCount;
   int get summonRateSsrCount => max(0, totalSummonSsrCount - luckyBagCount);
   int get summonRatePullCount => max(0, totalSummonPullCount - luckyBagCount);
+  double get summonSsrRate => calculateSummonSsrRate(ssrCount: summonRateSsrCount, pullCount: summonRatePullCount);
+
   // Round before grading so the displayed rate and the lucky grade cannot disagree
   // for values on opposite sides of a threshold that format to the same two digits.
-  double get summonSsrRate {
-    if (summonRatePullCount <= 0) return 0.0;
-    final rate = summonRateSsrCount / summonRatePullCount * 100;
+  static double calculateSummonSsrRate({required int ssrCount, required int pullCount}) {
+    if (pullCount <= 0) return 0.0;
+    final rate = ssrCount / pullCount * 100;
     return double.parse(rate.clamp(0.0, 100.0).toStringAsFixed(2));
   }
 
@@ -443,21 +445,7 @@ class FgoAnnualReportData {
       return openedAt.year == curYear || closedAt.year == curYear;
     }).toList();
 
-    for (final collection in ownedSvtCollections.values) {
-      final svt = db.gameData.servantsById[collection.svtId];
-      if (svt == null || svt.rarity != 5) continue;
-      if (!collection.isGet) continue;
-      if (const [800100, 2801200].contains(collection.svtId)) continue; // Mash, Solomon
-      if (const [
-        SvtObtain.eventReward,
-        // SvtObtain.friendPoint,
-        SvtObtain.clearReward,
-        SvtObtain.unavailable,
-      ].any((e) => svt.obtains.contains(e))) {
-        continue;
-      }
-      totalSummonSsrCount += collection.totalGetNum;
-    }
+    totalSummonSsrCount += countSummonedSsrs(ownedSvtCollections.values);
 
     // lucky bag
     luckyBagGachas.sortByList((userGacha) {
@@ -575,6 +563,25 @@ class FgoAnnualReportData {
       }
       if (isAnonymousShop) svtAnonymousShops.add(userShop);
     }
+  }
+
+  static int countSummonedSsrs(Iterable<UserServantCollectionEntity> collections) {
+    int count = 0;
+    for (final collection in collections) {
+      final svt = db.gameData.servantsById[collection.svtId];
+      if (svt == null || svt.rarity != 5 || !collection.isGet) continue;
+      // Mash and the gifted Solomon should never contribute to the summon rate.
+      if (const [800100, 2801200].contains(collection.svtId)) continue;
+      if (const [
+        SvtObtain.eventReward,
+        SvtObtain.clearReward,
+        SvtObtain.unavailable,
+      ].any((e) => svt.obtains.contains(e))) {
+        continue;
+      }
+      count += collection.totalGetNum;
+    }
+    return count;
   }
 }
 
