@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.3
+
+Merry Christmas!
+
+- Added new Chaldea report with more account statistics
+- Improved bond planning and formation solver: bond point tracking, multiple Grand Servants in a team, and better candidate results and bond bonus details
+- Servant active skill and NP effect filters now respect the selected region's releases
+- bug fix and improvements
+
 ## 2.6.2
 
 - Added team max bond solver
