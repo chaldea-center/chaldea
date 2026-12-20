@@ -279,7 +279,10 @@ class Quest with RouteInfo {
       (isAnyFree || isRepeatRaid) &&
       ((recommendLv.startsWith('90') && recommendLv != '90') || recommendLevel.level > 90);
 
-  Color? highlightColor(BuildContext context) => recommendLevel.highlightColor(context);
+  Color? highlightColor(BuildContext context) {
+    if (!is90PlusFree) return null;
+    return recommendLevel.highlightColor(context);
+  }
 
   bool isUseUserEventDeck() => flags.contains(QuestFlag.userEventDeck) || flags.contains(QuestFlag.eventDeckNoSupport);
 

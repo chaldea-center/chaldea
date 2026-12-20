@@ -86,7 +86,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
 
   Widget _buildSliderGroup() {
     playerSvtData.lv = playerSvtData.lv.clamp(1, min(120, _baseSvt.atkGrowth.length));
-    final commonSliders = <Widget>[
+    final baseSliders = <Widget>[
       SliderWithPrefix(
         label: S.current.bond,
         min: 0,
@@ -122,17 +122,17 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
           });
         },
       ),
-      FouSlider(
-        label: 'ATK ${S.current.foukun}',
-        value: playerSvtData.atkFou,
-        onChange: (v) => _updateState(() => playerSvtData.atkFou = v),
-      ),
-      FouSlider(
-        label: 'HP ${S.current.foukun}',
-        value: playerSvtData.hpFou,
-        onChange: (v) => _updateState(() => playerSvtData.hpFou = v),
-      ),
     ];
+    final atkFouSlider = FouSlider(
+      label: 'ATK ${S.current.foukun}',
+      value: playerSvtData.atkFou,
+      onChange: (v) => _updateState(() => playerSvtData.atkFou = v),
+    );
+    final hpFouSlider = FouSlider(
+      label: 'HP ${S.current.foukun}',
+      value: playerSvtData.hpFou,
+      onChange: (v) => _updateState(() => playerSvtData.hpFou = v),
+    );
     final activeSkills = [
       for (int skillNum in kActiveSkillNums)
         if (playerSvtData.skills[skillNum - 1] != null)
@@ -168,24 +168,21 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
     return ResponsiveLayout.builder(
       sm: 480,
       builder: (context, type) {
-        List<Widget> children = [...commonSliders];
-        switch (type) {
-          case ResponsiveSizeType.small:
-            children
-              ..addAll(activeSkills)
-              ..addAll(appendSkills);
-            break;
-          case ResponsiveSizeType.middle:
-          case ResponsiveSizeType.large:
-            for (int index in range(max(activeSkills.length, appendSkills.length))) {
-              children
-                ..add(activeSkills.getOrNull(index) ?? const SizedBox.shrink())
-                ..add(appendSkills.getOrNull(index) ?? const SizedBox.shrink());
-            }
-            if (children.length.isOdd) children.add(const SizedBox.shrink());
-            break;
+        if (type == .small) {
+          return [
+            for (final slider in [...baseSliders, atkFouSlider, hpFouSlider, ...activeSkills, ...appendSkills])
+              Responsive(small: 12, child: slider),
+          ];
         }
-        return children.map((e) => Responsive(small: 12, middle: 6, child: e)).toList();
+
+        final leftSliders = [...baseSliders, ...activeSkills];
+        final rightSliders = [atkFouSlider, hpFouSlider, ...appendSkills];
+        return [
+          for (final index in range(max(leftSliders.length, rightSliders.length))) ...[
+            Responsive(middle: 6, child: leftSliders.getOrNull(index) ?? const SizedBox.shrink()),
+            Responsive(middle: 6, child: rightSliders.getOrNull(index) ?? const SizedBox.shrink()),
+          ],
+        ];
       },
     );
   }

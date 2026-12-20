@@ -174,12 +174,21 @@ class FouSlider extends StatefulWidget {
 }
 
 class _FouSliderState extends State<FouSlider> {
-  bool _stopAt2000 = false;
+  late int _dragStartValue = widget.value;
 
-  void _applyValue(double value, {bool stopAt2000 = false}) {
+  void _applyValue(double value, {bool snap = false}) {
     int units = (value / 10).round();
+    if (snap) {
+      // Use the drag's starting value so reaching a tier boundary cannot move the stop mid-gesture.
+      final maxUnits = switch (_dragStartValue) {
+        < 1000 => 100,
+        < 2000 => 200,
+        _ => 300,
+      };
+      units = units.clamp(0, maxUnits);
+    }
     if (units > 200) {
-      units = stopAt2000 ? 200 : units ~/ 10 * 10;
+      units = units ~/ 10 * 10;
     } else if (units > 100) {
       units = units ~/ 2 * 2;
     }
@@ -198,8 +207,9 @@ class _FouSliderState extends State<FouSlider> {
       max: 3000,
       value: widget.value,
       valueFormatter: (v) => widget.onChange == null ? '-' : '+$v',
-      onChangeStart: (_) => _stopAt2000 = widget.value < 2000,
-      onChange: (v) => _applyValue(v, stopAt2000: _stopAt2000),
+      onChangeStart: (_) => _dragStartValue = widget.value,
+      onChange: (v) => _applyValue(v, snap: true),
+      // Direct entry uses the same tier rounding and skips the per-drag stop.
       onEdit: _applyValue,
     );
   }
