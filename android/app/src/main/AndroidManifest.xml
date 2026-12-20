@@ -9,6 +9,9 @@
         android:protectionLevel="signature" />
     <uses-permission android:name="${applicationId}.openadsdk.permission.TT_PANGOLIN" />
 
+    <!-- Remove VIBRATE merged from the ad SDK AAR: disable all haptic feedback (ads + alarm) -->
+    <uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />
+
     <!-- GroMore optional permissions (kept: network state used by ad SDK) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

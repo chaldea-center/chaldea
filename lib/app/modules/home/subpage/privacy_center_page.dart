@@ -77,7 +77,7 @@ class _PrivacyCenterPageState extends State<PrivacyCenterPage> {
                   onChanged: (v) {
                     setState(() => db.settings.display.ad.personalizedAds = v);
                     db.notifySettings();
-                    AppAds.onPersonalizedAdsChanged(v);
+                    AppAds.onPersonalizedAdsChanged();
                   },
                 ),
               ListTile(
@@ -202,6 +202,7 @@ Future<void> applyPrivacyConsent(bool agreed) async {
     AppInfo.onConsentWithdrawn();
   }
   db.notifySettings();
+  AppAds.notifyChanged();
   if (wasDebugOn != AppInfo.isDebugOn) db.notifyAppUpdate();
 }
 
@@ -228,16 +229,18 @@ Future<void> resetPrivacyAndAdsForDebug(BuildContext context) async {
   db.settings.display.ad
     ..enabled = .defaults
     ..banner = .defaults
-    ..appOpen = .defaults
+    ..splash = .defaults
     ..interstitial = .defaults
+    ..ignoreRemote = false
     ..personalizedAds = null
     ..attAuthorized = null
     ..lastAttRequestTime = 0
-    ..lastAppOpen = 0;
+    ..splashImpressions.clear();
   AppAnalysis.instance.halt();
   AppAds.resetInitState();
   AppInfo.onConsentWithdrawn();
   db.notifySettings();
+  AppAds.notifyChanged();
   EasyLoading.showInfo('Privacy & ads reset. Restart the app to see the first-launch dialog.');
 }
 

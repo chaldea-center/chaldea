@@ -40,6 +40,11 @@ import alarm
     })
 
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    #if canImport(BUAdSDK)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "GroMoreSplash") {
+      GroMoreSplash.register(with: registrar)
+    }
+    #endif
   }
 }
 

@@ -60,7 +60,7 @@ dependencies:
   flex_color_scheme: ^9.0.0
   flutter_cache_manager: ^3.3.1
   flutter_easyloading: ^4.0.0
-  flutter_gromore_ads: ^3.2.1
+  flutter_unionad: 3.0.2
   flutter_hooks: ^0.21.2
   flutter_local_notifications: ^23.0.3
   flutter_markdown_plus: ^1.0.7
@@ -158,6 +158,7 @@ flutter:
   assets:
     - res/license/
     - res/assets/
+    - res/config/
     - res/img/
     - res/img/launcher_icon/
     - res/img/md/

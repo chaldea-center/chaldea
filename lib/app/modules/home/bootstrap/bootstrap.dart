@@ -14,6 +14,7 @@ import 'package:chaldea/app/modules/home/subpage/network_settings.dart';
 import 'package:chaldea/app/tools/gamedata_loader.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/models.dart';
+import 'package:chaldea/packages/ads/ads.dart';
 import 'package:chaldea/packages/app_info.dart';
 import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/packages/logger.dart';
@@ -80,10 +81,13 @@ class _BootstrapPageState extends State<BootstrapPage> with SingleTickerProvider
     if (!_startupLoadingFailed && !db.settings.tips.starter) {
       return wrapChild(
         StartupLoadingPage(
-          onSuccess: () {
+          onSuccess: () async {
+            await AppAds.finishSplashStartup();
+            if (!mounted) return;
             rootRouter.appState.dataReady = true;
           },
           onFailed: () {
+            AppAds.skipSplashForEntry();
             _startupLoadingFailed = true;
             if (mounted) setState(() {});
           },

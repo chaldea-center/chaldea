@@ -396,11 +396,13 @@ def build_artifacts(repo: Path, platform: str, flavor: str | None, run_dir: Path
     if not flutter or not dart:
         return {**result, "error": "Flutter/Dart executables were not found"}
     steps = [[flutter, "pub", "get"]]
-    if platform == "android" and flavor in ("play", "fdroid"):
-        target = "android-play" if flavor == "play" else "fdroid"
-        steps.append([dart, "scripts/patch_before_build.dart", target])
-    if platform == "web":
-        steps.append([dart, "scripts/patch_before_build.dart", "web"])
+    patch_target = None
+    if platform == "android" and flavor == "fdroid":
+        patch_target = "fdroid"
+    elif platform == "web":
+        patch_target = "web"
+    if patch_target:
+        steps.append([dart, "scripts/patch_before_build.dart", patch_target])
     target = "appbundle" if flavor == "play" else "apk" if platform == "android" else platform
     args = [flutter, "build", target, "--release", "--no-pub"]
     if platform == "android":
@@ -438,7 +440,7 @@ def build_artifacts(repo: Path, platform: str, flavor: str | None, run_dir: Path
     result["status"] = "built" if result["artifacts"] else "unverified"
     if not result["artifacts"]:
         result["error"] = "Build returned success but no expected artifact was found"
-    result["recipe"] = "repository release patch" if flavor in ("play", "fdroid") or platform == "web" else "release"
+    result["recipe"] = "repository release patch" if patch_target else "release"
     if platform == "ios" and unsigned_ios:
         result["recipe"] += " (unsigned; signed entitlements unverified)"
     reports = list((workspace / "build/app/outputs/logs").glob("manifest-merger-*-report.txt"))

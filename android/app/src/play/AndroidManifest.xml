@@ -3,20 +3,20 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- GroMore required permissions -->
-    <permission
+    <!-- <permission
         android:name="${applicationId}.openadsdk.permission.TT_PANGOLIN"
         android:protectionLevel="signature"
         tools:node="remove" />
-    <uses-permission android:name="${applicationId}.openadsdk.permission.TT_PANGOLIN" tools:node="remove" />
+    <uses-permission android:name="${applicationId}.openadsdk.permission.TT_PANGOLIN" tools:node="remove" /> -->
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
 
     <application>
         <!-- GroMore TTFileProvider (to remove) -->
-        <provider
+        <!-- <provider
             android:name="com.bytedance.sdk.openadsdk.TTFileProvider"
             tools:node="remove">
-        </provider>
+        </provider> -->
     </application>
 
 </manifest>

@@ -129,6 +129,11 @@ class _ChaldeaState extends State<Chaldea> with AfterLayoutMixin, WidgetsBinding
       Intl.defaultLocale = Language.current.code;
     }
 
+    // Start remote config as early as possible, before any page reads it.
+    // The cache manager dedupes and caches for the session; readers use
+    // db.settings.remoteConfig directly and may see defaults until this lands.
+    unawaited(CachedApi.loadRemoteConfig());
+
     // Keep the framework's lifecycle handler so a background launch can resume frame scheduling.
     WidgetsBinding.instance.addObserver(this);
   }
@@ -183,7 +188,11 @@ class _ChaldeaState extends State<Chaldea> with AfterLayoutMixin, WidgetsBinding
     if (PlatformU.isWindows) {
       MethodChannelChaldea.setWindowPos();
     }
+    if (db.settings.display.privacy.needsConsent || db.settings.tips.starter) {
+      AppAds.skipSplashForEntry();
+    }
     await _ensurePrivacyConsent(context);
+    AppAds.openSplashStartupWindow();
     AppAds.init();
 
     // Silent migration of legacy Worker tokens runs in the background after the
@@ -207,7 +216,7 @@ class _ChaldeaState extends State<Chaldea> with AfterLayoutMixin, WidgetsBinding
 
     if (db.settings.platform.showSystemTray) AppWindowUtil.setTray();
 
-    CachedApi.remoteConfig();
+    unawaited(AppAds.init());
     if (db.settings.network.autoUpdateApp &&
         !kIsWeb &&
         (DateTime.now().timestamp - db.settings.misc.lastLaunchTime > 7 * kSecsPerDay ||

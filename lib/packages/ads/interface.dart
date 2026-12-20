@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart' show PlatformException;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:chaldea/models/userdata/remote_config.dart';
@@ -11,17 +13,32 @@ class AppAdSize {
 class AdFeatureDecision {
   AdFeatureDecision._();
 
-  /// Remote `forcedOn`/`off` wins; otherwise local state, then [fallback].
-  static bool shouldEnable(AdFeatureState remoteState, AdFeatureState localState, {bool fallback = true}) {
-    if (remoteState == AdFeatureState.forcedOn) return true;
-    if (remoteState == AdFeatureState.off) return false;
+  /// A remote lock wins. Otherwise use the local choice, then the remote default.
+  static bool shouldEnable(
+    AdFeatureState remoteState,
+    AdFeatureState localState, {
+    bool fallback = true,
+    bool ignoreRemote = false,
+  }) {
+    if (!ignoreRemote) {
+      if (remoteState == AdFeatureState.forcedOn) return true;
+      if (remoteState == AdFeatureState.off) return false;
+    }
     if (localState == AdFeatureState.off) return false;
     if (localState == AdFeatureState.on) return true;
+    if (!ignoreRemote && remoteState == AdFeatureState.on) return true;
     return fallback;
   }
 }
 
-enum AdEventType { loaded, present, exposure, clicked, closed, skipped, completed, error, reward }
+enum AdEventType { requested, loaded, present, exposure, clicked, closed, skipped, completed, error, reward }
+
+enum AdRequestMode {
+  normal,
+  test;
+
+  bool get isTest => this == .test;
+}
 
 class AdEventData {
   final String adId;
@@ -53,6 +70,22 @@ class AdEventData {
     this.rewardName,
   });
 
+  factory AdEventData.failure(String adId, Object? error) {
+    final platformError = error is PlatformException ? error : null;
+    final message = (platformError?.message ?? error?.toString())?.trim();
+    // Unionad forwards either an Android "code , message" string or an iOS NSError description.
+    final match = RegExp(r'^\s*(\d+)\s*,|\bCode=(\d+)\b').firstMatch(message ?? '');
+    final code = int.tryParse(platformError?.code ?? '') ?? int.tryParse(match?.group(1) ?? match?.group(2) ?? '');
+    return AdEventData(
+      adId: adId,
+      type: .error,
+      errCode: code,
+      errMsg: message == null || message.isEmpty ? 'SDK returned no error message' : message,
+    );
+  }
+
+  String get diagnosticText => [adId, type.name, if (errCode != null) 'code=$errCode', ?errMsg].join(' · ');
+
   @override
   String toString() {
     return 'AdEventData(adId: $adId, type: $type, errCode: $errCode, errMsg: $errMsg)';
@@ -61,16 +94,11 @@ class AdEventData {
 
 typedef AdEventCallback = void Function(AdEventData event);
 
-class AdsConfig {
-  AdsConfig._();
-
-  static const String appId = 'YOUR_GROMORE_APP_ID';
-}
-
 class AdOptions {
   final String name;
 
-  final AppAdSize size;
+  /// Render size for an embedded ad view, such as a banner.
+  final AppAdSize? size;
 
   /// Universal id; platform-specific ids take precedence.
   final String? posId;
@@ -86,7 +114,7 @@ class AdOptions {
 
   const AdOptions({
     required this.name,
-    required this.size,
+    this.size,
     this.posId,
     this.androidPosId,
     this.iosPosId,
@@ -121,15 +149,12 @@ class AdOptions {
   }
 
   /// Home page carousel banner ad slot
-  static const homeCarousel = AdOptions(
-    name: "home-carousel",
-    size: AppAdSize(300, 75),
-    posId: 'YOUR_GROMORE_BANNER_POS_ID',
-    webId: '9573402336',
-  );
+  static const homeCarousel = AdOptions(name: 'home-carousel', size: AppAdSize(300, 130), webId: '9573402336');
+
+  static const gachaBanner = AdOptions(name: 'gacha-banner', size: AppAdSize(300, 75));
 
   /// App open ad slot
-  static const appOpen = AdOptions(name: 'app-open', size: AppAdSize(800, 800), posId: 'YOUR_GROMORE_SPLASH_POS_ID');
+  static const splash = AdOptions(name: 'splash-launch');
 }
 
 abstract class AppAdInterface {
@@ -137,23 +162,34 @@ abstract class AppAdInterface {
 
   bool get supportBannerAd;
 
-  bool get supportAppOpenAd;
+  bool get supportSplashAd;
 
   bool get supportInterstitialAd;
 
   bool get initialized;
 
-  Future<void> init();
+  Future<void> init({AdRequestMode mode = .normal});
 
-  Future<void> initAppOpenAd();
+  Future<void> initSplashAd();
 
-  Future<void> showAppOpenAdIfAvailable();
+  void openSplashStartupWindow();
 
-  Future<void> showInterstitialAd(String posId);
+  Future<void> finishSplashStartup();
 
-  Widget buildBanner(BuildContext context, AdOptions options, WidgetBuilder? placeholder);
+  void skipSplashForEntry();
 
-  Widget? buildAppOpen(BuildContext context, AdOptions options);
+  Future<void> showSplashAdIfAvailable({AdRequestMode mode = .normal});
+
+  Future<void> showInterstitialAd(String posId, {AdRequestMode mode = .normal});
+
+  Widget buildBanner(
+    BuildContext context,
+    AdOptions options,
+    WidgetBuilder? placeholder, {
+    AdRequestMode mode = .normal,
+  });
+
+  Widget? buildSplash(BuildContext context, AdOptions options);
 
   void setAdEventListener(AdEventCallback? callback);
 

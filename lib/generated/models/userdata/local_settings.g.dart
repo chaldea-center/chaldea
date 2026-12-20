@@ -583,12 +583,17 @@ AdSetting _$AdSettingFromJson(Map json) => $checkedCreate('AdSetting', json, ($c
   final val = AdSetting(
     enabled: $checkedConvert('enabled', (v) => $enumDecodeNullable(_$AdFeatureStateEnumMap, v) ?? .defaults),
     banner: $checkedConvert('banner', (v) => $enumDecodeNullable(_$AdFeatureStateEnumMap, v) ?? .defaults),
-    appOpen: $checkedConvert('appOpen', (v) => $enumDecodeNullable(_$AdFeatureStateEnumMap, v) ?? .defaults),
+    splash: $checkedConvert('splash', (v) => $enumDecodeNullable(_$AdFeatureStateEnumMap, v) ?? .defaults),
     interstitial: $checkedConvert('interstitial', (v) => $enumDecodeNullable(_$AdFeatureStateEnumMap, v) ?? .defaults),
+    ignoreRemote: $checkedConvert('ignoreRemote', (v) => v as bool? ?? false),
     personalizedAds: $checkedConvert('personalizedAds', (v) => v as bool?),
     attAuthorized: $checkedConvert('attAuthorized', (v) => v as bool?),
     lastAttRequestTime: $checkedConvert('lastAttRequestTime', (v) => (v as num?)?.toInt() ?? 0),
-    lastAppOpen: $checkedConvert('lastAppOpen', (v) => (v as num?)?.toInt() ?? 0),
+    splashConfigFetchedAt: $checkedConvert('splashConfigFetchedAt', (v) => (v as num?)?.toInt() ?? 0),
+    splashImpressions: $checkedConvert(
+      'splashImpressions',
+      (v) => (v as List<dynamic>?)?.map((e) => (e as num).toInt()).toList(),
+    ),
   );
   return val;
 });
@@ -596,12 +601,14 @@ AdSetting _$AdSettingFromJson(Map json) => $checkedCreate('AdSetting', json, ($c
 Map<String, dynamic> _$AdSettingToJson(AdSetting instance) => <String, dynamic>{
   'enabled': _$AdFeatureStateEnumMap[instance.enabled]!,
   'banner': _$AdFeatureStateEnumMap[instance.banner]!,
-  'appOpen': _$AdFeatureStateEnumMap[instance.appOpen]!,
+  'splash': _$AdFeatureStateEnumMap[instance.splash]!,
   'interstitial': _$AdFeatureStateEnumMap[instance.interstitial]!,
+  'ignoreRemote': instance.ignoreRemote,
   'personalizedAds': instance.personalizedAds,
   'attAuthorized': instance.attAuthorized,
   'lastAttRequestTime': instance.lastAttRequestTime,
-  'lastAppOpen': instance.lastAppOpen,
+  'splashConfigFetchedAt': instance.splashConfigFetchedAt,
+  'splashImpressions': instance.splashImpressions,
 };
 
 const _$AdFeatureStateEnumMap = {

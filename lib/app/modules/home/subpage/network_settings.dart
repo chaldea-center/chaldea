@@ -211,7 +211,7 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
             Center(
               child: TextButton(
                 onPressed: () async {
-                  await showEasyLoading(() => CachedApi.remoteConfig(expireAfter: .zero));
+                  await showEasyLoading(() => CachedApi.loadRemoteConfig(expireAfter: .zero));
                   if (mounted) setState(() {});
                 },
                 child: Text('Refresh config'),

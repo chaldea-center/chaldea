@@ -171,7 +171,6 @@ class ServerFeedbackHandler extends ReportHandler {
   /// List temporary blocked error on gitee wiki
   ///
   /// Fetch from https://gitee.com/chaldea-center/chaldea/wikis/blocked_error?sort_id=4200566
-  List<String>? _blockedErrors;
 
   Future<bool> _isBlockedError(Report report) async {
     if (report is FeedbackReport) return false;
@@ -231,18 +230,8 @@ class ServerFeedbackHandler extends ReportHandler {
         return true;
       }
     }
-    if (_blockedErrors == null) {
-      _blockedErrors = (await CachedApi.remoteConfig()).blockedErrors;
-      _blockedErrors?.removeWhere((e) => e.isEmpty);
-      // logger_.logger.d('_blockedErrors=${jsonEncode(_blockedErrors)}');
-    }
-
-    bool? shouldIgnore = _blockedErrors?.any((e) => error.contains(e) || stackTrace.contains(e));
-    if (shouldIgnore == true) {
-      // logger_.logger.e('don\'t send blocked error', report.error, report.stackTrace);
-      return true;
-    }
-    return false;
+    final blocked = db.settings.remoteConfig.blockedErrors;
+    return blocked.any((entry) => entry.isNotEmpty && (error.contains(entry) || stackTrace.contains(entry)));
   }
 
   Future<Uint8List?> _captureScreenshot() async {

@@ -46,7 +46,7 @@ abstract class AlarmX {
         volumeSettings: VolumeSettings.fade(fadeDuration: const Duration(seconds: 5)),
         notificationSettings: NotificationSettings(title: title, body: body, stopButton: 'STOP'),
         loopAudio: true,
-        vibrate: true,
+        vibrate: false,
       ),
     );
   }

@@ -7,6 +7,7 @@ import 'package:chaldea/app/app.dart';
 import 'package:chaldea/app/modules/servant/servant_list.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/models.dart';
+import 'package:chaldea/packages/ads/ads.dart';
 import 'package:chaldea/packages/analysis/analysis.dart';
 import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/utils/utils.dart';
@@ -40,6 +41,8 @@ class _SummonSimulatorPageState extends State<SummonSimulatorPage> {
   List<List<GameCardMixin>> history = [];
 
   Map<GameCardMixin, int> allSummons = {};
+
+  bool get _canShowBanner => AppAds.groMoreConfig?.placements.gachaBanner != null && AppAds.shouldShowBannerAd(null);
 
   @override
   void initState() {
@@ -93,17 +96,24 @@ class _SummonSimulatorPageState extends State<SummonSimulatorPage> {
         : {...summon.resolvedBanner.valuesNotNull, for (final v in summon.subSummons) ?v.banner}.toList();
     return CustomScrollView(
       slivers: [
+        if (banners.isNotEmpty)
+          SliverToBoxAdapter(
+            child: banners.every((e) => e.contains('/SummonBanners/'))
+                ? CarouselUtil.limitHeightWidget(
+                    context: context,
+                    imageUrls: [],
+                    imageWidgets: banners.map((e) => GachaBanner.url(url: e)).toList(),
+                    aspectRatio: 1344 / 576,
+                  )
+                : CarouselUtil.limitHeightWidget(context: context, imageUrls: banners),
+          ),
+        ListenableBuilder(
+          key: const ValueKey('gacha-ad-banner'),
+          listenable: AppAds.changes,
+          builder: (context, child) => SliverToBoxAdapter(child: _canShowBanner ? _buildAdBanner() : null),
+        ),
         SliverList(
           delegate: SliverChildListDelegate([
-            if (banners.isNotEmpty)
-              banners.every((e) => e.contains('/SummonBanners/'))
-                  ? CarouselUtil.limitHeightWidget(
-                      context: context,
-                      imageUrls: [],
-                      imageWidgets: banners.map((e) => GachaBanner.url(url: e)).toList(),
-                      aspectRatio: 1344 / 576,
-                    )
-                  : CarouselUtil.limitHeightWidget(context: context, imageUrls: banners),
             if (summon.subSummons.length > 1) dropdownButton,
             data.probs.isEmpty
                 ? const Padding(
@@ -154,6 +164,39 @@ class _SummonSimulatorPageState extends State<SummonSimulatorPage> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildAdBanner() {
+    const options = AdOptions.gachaBanner;
+    final size = options.size!;
+    final colors = Theme.of(context).colorScheme;
+    final fallback = ColoredBox(
+      color: colors.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Center(
+          child: Text(
+            S.current.summon_gacha_footer,
+            style: TextStyle(color: colors.onSurfaceVariant),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: SizedBox(
+        height: size.height.toDouble(),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: size.width.toDouble(),
+            height: size.height.toDouble(),
+            child: BannerAdWidget(options: options, placeholder: (_) => fallback),
+          ),
+        ),
+      ),
     );
   }
 

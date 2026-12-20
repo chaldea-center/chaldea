@@ -38,7 +38,7 @@ subprojects {
 
 // GroMore declares compileSdk 31, below the minimum required by its AndroidX dependencies.
 subprojects {
-    if (name == "flutter_gromore_ads") {
+    if (name == "unionad_android") {
         afterEvaluate {
             extensions.configure<com.android.build.api.dsl.LibraryExtension> {
                 compileSdk = project(":app").extensions.getByType<com.android.build.api.dsl.ApplicationExtension>().compileSdk

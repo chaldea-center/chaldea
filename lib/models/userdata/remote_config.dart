@@ -2,8 +2,11 @@ import 'package:chaldea/utils/utils.dart';
 
 import '../db.dart';
 import '_helper.dart';
-import 'local_settings.dart';
+import 'ad_config.dart';
+import 'local_settings.dart' show ProxySettings;
 import 'version.dart';
+
+export 'ad_config.dart';
 
 part '../../generated/models/userdata/remote_config.g.dart';
 
@@ -105,62 +108,6 @@ class UrlProxy {
     if (_cn == null) map.remove('cn');
     return map;
   }
-}
-
-@JsonSerializable()
-class AdConfig {
-  AdFeatureState enabled;
-  AdFeatureState bannerEnabled;
-  AdFeatureState appOpenEnabled;
-  AdFeatureState interstitialEnabled;
-  int appOpenMinInterval;
-  int bannerFrequency;
-  int interstitialMinInterval;
-  bool forceNonPersonalized;
-
-  AdConfig({
-    this.enabled = .defaults,
-    this.bannerEnabled = .defaults,
-    this.appOpenEnabled = .defaults,
-    this.interstitialEnabled = .defaults,
-    this.appOpenMinInterval = 7200,
-    this.bannerFrequency = 0,
-    this.interstitialMinInterval = 0,
-    this.forceNonPersonalized = false,
-  });
-
-  factory AdConfig.fromJson(Map<String, dynamic> data) => _$AdConfigFromJson(data);
-
-  Map<String, dynamic> toJson() => _$AdConfigToJson(this);
-}
-
-enum AdFeatureState {
-  defaults(0),
-  on(1),
-  off(2),
-  forcedOn(3); // server-only
-
-  const AdFeatureState(this.code);
-
-  final int code;
-
-  static AdFeatureState fromValue(String? value) {
-    if (value == null) return defaults;
-    return AdFeatureState.values.firstWhere((e) => e.name == value, orElse: () => defaults);
-  }
-
-  static AdFeatureState fromCode(int? code) {
-    if (code == null) return defaults;
-    return AdFeatureState.values.firstWhere((e) => e.code == code, orElse: () => defaults);
-  }
-
-  bool get isEnabled => this == on || this == forcedOn;
-
-  bool get isDisabled => this == off;
-
-  bool get isForced => this == forcedOn;
-
-  bool get isDefault => this == defaults;
 }
 
 class HostsX {

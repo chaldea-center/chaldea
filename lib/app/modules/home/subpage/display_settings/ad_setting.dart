@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:chaldea/app/app.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/packages/ads/ads.dart';
+import 'package:chaldea/packages/app_info.dart';
 import 'package:chaldea/packages/platform/platform.dart';
+import 'package:chaldea/utils/extension.dart';
 import 'package:chaldea/utils/material.dart';
+import 'package:chaldea/widgets/modern/modern.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
 import '../feedback_page.dart';
+import 'ad_test_page.dart';
 
 class AdSettingPage extends StatefulWidget {
   const AdSettingPage({super.key});
@@ -18,68 +24,156 @@ class AdSettingPage extends StatefulWidget {
 }
 
 class _AdSettingPageState extends State<AdSettingPage> {
+  bool _resettingAdHistory = false;
+  Timer? _splashStatusTimer;
+
   AdSetting get setting => db.settings.display.ad;
   AdConfig get remoteAd => db.settings.remoteConfig.ad;
 
-  static bool _locked(AdFeatureState remote) => remote.isForced || remote == AdFeatureState.off;
+  @override
+  void initState() {
+    super.initState();
+    if (AppInfo.isDebugOn) {
+      _splashStatusTimer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    _splashStatusTimer?.cancel();
+    super.dispose();
+  }
+
+  bool _locked(AdFeatureState remote) => !AppAds.ignoresRemote && (remote.isForced || remote.isDisabled);
 
   Widget _switchTile({
     required String title,
     required AdFeatureState remote,
     required AdFeatureState local,
     required ValueChanged<AdFeatureState> onChanged,
+    bool fallback = true,
   }) {
     return SwitchListTile.adaptive(
-      value: AdFeatureDecision.shouldEnable(remote, local, fallback: false),
+      value: AdFeatureDecision.shouldEnable(remote, local, fallback: fallback, ignoreRemote: AppAds.ignoresRemote),
       title: Text(title),
-      onChanged: (v) => setState(() => onChanged(v ? AdFeatureState.on : AdFeatureState.off)),
+      onChanged: _locked(remote) ? null : (v) => _updateSettings(() => onChanged(v ? .on : .off)),
+    );
+  }
+
+  Future<void> _updateSettings(VoidCallback update) async {
+    update();
+    db.notifySettings();
+    AppAds.notifyChanged();
+    await AppAds.init();
+  }
+
+  Future<void> _resetAdHistory() async {
+    if (!AppInfo.isDebugOn || _resettingAdHistory) return;
+    setState(() => _resettingAdHistory = true);
+    try {
+      setting.splashImpressions.clear();
+      db.notifySettings();
+      await db.saveSettings();
+    } finally {
+      if (mounted) setState(() => _resettingAdHistory = false);
+    }
+  }
+
+  Widget _buildAdHistoryTile() {
+    final maxShows = AppAds.splashMaxShowsPer24h;
+    final status = setting.splashFrequencyStatus(
+      DateTime.now().timestamp,
+      maxShows: maxShows,
+      minIntervalSeconds: AppAds.splashMinIntervalSeconds,
+    );
+    final lastShown = status.lastShownAt?.sec2date().toCustomString() ?? '—';
+    final cooldown = switch (status.cooldownSeconds) {
+      null => 'Disabled',
+      0 => '0s',
+      final seconds => Duration(seconds: seconds).toStringX(),
+    };
+    return ListTile(
+      title: const Text('Reset ad frequency history'),
+      subtitle: Text(
+        'Splash shows in the last 24h: ${status.showsInLast24h} / $maxShows\n'
+        'Last shown: $lastShown\n'
+        'Cooldown: $cooldown',
+      ),
+      isThreeLine: true,
+      enabled: !_resettingAdHistory,
+      onTap: _resetAdHistory,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final masterLocked = _locked(remoteAd.enabled);
-    final typeTiles = <Widget>[
-      if (!_locked(remoteAd.bannerEnabled))
-        _switchTile(
-          title: S.current.ad_type_banner,
-          remote: remoteAd.bannerEnabled,
-          local: setting.banner,
-          onChanged: (v) => setting.banner = v,
-        ),
-      if (!_locked(remoteAd.appOpenEnabled))
-        _switchTile(
-          title: S.current.ad_type_app_open,
-          remote: remoteAd.appOpenEnabled,
-          local: setting.appOpen,
-          onChanged: (v) => setting.appOpen = v,
-        ),
-      if (!_locked(remoteAd.interstitialEnabled))
-        _switchTile(
-          title: S.current.ad_type_interstitial,
-          remote: remoteAd.interstitialEnabled,
-          local: setting.interstitial,
-          onChanged: (v) => setting.interstitial = v,
-        ),
-    ];
+    return ListenableBuilder(listenable: AppAds.changes, builder: (context, child) => _buildSettings());
+  }
+
+  Widget _buildSettings() {
+    final remoteEnabled = AppAds.remoteEnabled;
+    final showDebugOverride = AppInfo.isDebugOn;
+    final showBanner = AppAds.instance.supportBannerAd && AppAds.allowsNormalBannerAndInterstitial;
+    final showSplash = AppAds.instance.supportSplashAd;
+    final showInterstitial = AppAds.instance.supportInterstitialAd && AppAds.allowsNormalBannerAndInterstitial;
 
     return Scaffold(
       appBar: AppBar(title: Text(S.current.ad)),
       body: ListView(
         children: [
-          if (!masterLocked)
-            TileGroup(
-              header: S.current.ad,
-              children: [
-                _switchTile(
-                  title: S.current.ad,
-                  remote: remoteAd.enabled,
-                  local: setting.enabled,
-                  onChanged: (v) => setting.enabled = v,
+          TileGroup(
+            header: S.current.ad,
+            children: [
+              _switchTile(
+                title: S.current.ad,
+                remote: remoteEnabled,
+                local: setting.enabled,
+                fallback: false,
+                onChanged: (v) => setting.enabled = v,
+              ),
+              if (showDebugOverride)
+                SwitchListTile.adaptive(
+                  title: const Text('Ignore remote'),
+                  value: AppAds.ignoresRemote,
+                  onChanged: (value) {
+                    if (AppInfo.isDebugOn) _updateSettings(() => setting.ignoreRemote = value);
+                  },
                 ),
+              if (showDebugOverride) _buildAdHistoryTile(),
+              if (AppAds.canTestAds)
+                ActionRow(
+                  title: AdTestPage.title,
+                  onTap: () => router.push(child: const AdTestPage()),
+                ),
+            ],
+          ),
+          if (showBanner || showSplash || showInterstitial)
+            TileGroup(
+              header: S.current.ad_types,
+              children: [
+                if (showBanner)
+                  _switchTile(
+                    title: S.current.ad_type_banner,
+                    remote: remoteAd.banner.enabled,
+                    local: setting.banner,
+                    onChanged: (v) => setting.banner = v,
+                  ),
+                if (showSplash)
+                  _switchTile(
+                    title: S.current.ad_type_app_open,
+                    remote: remoteAd.splash.enabled,
+                    local: setting.splash,
+                    onChanged: (v) => setting.splash = v,
+                  ),
+                if (showInterstitial)
+                  _switchTile(
+                    title: S.current.ad_type_interstitial,
+                    remote: remoteAd.interstitial.enabled,
+                    local: setting.interstitial,
+                    onChanged: (v) => setting.interstitial = v,
+                  ),
               ],
             ),
-          if (typeTiles.isNotEmpty) TileGroup(header: S.current.ad_types, children: typeTiles),
           TileGroup(
             header: S.current.privacy_and_feedback,
             children: [

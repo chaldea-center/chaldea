@@ -247,6 +247,8 @@ class ApiCacheManager {
     return _downloading.containsKey(_RequestOptionsX.getHashKey(method.methodName, url, data));
   }
 
+  int? cachedGetTimestamp(String url) => _data[_RequestOptionsX.getHashKey('GET', url, null)]?.timestamp;
+
   bool isFailed(String url, {HttpRequestMethod method = HttpRequestMethod.get, dynamic data}) {
     return _failed.containsKey(_RequestOptionsX.getHashKey(method.methodName, url, data));
   }

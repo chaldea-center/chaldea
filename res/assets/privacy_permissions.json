@@ -37,6 +37,10 @@
         },
         {
           "kind": "uses-permission",
+          "name": "android.permission.CHANGE_NETWORK_STATE"
+        },
+        {
+          "kind": "uses-permission",
           "name": "android.permission.CHANGE_WIFI_STATE"
         },
         {
@@ -79,10 +83,6 @@
         {
           "kind": "uses-permission",
           "name": "android.permission.USE_FULL_SCREEN_INTENT"
-        },
-        {
-          "kind": "uses-permission",
-          "name": "android.permission.VIBRATE"
         },
         {
           "kind": "uses-permission",
@@ -136,6 +136,12 @@
           "protectionLevel": "0x00000002"
         },
         {
+          "kind": "permission",
+          "module": "base",
+          "name": "cc.narumi.chaldea.openadsdk.permission.TT_PANGOLIN",
+          "protectionLevel": "0x00000002"
+        },
+        {
           "kind": "uses-permission",
           "module": "base",
           "name": "android.permission.ACCESS_NETWORK_STATE"
@@ -149,6 +155,16 @@
           "kind": "uses-permission",
           "module": "base",
           "name": "android.permission.ACCESS_WIFI_STATE"
+        },
+        {
+          "kind": "uses-permission",
+          "module": "base",
+          "name": "android.permission.CHANGE_NETWORK_STATE"
+        },
+        {
+          "kind": "uses-permission",
+          "module": "base",
+          "name": "android.permission.CHANGE_WIFI_STATE"
         },
         {
           "kind": "uses-permission",
@@ -199,11 +215,6 @@
         {
           "kind": "uses-permission",
           "module": "base",
-          "name": "android.permission.VIBRATE"
-        },
-        {
-          "kind": "uses-permission",
-          "module": "base",
           "name": "android.permission.WAKE_LOCK"
         },
         {
@@ -216,6 +227,16 @@
           "kind": "uses-permission",
           "module": "base",
           "name": "cc.narumi.chaldea.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        },
+        {
+          "kind": "uses-permission",
+          "module": "base",
+          "name": "cc.narumi.chaldea.openadsdk.permission.TT_PANGOLIN"
+        },
+        {
+          "kind": "uses-permission",
+          "module": "base",
+          "name": "com.asus.msa.SupplementaryDID.ACCESS"
         },
         {
           "kind": "uses-permission",
@@ -298,10 +319,6 @@
         {
           "kind": "uses-permission",
           "name": "android.permission.USE_FULL_SCREEN_INTENT"
-        },
-        {
-          "kind": "uses-permission",
-          "name": "android.permission.VIBRATE"
         },
         {
           "kind": "uses-permission",

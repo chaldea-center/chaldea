@@ -53,6 +53,10 @@
 -dontwarn com.bytedance.embed_dr.**
 -dontwarn com.bytedance.framwork.core.sdkmonitor.**
 -dontwarn com.bytedance.keva.**
+-dontwarn com.bytedance.JProtect
+# The SDK checks for this optional material capture helper before using it.
+-dontwarn com.bytedance.msdk.report.plugin.AdnMaterialWindowCopyUtils
+-dontwarn com.bytedance.msdk.report.plugin.AdnMaterialWindowCopyUtils$CopyRequest
 -dontwarn okhttp3.**
 
 # okio

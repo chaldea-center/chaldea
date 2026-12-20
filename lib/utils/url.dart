@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher_string.dart' as launcher_string;
 
 import '../generated/l10n.dart';
 import '../models/userdata/remote_config.dart';
+import '../packages/ads/ads.dart';
 import '../packages/language.dart';
 import '../packages/platform/platform.dart';
 import 'constants.dart';
@@ -97,14 +98,10 @@ class UriX {
   }
 }
 
-Future<bool> launch(String url, {bool? external}) {
-  final mode = external ?? PlatformU.isAndroid
-      ? launcher.LaunchMode.externalApplication
-      : launcher.LaunchMode.platformDefault;
-  return launcher.launchUrl(Uri.parse(url), mode: mode);
-}
+Future<bool> launch(String url, {bool? external}) => launchUri(Uri.parse(url), external: external);
 
 Future<bool> launchUri(Uri uri, {bool? external}) {
+  if (PlatformU.isMobile) AppAds.skipSplashForEntry();
   final mode = external ?? PlatformU.isAndroid
       ? launcher.LaunchMode.externalApplication
       : launcher.LaunchMode.platformDefault;

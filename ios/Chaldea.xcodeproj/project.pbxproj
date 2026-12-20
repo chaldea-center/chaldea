@@ -12,6 +12,7 @@
 		5F7E5D9CFB76C6A119CC916D /* Pods_Chaldea.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F80F63FEA2311F8C65EE0BA2 /* Pods_Chaldea.framework */; };
 		6B2327C8DA685EC8444BCD4B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C1F23A30640C454BFD638867 /* InfoPlist.strings */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
+		A43C7B1D2E4F5A6098B7C6D1 /* GroMoreSplash.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43C7B1D2E4F5A6098B7C6D2 /* GroMoreSplash.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		931401532D8EEE4600D2A0B5 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 931401522D8EEE4600D2A0B5 /* WidgetKit.framework */; };
 		931401552D8EEE4600D2A0B5 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 931401542D8EEE4600D2A0B5 /* SwiftUI.framework */; };
@@ -64,6 +65,7 @@
 		534F2FFB52B7316FF6E70B3F /* Pods-Chaldea.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Chaldea.profile.xcconfig"; path = "Target Support Files/Pods-Chaldea/Pods-Chaldea.profile.xcconfig"; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Chaldea-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Chaldea-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A43C7B1D2E4F5A6098B7C6D2 /* GroMoreSplash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroMoreSplash.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		931401512D8EEE4600D2A0B5 /* FakerStatusWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FakerStatusWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -195,6 +197,7 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				A43C7B1D2E4F5A6098B7C6D2 /* GroMoreSplash.swift */,
 				74858FAD1ED2DC5600515810 /* Chaldea-Bridging-Header.h */,
 			);
 			path = Chaldea;
@@ -440,6 +443,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				A43C7B1D2E4F5A6098B7C6D1 /* GroMoreSplash.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

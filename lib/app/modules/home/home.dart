@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:chaldea/generated/l10n.dart';
+import 'package:chaldea/packages/ads/ads.dart';
 import 'package:chaldea/packages/app_info.dart';
 import 'package:chaldea/packages/split_route/split_route.dart';
 import 'package:chaldea/utils/utils.dart';
@@ -23,6 +24,12 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with AfterLayoutMixin {
   int _curIndex = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) == true) AppAds.startHomeBannerDelay();
+  }
 
   @override
   Widget build(BuildContext context) {

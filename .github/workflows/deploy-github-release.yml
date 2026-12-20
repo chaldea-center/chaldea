@@ -139,6 +139,16 @@ jobs:
         if: matrix.target != 'android'
         run: flutter build ${{ matrix.build_target }} -v --release
 
+      - name: Supply bundled configuration for the official APK
+        if: matrix.target == 'android' && github.repository == 'chaldea-center/chaldea'
+        env:
+          APP_BUNDLE_CONFIG_JSON: ${{ vars.APP_BUNDLE_CONFIG_JSON }}
+        run: |
+          if [[ -n "$APP_BUNDLE_CONFIG_JSON" ]]; then
+            jq -e 'type == "object"' <<< "$APP_BUNDLE_CONFIG_JSON" > /dev/null
+            printf '%s\n' "$APP_BUNDLE_CONFIG_JSON" > res/config/app.json
+          fi
+
       - name: Build release (Android APK+AAB)
         if: matrix.target == 'android'
         run: |

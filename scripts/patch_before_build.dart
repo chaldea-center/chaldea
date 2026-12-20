@@ -2,12 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 
 /// `dart ./scripts/patch_before_build.dart ${{ matrix.target }} ${{ github.ref }}`
+/// GroMore is stripped only for `fdroid` (not FOSS-compatible). Play keeps ads:
+/// the current SDK satisfies 16 KB page-size alignment.
 void main(List<String> args) {
   print('Patch before build, args=$args');
 
-  _patchFlutter();
+  final String? target = args.firstOrNull;
+  final withoutAds = target == 'fdroid';
 
-  final String target = args[0];
+  _patchFlutter();
+  if (withoutAds) patchNoGromore();
+
   final String? ref = args.length >= 2 ? args[1] : null;
   if (target == 'windows') {
     // _patchWindows();
@@ -16,8 +21,6 @@ void main(List<String> args) {
     // _patchLinux();
   } else if (target == 'android' && ref == 'refs/heads/main') {
     // _patchAndroidPreview();
-  } else if (target == 'fdroid' || target == 'android-play') {
-    patchNoGromore();
   } else if (target == 'web') {
     patchWebIconKeepAlive();
   }
@@ -58,64 +61,69 @@ void patchAndroidPreview() {
   print('set applicationIdSuffix=.preview and app_name=Chaldea Preview');
 }
 
-/// Removes flutter_gromore_ads before building the Play App Bundle.
-///
-/// Pangle mediation-sdk 5.9.2.8 ships arm64 libraries whose PT_LOAD alignment
-/// is 4 KB; Google Play rejects such bundles on 16 KB page-size devices.
-/// F-Droid uses the same patch because the SDK is not FOSS-compatible.
+/// Excludes GroMore from the current build workspace.
 ///
 /// Strict by design: an unexpected source layout or a stale reference fails
 /// the build instead of silently producing a non-compliant bundle.
 void patchNoGromore() {
-  const packageName = 'flutter_gromore_ads';
+  const packageName = 'flutter_unionad';
+  const adPackages = [packageName, 'unionad_android', 'unionad_ios', 'unionad_ohos', 'unionad_interface'];
   const adsPath = 'lib/packages/ads/ads.dart';
   const mobilePath = 'lib/packages/ads/ad_mobile.dart';
+  const activityPath = 'android/app/src/main/kotlin/cc/narumi/chaldea/MainActivity.kt';
+  const splashPath = 'android/app/src/main/kotlin/cc/narumi/chaldea/splash/GroMoreSplash.kt';
 
   final pubspec = File('pubspec.yaml');
   final ads = File(adsPath);
   final mobile = File(mobilePath);
-  if (!pubspec.existsSync() || !ads.existsSync()) {
-    throw 'Run from the repository root: pubspec.yaml or $adsPath is missing.';
-  }
+  final activity = File(activityPath);
+  final splash = File(splashPath);
 
   final pubspecSource = pubspec.readAsStringSync();
   final adsSource = ads.readAsStringSync();
-  final dependencyPattern = RegExp(r'^[ \t]*flutter_gromore_ads:[^\n]*\n?', multiLine: true);
+  final activitySource = activity.readAsStringSync();
+  final dependencyPattern = RegExp('^[ \\t]*$packageName:[^\\n]*\\n?', multiLine: true);
   final importPattern = RegExp(
     r"import 'ad_stub\.dart' if \(dart\.library\.io\) 'ad_mobile\.dart' "
     r"if \(dart\.library\.js\) 'ad_web\.dart';",
   );
-  final dependencies = dependencyPattern.allMatches(pubspecSource).toList();
-  final imports = importPattern.allMatches(adsSource).toList();
+  final activityImport = RegExp(r'^import cc\.narumi\.chaldea\.splash\.GroMoreSplash\r?\n', multiLine: true);
+  final activityRegistration = RegExp(r'^ +flutterEngine\.plugins\.add\(GroMoreSplash\(\)\)\r?\n', multiLine: true);
+  final matches = {
+    'pubspec.yaml': dependencyPattern.allMatches(pubspecSource).length,
+    adsPath: importPattern.allMatches(adsSource).length,
+    mobilePath: mobile.existsSync() ? 1 : 0,
+    'MainActivity import': activityImport.allMatches(activitySource).length,
+    'MainActivity registration': activityRegistration.allMatches(activitySource).length,
+    splashPath: splash.existsSync() ? 1 : 0,
+  };
 
-  if (dependencies.isEmpty && imports.isEmpty && !mobile.existsSync()) {
+  if (matches.values.every((count) => count == 1)) {
+    // The only supported Dart reference is the conditional import in ads.dart.
+    final strayRefs = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart') && file.path != adsPath)
+        .where((file) => file.readAsStringSync().contains('ad_mobile.dart'))
+        .map((file) => file.path)
+        .toList();
+    if (strayRefs.isNotEmpty) {
+      throw '[patch-no-gromore] unexpected ad_mobile.dart references: ${strayRefs.join(', ')}';
+    }
+
+    pubspec.writeAsStringSync(pubspecSource.replaceFirst(dependencyPattern, ''));
+    ads.writeAsStringSync(
+      adsSource.replaceFirst(importPattern, "import 'ad_stub.dart' if (dart.library.js) 'ad_web.dart';"),
+    );
+    activity.writeAsStringSync(activitySource.replaceFirst(activityImport, '').replaceFirst(activityRegistration, ''));
+    mobile.deleteSync();
+    splash.deleteSync();
+    print('[patch-no-gromore] excluded $packageName and the splash bridge');
+  } else if (matches.values.every((count) => count == 0)) {
     print('[patch-no-gromore] already applied');
-    return;
+  } else {
+    throw '[patch-no-gromore] unexpected source layout: $matches. Refusing a partial patch.';
   }
-  if (dependencies.length != 1 || imports.length != 1 || !mobile.existsSync()) {
-    throw '[patch-no-gromore] unexpected source layout: '
-        'pubspec matches=${dependencies.length}, ads.dart matches=${imports.length}, '
-        'ad_mobile.dart exists=${mobile.existsSync()}. Refusing a partial patch.';
-  }
-
-  // The only supported reference is the conditional import in ads.dart.
-  final strayRefs = Directory('lib')
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((file) => file.path.endsWith('.dart') && file.path != adsPath)
-      .where((file) => file.readAsStringSync().contains('ad_mobile.dart'))
-      .map((file) => file.path)
-      .toList();
-  if (strayRefs.isNotEmpty) {
-    throw '[patch-no-gromore] unexpected ad_mobile.dart references: ${strayRefs.join(', ')}';
-  }
-
-  pubspec.writeAsStringSync(pubspecSource.replaceFirst(dependencyPattern, ''));
-  ads.writeAsStringSync(
-    adsSource.replaceFirst(importPattern, "import 'ad_stub.dart' if (dart.library.js) 'ad_web.dart';"),
-  );
-  mobile.deleteSync();
-  print('[patch-no-gromore] removed $packageName and switched ads.dart to the stub');
 
   final flutter = Platform.isWindows ? 'flutter.bat' : 'flutter';
   final pubGet = Process.runSync(flutter, ['pub', 'get'], runInShell: true);
@@ -126,20 +134,24 @@ void patchNoGromore() {
   }
 
   final stale = <String, bool>{
-    'pubspec.yaml': File('pubspec.yaml').readAsStringSync().contains(packageName),
-    'pubspec.lock': File('pubspec.lock').readAsStringSync().contains('  $packageName:'),
-    '.flutter-plugins-dependencies': File('.flutter-plugins-dependencies').readAsStringSync().contains(packageName),
-    '.dart_tool/package_config.json': File('.dart_tool/package_config.json')
-        .readAsStringSync()
-        .contains('"$packageName"'),
+    'pubspec.yaml': dependencyPattern.hasMatch(File('pubspec.yaml').readAsStringSync()),
+    'pubspec.lock': adPackages.any((name) => File('pubspec.lock').readAsStringSync().contains('  $name:')),
+    '.flutter-plugins-dependencies': adPackages.any(
+      (name) => File('.flutter-plugins-dependencies').readAsStringSync().contains('"$name"'),
+    ),
+    '.dart_tool/package_config.json': adPackages.any(
+      (name) => File('.dart_tool/package_config.json').readAsStringSync().contains('"$name"'),
+    ),
     'ads.dart': File(adsPath).readAsStringSync().contains('ad_mobile.dart'),
     'ad_mobile.dart': File(mobilePath).existsSync(),
+    activityPath: activity.readAsStringSync().contains('GroMoreSplash'),
+    splashPath: splash.existsSync(),
   };
   final failed = stale.entries.where((entry) => entry.value).map((entry) => entry.key).toList();
   if (failed.isNotEmpty) {
     throw '[patch-no-gromore] stale references after pub get: ${failed.join(', ')}';
   }
-  print('[patch-no-gromore] verified: no $packageName reference remains');
+  print('[patch-no-gromore] verified: no Unionad package reference remains');
 }
 
 // ---------------------------------------------------------------------------

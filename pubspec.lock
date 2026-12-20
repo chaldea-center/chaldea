@@ -542,14 +542,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.8.0"
-  flutter_gromore_ads:
-    dependency: "direct main"
-    description:
-      name: flutter_gromore_ads
-      sha256: e86304a95a93efb63640909c71b1e022d82f839e5a7809965a253dafed1a8733
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.2.1"
   flutter_hooks:
     dependency: "direct main"
     description:
@@ -673,6 +665,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.1.1"
+  flutter_unionad:
+    dependency: "direct main"
+    description:
+      name: flutter_unionad
+      sha256: "27aa779a4cdd4d153a25c8843b769eab790b70ff58bd9c467a8bb461b92923b4"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.0.2"
   flutter_web_plugins:
     dependency: "direct main"
     description: flutter
@@ -1620,6 +1620,38 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
+  unionad_android:
+    dependency: transitive
+    description:
+      name: unionad_android
+      sha256: "152ac8cc8844d64f4828a415e69b90b9f73d6f3340c65689f9743e1a177d985b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.2"
+  unionad_interface:
+    dependency: transitive
+    description:
+      name: unionad_interface
+      sha256: "9689615cca86965f64785f7038d5edf7a0ec70fe021fafb5f1cb68c7b5ac6bb1"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.0"
+  unionad_ios:
+    dependency: transitive
+    description:
+      name: unionad_ios
+      sha256: e0ca55f062f5ef4d07361b6c2b04dc8a04a1e5a9233cfb6c70256111f38d7ee3
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.1"
+  unionad_ohos:
+    dependency: transitive
+    description:
+      name: unionad_ohos
+      sha256: "40834795d2c5fafe14e68b2200eabc7e6336b818bcf43776fd8507ea9e639bfe"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.1"
   universal_io:
     dependency: transitive
     description:

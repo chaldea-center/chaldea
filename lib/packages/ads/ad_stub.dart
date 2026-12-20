@@ -11,7 +11,7 @@ class AppAdImpl implements AppAdInterface {
   final bool supportBannerAd = false;
 
   @override
-  final bool supportAppOpenAd = false;
+  final bool supportSplashAd = false;
 
   @override
   final bool supportInterstitialAd = false;
@@ -20,24 +20,38 @@ class AppAdImpl implements AppAdInterface {
   bool get initialized => false;
 
   @override
-  Future<void> init() => Future.value();
+  Future<void> init({AdRequestMode mode = .normal}) => Future.value();
 
   @override
-  Future<void> initAppOpenAd() => Future.value();
+  Future<void> initSplashAd() => Future.value();
 
   @override
-  Future<void> showAppOpenAdIfAvailable() => Future.value();
+  void openSplashStartupWindow() {}
 
   @override
-  Future<void> showInterstitialAd(String posId) => Future.value();
+  Future<void> finishSplashStartup() async {}
 
   @override
-  Widget buildBanner(BuildContext context, AdOptions options, WidgetBuilder? placeholder) {
+  void skipSplashForEntry() {}
+
+  @override
+  Future<void> showSplashAdIfAvailable({AdRequestMode mode = .normal}) => Future.value();
+
+  @override
+  Future<void> showInterstitialAd(String posId, {AdRequestMode mode = .normal}) => Future.value();
+
+  @override
+  Widget buildBanner(
+    BuildContext context,
+    AdOptions options,
+    WidgetBuilder? placeholder, {
+    AdRequestMode mode = .normal,
+  }) {
     return placeholder?.call(context) ?? const SizedBox.shrink();
   }
 
   @override
-  Widget? buildAppOpen(BuildContext context, AdOptions options) {
+  Widget? buildSplash(BuildContext context, AdOptions options) {
     return null;
   }
 

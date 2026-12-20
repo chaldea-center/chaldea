@@ -8,6 +8,7 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:github/github.dart';
 
 import 'package:chaldea/models/models.dart';
+import 'package:chaldea/packages/ads/ads.dart';
 import 'package:chaldea/packages/app_info.dart';
 import 'package:chaldea/packages/language.dart';
 import 'package:chaldea/packages/platform/platform.dart';
@@ -432,14 +433,24 @@ class CachedApi {
   // silent
   static final ApiCacheManager cacheManager = ApiCacheManager(null);
 
-  static Future<RemoteConfig> remoteConfig({Duration? expireAfter}) async {
+  /// Loads remote config once per process; the cache manager dedupes concurrent
+  /// calls and caches the result for the whole session. Callers that only need
+  /// the values read db.settings.remoteConfig directly.
+  static Future<RemoteConfig> loadRemoteConfig({Duration? expireAfter}) async {
     for (final host in {HostsX.dataHost, HostsX.data.global, HostsX.data.cn}) {
+      final url = '$host/config.json';
       RemoteConfig? config = await cacheManager.getModel(
-        '$host/config.json',
-        (data) => db.settings.remoteConfig = RemoteConfig.fromJson(data),
+        url,
+        (data) => RemoteConfig.fromJson(data),
         expireAfter: expireAfter,
       );
-      if (config != null) return config;
+      if (config != null) {
+        db.settings.remoteConfig = config;
+        db.settings.display.ad.splashConfigFetchedAt = cacheManager.cachedGetTimestamp(url) ?? 0;
+        db.notifySettings();
+        AppAds.notifyChanged();
+        return config;
+      }
     }
     return db.settings.remoteConfig;
   }
