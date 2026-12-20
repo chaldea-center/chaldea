@@ -374,6 +374,7 @@ class Servant extends BasicServant {
       growthCurve: growthCurve,
       bondGrowth: bondGrowth,
       expFeed: expFeed,
+      bondGifts: bondGifts,
       bondEquip: bondEquip,
       bondEquips: bondEquips.toList(),
       valentineEquip: valentineEquip,
@@ -871,6 +872,35 @@ class Servant extends BasicServant {
   }
 
   int? bondValueAtLevel(int level) => level == 0 ? 0 : bondGrowth.getOrNull(level - 1);
+
+  Map<int, List<Gift>> get allBondGifts {
+    final giftsByLevel = bondGifts.map((level, gifts) => MapEntry(level, gifts.toList()));
+    if (!isUserSvt) return giftsByLevel;
+
+    final rewardRarity = id == kMashSvtId ? 4 : rarity;
+    for (int level = 6; level <= bondGrowth.length && level <= kBondLvMax; level++) {
+      final extraGifts = switch (level) {
+        >= 6 && <= 9 => switch (rewardRarity) {
+          0 || 4 => Gift.kGiftStone2,
+          1 => level <= 8 ? Gift.kGiftGoldApple1 : Gift.kGiftStone1,
+          2 => level <= 7 ? Gift.kGiftGoldApple1 : Gift.kGiftStone1,
+          3 => Gift.kGiftStone1,
+          5 => Gift.kGiftStone3,
+          _ => const <Gift>[],
+        },
+        >= 11 && <= 15 => Gift.kGiftStone30,
+        16 => Gift.kBondGiftLv16,
+        _ => const <Gift>[],
+      };
+      if (extraGifts.isEmpty) continue;
+
+      final gifts = giftsByLevel.putIfAbsent(level, () => []);
+      // Preserve the quantity from game data when it already grants the same item.
+      final items = {for (final gift in gifts) (gift.type, gift.objectId)};
+      gifts.addAll(extraGifts.where((gift) => items.add((gift.type, gift.objectId))));
+    }
+    return giftsByLevel;
+  }
 
   int bondLevelForValue(int value) {
     int level = 0;

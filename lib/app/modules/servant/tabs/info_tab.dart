@@ -37,6 +37,7 @@ class SvtInfoTab extends StatelessWidget {
       textAlign: TextAlign.center,
     );
     final tdHits = {for (final td in svt.noblePhantasms) td.damage.toString(): td};
+    final bondGifts = svt.allBondGifts;
     return SingleChildScrollView(
       padding: const EdgeInsetsDirectional.only(bottom: 10),
       child: SafeArea(
@@ -353,16 +354,12 @@ class SvtInfoTab extends StatelessWidget {
                   ],
                   defaults: TableCellData(maxLines: 1),
                 ),
-                if (svt.bondGifts.isNotEmpty)
+                if (bondGifts.isNotEmpty)
                   CustomTableRow.fromChildren(
                     defaults: TableCellData(maxLines: 1),
                     children: [
                       Text('Gift'),
-                      for (int i = row * 5; i < row * 5 + 5; i++)
-                        _buildBondGifts(
-                          context,
-                          svt.bondGifts[i + 1] ?? (i < svt.bondGrowth.length ? Gift.kSvtFixedBondGifts[i + 1] : null),
-                        ),
+                      for (int i = row * 5; i < row * 5 + 5; i++) _buildBondGifts(context, bondGifts[i + 1]),
                     ],
                   ),
               ],

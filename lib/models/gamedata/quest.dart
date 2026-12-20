@@ -805,20 +805,34 @@ class Gift extends BaseGift {
     this.giftAdds = const [],
   }) : super(type: type ?? GiftType.item);
 
-  static final kGift448 = <Gift>[
-    Gift(id: 448, type: GiftType.item, objectId: 16, num: 1),
-    Gift(id: 448, type: GiftType.item, objectId: 103, num: 1),
-  ];
-  static final kGift482 = <Gift>[
-    Gift(id: 482, type: GiftType.item, objectId: 46, num: 1),
-    Gift(id: 482, type: GiftType.item, objectId: 103, num: 1),
-  ];
-  static final kGiftSvtBond16 = <Gift>[
+  // Main Story & Event Main Story quest phase gifts
+  static final kMainStoryPhaseGift = <Gift>[Gift(id: 448, objectId: 16, num: 1), Gift(id: 448, objectId: 103, num: 1)];
+  static final kEventStoryPhaseGift = <Gift>[Gift(id: 482, objectId: 46, num: 1), Gift(id: 482, objectId: 103, num: 1)];
+
+  // Shared single-item gifts used for bond and mission rewards.
+  static final kGiftStone1 = <Gift>[Gift(id: 200, objectId: Items.stoneId, num: 1)];
+  static final kGiftStone2 = <Gift>[Gift(id: 201, objectId: Items.stoneId, num: 2)];
+  static final kGiftStone3 = <Gift>[Gift(id: 202, objectId: Items.stoneId, num: 3)];
+  static final kGiftStone30 = <Gift>[Gift(id: 229, objectId: Items.stoneId, num: 30)];
+  static final kGiftGoldApple1 = <Gift>[Gift(id: 12000, objectId: Items.goldAppleId, num: 1)];
+
+  // Bond Lv.16 grants one HP Fou and one ATK Fou alongside the Saint Quartz.
+  static final kBondGiftLv16 = <Gift>[
     Gift(id: 90008780, type: .servant, objectId: 9570600, num: 1),
     Gift(id: 90008780, type: .servant, objectId: 9670600, num: 1),
-    Gift(id: 90008780, type: .item, objectId: 2, num: 30),
+    Gift(id: 90008780, objectId: Items.stoneId, num: 30),
   ];
-  static final _commonGifts = {448: kGift448, 482: kGift482, 90008780: kGiftSvtBond16};
+
+  static final _commonGifts = {
+    448: kMainStoryPhaseGift,
+    482: kEventStoryPhaseGift,
+    200: kGiftStone1,
+    201: kGiftStone2,
+    202: kGiftStone3,
+    229: kGiftStone30,
+    12000: kGiftGoldApple1,
+    90008780: kBondGiftLv16,
+  };
 
   factory Gift.fromJson(Map<String, dynamic> json) => _$GiftFromJson(json);
 
@@ -905,8 +919,6 @@ class Gift extends BaseGift {
 
   @override
   Map<String, dynamic> toJson() => _$GiftToJson(this);
-
-  static final Map<int, List<Gift>> kSvtFixedBondGifts = {16: kGiftSvtBond16};
 }
 
 @JsonSerializable()
