@@ -141,7 +141,8 @@ class HostsX {
     if (onlyCN && !proxy.worker) {
       return url;
     }
-    return Uri.parse(workerHost).replace(path: '/proxy/custom', queryParameters: {'url': url}).toString();
+    final target = Uri.parse(url).toString().replaceFirst('://', '/');
+    return Uri.parse(workerHost).resolve('/proxy/raw/$target').toString();
   }
 
   static String corsProxy(String url) {

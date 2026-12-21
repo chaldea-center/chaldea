@@ -137,9 +137,8 @@ class _ApkListPageState extends State<ApkListPage> {
           if (latestRelease != null) {
             final ver = latestRelease.tagName!.trimCharLeft('v');
             data.version = ver;
-            url = data.url = proxy
-                ? '${HostsX.worker.cn}/proxy/github/github.com/chaldea-center/chaldea/releases/download/v$ver/chaldea-$ver-'
-                : 'https://github.com/chaldea-center/chaldea/releases/download/v$ver/chaldea-$ver-';
+            final downloadUrl = 'https://github.com/chaldea-center/chaldea/releases/download/v$ver/chaldea-$ver-';
+            url = data.url = proxy ? ChaldeaWorkerApi.githubDownloadProxyUrl(downloadUrl, cn: true) : downloadUrl;
           }
         } else {
           data.error ??= S.current.refresh;

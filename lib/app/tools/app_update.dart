@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:chaldea/app/api/chaldea.dart';
 import 'package:chaldea/app/tools/apk_installer.dart';
 import 'package:chaldea/app/tools/desktop_updater.dart';
 import 'package:chaldea/generated/l10n.dart';
@@ -217,10 +218,8 @@ class AppUpdateDetail {
 
 Future<_Release?> _githubLatestRelease(String org, String repo) async {
   final dio = DioE();
-  final root = db.settings.network.proxy.worker
-      ? '${HostsX.worker.cn}/proxy/github/api.github.com'
-      : 'https://api.github.com';
-  final resp = await dio.get('$root/repos/$org/$repo/releases/latest');
+  final url = ChaldeaWorkerApi.githubReleaseUrl(org, repo, proxy: db.settings.network.proxy.worker);
+  final resp = await dio.get(url);
   return _Release.fromJson(resp.data);
 }
 
@@ -265,10 +264,8 @@ class _Asset {
 
   String get downloadUrl => urls.first;
 
-  String get _proxyUrlGlobal =>
-      browserDownloadUrl.replaceFirst('https://github.com/', '${HostsX.worker.global}/proxy/github/github.com/');
-  String get _proxyUrlCN =>
-      browserDownloadUrl.replaceFirst('https://github.com/', '${HostsX.worker.cn}/proxy/github/github.com/');
+  String get _proxyUrlGlobal => ChaldeaWorkerApi.githubDownloadProxyUrl(browserDownloadUrl, cn: false);
+  String get _proxyUrlCN => ChaldeaWorkerApi.githubDownloadProxyUrl(browserDownloadUrl, cn: true);
 
   String get proxyUrl {
     return db.settings.network.proxy.worker ? _proxyUrlCN : _proxyUrlGlobal;

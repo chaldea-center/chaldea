@@ -400,7 +400,16 @@ class ChaldeaWorkerApi {
     );
   }
 
-  static GitHub get githubApiClient => GitHub(endpoint: '${HostsX.worker.cn}/proxy/github/api.github.com');
+  static String githubReleaseUrl(String owner, String repo, {String? tag, bool proxy = true}) {
+    final root = proxy ? '${HostsX.worker.cn}/proxy/github/api' : 'https://api.github.com';
+    final release = tag == null ? 'latest' : 'tags/${Uri.encodeComponent(tag)}';
+    return '$root/repos/$owner/$repo/releases/$release';
+  }
+
+  static String githubDownloadProxyUrl(String url, {required bool cn}) {
+    if (!url.startsWith('https://github.com/')) return url;
+    return '${HostsX.worker.of(cn)}/proxy/raw/${url.substring('https://'.length)}';
+  }
 
   static Future<Release?> githubRelease(
     String owner,
@@ -408,20 +417,20 @@ class ChaldeaWorkerApi {
     required String? tag, // null->latest release
     Duration? expireAfter,
   }) {
-    // GitHub(endpoint: '${HostsX.worker.cn}/proxy/github/api.github.com')
-    //     .repositories
-    //     .getLatestRelease(RepositorySlug('chaldea-center', 'chaldea'));
     return cacheManager.getModel(
-      '${HostsX.worker.cn}/proxy/github/api.github.com/repos/$owner/$repo/releases/${tag == null ? "latest" : "tags/$tag"}',
+      githubReleaseUrl(owner, repo, tag: tag),
       (data) => Release.fromJson(data),
       expireAfter: expireAfter,
-      options: Options(headers: {'Accept': 'application/vnd.github.v3+json', 'X-GitHub-Api-Version': '2026-03-10'}),
     );
   }
 
   static Future<DailyBonusData?> dailyBonusData({Duration? expireAfter}) async {
-    return cacheManager.getModel(
-      HostsX.proxyWorker("https://github.com/chaldea-center/daily-login-data/raw/main/JP_119238492/_stats/data.json"),
+    final url = HostsX.proxyWorker(
+      'https://raw.githubusercontent.com/chaldea-center/daily-login-data/main/JP_119238492/_stats/data.json',
+    );
+    // The raw proxy forwards request headers to GitHub.
+    return cacheManager.fetchModel(
+      DioE().createRequest(HttpRequestMethod.get, url),
       (data) => DailyBonusData.fromJson(data)..userPresentBox.sortByList((v) => [v.createdAt, v.presentId]),
       expireAfter: expireAfter,
     );

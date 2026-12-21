@@ -126,7 +126,7 @@ class _CharaFigureMarkerState<T> extends State<CharaFigureMarker<T>> with Single
 
     final repoList = await manager.api.getModel(
       HostsX.proxyWorker(
-        'https://github.com/atlasacademy/fgo-game-data-api/raw/master/app/data/mappings/${data.repoFilename}',
+        'https://raw.githubusercontent.com/atlasacademy/fgo-game-data-api/master/app/data/mappings/${data.repoFilename}',
         onlyCN: false,
       ),
       (v) => (v as List).map((e) => data.fromJson(e)).toList(),
