@@ -238,6 +238,9 @@ class User {
     curSvtPlan.forEach((key, plan) {
       plan.validate(servants[key]?.cur, db.gameData.servantsWithDup[key]);
     });
+    curPlan_.classBoards.forEach((key, plan) {
+      plan.validate(classBoards[key]);
+    });
   }
 
   SvtPlan svtPlanOf(int no) => curSvtPlan.putIfAbsent(no, () => SvtPlan())..validate();
@@ -930,8 +933,11 @@ class ClassBoardPlan {
           if (square.targetSkill != null || square.targetCommandSpell != null) square.id,
       };
 
-  void validate() {
-    //
+  /// Copying [SvtPlan.validate]
+  void validate([ClassBoardPlan? lower]) {
+    if (lower == null) return;
+    unlockedSquares.addAll(lower.unlockedSquares);
+    enhancedSquares.addAll(lower.enhancedSquares);
   }
 
   factory ClassBoardPlan.fromJson(dynamic json) => _$ClassBoardPlanFromJson(Map<String, dynamic>.from(json));
