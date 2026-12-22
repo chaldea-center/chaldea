@@ -137,7 +137,19 @@ class PlayerSvtData {
     source ??= db.settings.battleSim.playerDataSource;
     if (selectedSvt.classId != svt?.classId) {
       classBoardData = ClassBoardStatisticsData();
+      final baseBoard = ClassBoard.getClassBoard(selectedSvt.classId);
+      final grandBoard = ClassBoard.getGrandClassBoard(selectedSvt.classId);
+
+      final boardSource = switch (source) {
+        PreferPlayerSvtDataSource.current => PreferClassBoardDataSource.current,
+        PreferPlayerSvtDataSource.target => PreferClassBoardDataSource.target,
+        PreferPlayerSvtDataSource.none => PreferClassBoardDataSource.none,
+      };
+      classBoardData
+        ..classBoardSquares = baseBoard == null ? [] : boardSource.getPlan(baseBoard).enhancedSquares.toList()
+        ..grandClassBoardSquares = grandBoard == null ? [] : boardSource.getPlan(grandBoard).enhancedSquares.toList();
     }
+
     svt = selectedSvt;
     transformSvt = null;
     transformVal = false;
