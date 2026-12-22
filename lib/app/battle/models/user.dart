@@ -135,21 +135,7 @@ class PlayerSvtData {
     int? jpTime,
   }) {
     source ??= db.settings.battleSim.playerDataSource;
-    if (selectedSvt.classId != svt?.classId) {
-      classBoardData = ClassBoardStatisticsData();
-      final baseBoard = ClassBoard.getClassBoard(selectedSvt.classId);
-      final grandBoard = ClassBoard.getGrandClassBoard(selectedSvt.classId);
-
-      final boardSource = switch (source) {
-        PreferPlayerSvtDataSource.current => PreferClassBoardDataSource.current,
-        PreferPlayerSvtDataSource.target => PreferClassBoardDataSource.target,
-        PreferPlayerSvtDataSource.none => PreferClassBoardDataSource.none,
-      };
-      classBoardData
-        ..classBoardSquares = baseBoard == null ? [] : boardSource.getPlan(baseBoard).enhancedSquares.toList()
-        ..grandClassBoardSquares = grandBoard == null ? [] : boardSource.getPlan(grandBoard).enhancedSquares.toList();
-    }
-
+    final classChanged = selectedSvt.classId != svt?.classId;
     svt = selectedSvt;
     transformSvt = null;
     transformVal = false;
@@ -163,8 +149,12 @@ class PlayerSvtData {
         ? db.curUser.svtPlanOf(selectedSvt.collectionNo)
         : status.cur;
 
+    PreferClassBoardDataSource baseBoardSource, grandBoardSource;
     if (!source.isNone && status.cur.favorite && selectedSvt.collectionNo > 0) {
       fromUserSvt(svt: selectedSvt, status: status, plan: plan);
+      baseBoardSource = grandBoardSource = source == PreferPlayerSvtDataSource.target
+          ? PreferClassBoardDataSource.target
+          : PreferClassBoardDataSource.current;
     } else {
       source = PreferPlayerSvtDataSource.none;
       final defaults = db.settings.battleSim.defaultLvs;
@@ -196,14 +186,66 @@ class PlayerSvtData {
         ..allowedExtraSkills.clear()
         ..atkFou = defaults.atkFou * 10
         ..hpFou = defaults.hpFou * 10
-        ..cardStrengthens = [0, 0, 0, 0, 0]
-        ..commandCodes = [null, null, null, null, null];
+        ..grandSvt = defaults.grandSvt
+        ..cardStrengthens = defaults.cardStrengthens.map((e) => e * 20).toList()
+        ..commandCodes = defaults.commandCodeIds.map((e) => e == null ? null : db.gameData.commandCodes[e]).toList();
+      baseBoardSource = defaults.classBoard;
+      grandBoardSource = defaults.grandBoard;
+      _applyDefaultEquips(defaults);
+    }
+
+    if (classChanged) {
+      classBoardData = ClassBoardStatisticsData();
+      _applyClassBoards(baseBoardSource, grandBoardSource);
+    }
+    if (grandSvt && source.isNone) {
+      final defaults = db.settings.battleSim.defaultLvs;
+      classBoardData.grandBondEquipSkillChange =
+          defaults.grandBondEquip && defaults.grandBondEquipSkillChange && equip2.ce != null;
     }
 
     extraPassives = selectedSvt.extraPassive.toList();
 
     updateRankUps(region: region, jpTime: jpTime);
     return source;
+  }
+
+  void _applyDefaultEquips(PlayerSvtDefaultData defaults) {
+    final selectedSvt = svt;
+    if (selectedSvt == null) return;
+    final ce = db.gameData.craftEssencesById[defaults.ceId];
+    if (equip1.ce == null && ce != null) {
+      onSelectCE(ce, SvtEquipTarget.normal);
+    }
+    if (!grandSvt) return;
+
+    // grand svt equips
+    equip2 = SvtEquipData();
+    if (defaults.grandBondEquip) {
+      final bondCe = db.gameData.craftEssencesById[selectedSvt.bondEquips.firstOrNull];
+      if (bondCe != null) onSelectCE(bondCe, SvtEquipTarget.bond);
+    }
+    final rewardCe = db.gameData.craftEssencesById[defaults.grandRewardCeId];
+    if (equip3.ce == null && rewardCe != null) {
+      onSelectCE(rewardCe, SvtEquipTarget.reward);
+    }
+  }
+
+  void _applyClassBoards(PreferClassBoardDataSource baseSource, PreferClassBoardDataSource grandSource) {
+    final classId = svt?.classId;
+    if (classId == null) return;
+    final baseBoard = ClassBoard.getClassBoard(classId);
+    final grandBoard = ClassBoard.getGrandClassBoard(classId);
+    classBoardData
+      ..classBoardSquares = baseBoard == null ? [] : baseSource.getPlan(baseBoard).enhancedSquares.toList()
+      ..grandClassBoardSquares = grandBoard == null ? [] : grandSource.getPlan(grandBoard).enhancedSquares.toList();
+    if (grandSvt && grandBoard != null && grandSource == PreferClassBoardDataSource.full) {
+      // same as td damage page
+      classBoardData.classStatistics = [
+        for (final type in ClassStatisticsType.values)
+          ClassStatisticsInfo(classId: classId, type: type.value, typeVal: 10000),
+      ];
+    }
   }
 
   void fromUserSvt({required Servant svt, required SvtStatus status, required SvtPlan plan, int? limitCount}) {

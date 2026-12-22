@@ -411,6 +411,23 @@ PlayerSvtDefaultData _$PlayerSvtDefaultDataFromJson(Map json) =>
         ),
         ceMaxLimitBreak: $checkedConvert('ceMaxLimitBreak', (v) => v as bool? ?? false),
         ceMaxLv: $checkedConvert('ceMaxLv', (v) => v as bool? ?? false),
+        ceId: $checkedConvert('ceId', (v) => (v as num?)?.toInt()),
+        commandCodeIds: $checkedConvert(
+          'commandCodeIds',
+          (v) => (v as List<dynamic>?)?.map((e) => (e as num?)?.toInt()).toList(),
+        ),
+        grandSvt: $checkedConvert('grandSvt', (v) => v as bool? ?? false),
+        grandBondEquip: $checkedConvert('grandBondEquip', (v) => v as bool? ?? false),
+        grandBondEquipSkillChange: $checkedConvert('grandBondEquipSkillChange', (v) => v as bool? ?? false),
+        grandRewardCeId: $checkedConvert('grandRewardCeId', (v) => (v as num?)?.toInt()),
+        classBoard: $checkedConvert(
+          'classBoard',
+          (v) => $enumDecodeNullable(_$PreferClassBoardDataSourceEnumMap, v) ?? PreferClassBoardDataSource.none,
+        ),
+        grandBoard: $checkedConvert(
+          'grandBoard',
+          (v) => $enumDecodeNullable(_$PreferClassBoardDataSourceEnumMap, v) ?? PreferClassBoardDataSource.none,
+        ),
       );
       return val;
     });
@@ -428,6 +445,21 @@ Map<String, dynamic> _$PlayerSvtDefaultDataToJson(PlayerSvtDefaultData instance)
   'cardStrengthens': instance.cardStrengthens,
   'ceMaxLimitBreak': instance.ceMaxLimitBreak,
   'ceMaxLv': instance.ceMaxLv,
+  'ceId': instance.ceId,
+  'commandCodeIds': instance.commandCodeIds,
+  'grandSvt': instance.grandSvt,
+  'grandBondEquip': instance.grandBondEquip,
+  'grandBondEquipSkillChange': instance.grandBondEquipSkillChange,
+  'grandRewardCeId': instance.grandRewardCeId,
+  'classBoard': _$PreferClassBoardDataSourceEnumMap[instance.classBoard]!,
+  'grandBoard': _$PreferClassBoardDataSourceEnumMap[instance.grandBoard]!,
+};
+
+const _$PreferClassBoardDataSourceEnumMap = {
+  PreferClassBoardDataSource.none: 'none',
+  PreferClassBoardDataSource.current: 'current',
+  PreferClassBoardDataSource.target: 'target',
+  PreferClassBoardDataSource.full: 'full',
 };
 
 CustomSkillData _$CustomSkillDataFromJson(Map json) => $checkedCreate('CustomSkillData', json, ($checkedConvert) {
@@ -626,13 +658,6 @@ Map<String, dynamic> _$TdDamageOptionsToJson(TdDamageOptions instance) => <Strin
   'damageNpIndivSumCount': instance.damageNpIndivSumCount,
   'damageNpHpRatioMax': instance.damageNpHpRatioMax,
   'simpleMode': instance.simpleMode,
-};
-
-const _$PreferClassBoardDataSourceEnumMap = {
-  PreferClassBoardDataSource.none: 'none',
-  PreferClassBoardDataSource.current: 'current',
-  PreferClassBoardDataSource.target: 'target',
-  PreferClassBoardDataSource.full: 'full',
 };
 
 const _$BondEquipTypeEnumMap = {

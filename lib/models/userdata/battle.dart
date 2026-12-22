@@ -727,6 +727,19 @@ class PlayerSvtDefaultData {
   bool ceMaxLimitBreak;
   bool ceMaxLv;
 
+  int? ceId;
+
+  List<int?> commandCodeIds;
+
+  bool grandSvt;
+
+  bool grandBondEquip;
+  bool grandBondEquipSkillChange;
+  int? grandRewardCeId;
+
+  PreferClassBoardDataSource classBoard;
+  PreferClassBoardDataSource grandBoard;
+
   PlayerSvtDefaultData({
     this.lv = 90,
     this.useMaxLv = true,
@@ -740,8 +753,17 @@ class PlayerSvtDefaultData {
     List<int>? cardStrengthens,
     this.ceMaxLimitBreak = false,
     this.ceMaxLv = false,
+    this.ceId,
+    List<int?>? commandCodeIds,
+    this.grandSvt = false,
+    this.grandBondEquip = false,
+    this.grandBondEquipSkillChange = false,
+    this.grandRewardCeId,
+    this.classBoard = PreferClassBoardDataSource.none,
+    this.grandBoard = PreferClassBoardDataSource.none,
   }) : appendLvs = List.generate(kAppendSkillNums.length, (index) => appendLvs?.getOrNull(index) ?? 0),
-       cardStrengthens = List.generate(5, (index) => cardStrengthens?.getOrNull(index) ?? 0) {
+       cardStrengthens = List.generate(5, (index) => cardStrengthens?.getOrNull(index) ?? 0),
+       commandCodeIds = List.generate(5, (index) => commandCodeIds?.getOrNull(index)) {
     validate();
   }
 

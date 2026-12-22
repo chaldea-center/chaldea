@@ -729,6 +729,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "gold": MessageLookupByLibrary.simpleMessage("金"),
     "grail": MessageLookupByLibrary.simpleMessage("聖杯"),
     "grail_up": MessageLookupByLibrary.simpleMessage("聖杯轉臨"),
+    "grand_board": MessageLookupByLibrary.simpleMessage("冠位职阶星图"),
     "grand_board_war": MessageLookupByLibrary.simpleMessage("冠位戴冠战"),
     "grand_servant": MessageLookupByLibrary.simpleMessage("冠位从者"),
     "growth_curve": MessageLookupByLibrary.simpleMessage("成長曲線"),

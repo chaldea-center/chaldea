@@ -2747,15 +2747,15 @@ class S {
     return Intl.message('Def NP Gain Mod', name: 'def_np_gain_mod', desc: '', locale: localeName, args: []);
   }
 
-  /// `Default Lvs`
+  /// `Default Setup`
   String get default_lvs {
-    return Intl.message('Default Lvs', name: 'default_lvs', desc: '', locale: localeName, args: []);
+    return Intl.message('Default Setup', name: 'default_lvs', desc: '', locale: localeName, args: []);
   }
 
-  /// `Default lv setting is used only if "Prefer Player Data" turned off or servant/CE not favorite.`
+  /// `Default Setup setting is used only if 'Prefer Player Data' turned off or servant/CE not favorite.`
   String get default_lvs_hint {
     return Intl.message(
-      'Default lv setting is used only if "Prefer Player Data" turned off or servant/CE not favorite.',
+      'Default Setup setting is used only if \'Prefer Player Data\' turned off or servant/CE not favorite.',
       name: 'default_lvs_hint',
       desc: '',
       locale: localeName,
@@ -3989,6 +3989,11 @@ class S {
   /// `Palingenesis`
   String get grail_up {
     return Intl.message('Palingenesis', name: 'grail_up', desc: '', locale: localeName, args: []);
+  }
+
+  /// `Grand Class Board`
+  String get grand_board {
+    return Intl.message('Grand Class Board', name: 'grand_board', desc: '', locale: localeName, args: []);
   }
 
   /// `Grand Duel`
