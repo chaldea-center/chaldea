@@ -545,7 +545,7 @@ class SvtSaveData {
       ..ceId = equip1.id
       ..ceLimitBreak = equip1.limitBreak
       ..ceLv = equip1.lv;
-    if (classBoardData?.isEmpty == true) {
+    if (classBoardData case ClassBoardStatisticsData(isEmpty: true, grandBondEquipSkillChange: false)) {
       classBoardData = null;
     }
     final data = _$SvtSaveDataToJson(this);

@@ -71,6 +71,7 @@ class PlayerSvtData {
     transformVal = false;
     transformSvt = null;
     grandSvt = false;
+    classBoardData = ClassBoardStatisticsData();
   }
 
   /// Clears servant fields, keeping [supportType] and [equip1].
@@ -192,6 +193,11 @@ class PlayerSvtData {
       baseBoardSource = defaults.classBoard;
       grandBoardSource = defaults.grandBoard;
       _applyDefaultEquips(defaults);
+    }
+
+    final bondCe = equip2.ce;
+    if (bondCe != null && bondCe.bondEquipOwner != selectedSvt.id) {
+      equip2 = SvtEquipData();
     }
 
     classBoardData = ClassBoardStatisticsData();
@@ -358,7 +364,7 @@ class PlayerSvtData {
       int? lvMin = {1: 6, 2: 9, 3: 11, 4: 13, 5: 15}[selectedCE.rarity];
       equip.lv = db.settings.battleSim.defaultLvs.ceMaxLv
           ? selectedCE.lvMax
-          : equip.limitBreak && lvMin != null && lvMin <= selectedCE.lvMax && equip.lv < lvMin
+          : equip.limitBreak && lvMin != null && lvMin <= selectedCE.lvMax
           ? lvMin
           : 1;
     }
