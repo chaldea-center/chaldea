@@ -135,7 +135,6 @@ class PlayerSvtData {
     int? jpTime,
   }) {
     source ??= db.settings.battleSim.playerDataSource;
-    final classChanged = selectedSvt.classId != svt?.classId;
     svt = selectedSvt;
     transformSvt = null;
     transformVal = false;
@@ -195,10 +194,8 @@ class PlayerSvtData {
       _applyDefaultEquips(defaults);
     }
 
-    if (classChanged || usePlayerData) {
-      classBoardData = ClassBoardStatisticsData();
-      _applyClassBoards(baseBoardSource, grandBoardSource, usePlayerData: usePlayerData);
-    }
+    classBoardData = ClassBoardStatisticsData();
+    _applyClassBoards(baseBoardSource, grandBoardSource);
     if (grandSvt && source.isNone) {
       final defaults = db.settings.battleSim.defaultLvs;
       classBoardData.grandBondEquipSkillChange =
@@ -232,28 +229,18 @@ class PlayerSvtData {
     }
   }
 
-  void _applyClassBoards(
-    PreferClassBoardDataSource baseSource,
-    PreferClassBoardDataSource grandSource, {
-    required bool usePlayerData,
-  }) {
+  void _applyClassBoards(PreferClassBoardDataSource baseSource, PreferClassBoardDataSource grandSource) {
     final classId = svt?.classId;
     if (classId == null) return;
     final baseBoard = ClassBoard.getClassBoard(classId);
-    final grandBoard = usePlayerData && !grandSvt ? null : ClassBoard.getGrandClassBoard(classId);
-    classBoardData
-      ..classBoardSquares = baseBoard == null ? [] : baseSource.getPlan(baseBoard).enhancedSquares.toList()
-      ..grandClassBoardSquares = grandBoard == null ? [] : grandSource.getPlan(grandBoard).enhancedSquares.toList();
-    if (!grandSvt || grandBoard == null) return;
-    if (usePlayerData) {
-      classBoardData.applyMaxCounts(classId, ClassBoardStatisticsData.getMaxCounts(grandBoard));
-    } else if (grandSource == PreferClassBoardDataSource.full) {
-      // same as td damage page
-      classBoardData.classStatistics = [
-        for (final type in ClassStatisticsType.values)
-          ClassStatisticsInfo(classId: classId, type: type.value, typeVal: 10000),
-      ];
+    if (baseBoard != null) {
+      classBoardData.classBoardSquares = baseSource.getPlan(baseBoard).enhancedSquares.toList();
     }
+    if (!grandSvt || grandSource.isNone) return;
+    final grandBoard = ClassBoard.getGrandClassBoard(classId);
+    if (grandBoard == null) return;
+    classBoardData.grandClassBoardSquares = grandSource.getPlan(grandBoard).enhancedSquares.toList();
+    classBoardData.applyMaxCounts(classId, ClassBoardStatisticsData.getMaxCounts(grandBoard));
   }
 
   void fromUserSvt({required Servant svt, required SvtStatus status, required SvtPlan plan, int? limitCount}) {
