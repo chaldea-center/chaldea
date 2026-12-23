@@ -107,7 +107,7 @@ class ClassBoard with RouteInfo {
   }
 
   ClassBoardPlan get status => db.curUser.classBoardStatusOf(id);
-  ClassBoardPlan get plan_ => db.curPlan_.classBoardPlan(id);
+  ClassBoardPlan get plan_ => db.curPlan_.classBoardPlan(id)..validate(status);
   LockPlan unlockedOf(int squareId) =>
       LockPlan.from(status.unlockedSquares.contains(squareId), plan_.unlockedSquares.contains(squareId));
   LockPlan enhancedOf(int squareId) =>

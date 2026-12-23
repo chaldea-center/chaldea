@@ -706,36 +706,10 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
       );
     }
 
-    List<DataVals> valsList = [];
-    if (grandBoard != null) {
-      valsList = [
-        for (final square in grandBoard.squares)
-          for (final func in square.targetSkill?.functions ?? square.targetCommandSpell?.functions ?? <NiceFunction>[])
-            if (func.svals.isNotEmpty) func.svals.first,
-      ];
-    }
+    final maxCountsByType = ClassBoardStatisticsData.getMaxCounts(grandBoard);
 
-    Set<num> _getMaxCounts(int type) {
-      Set<num> maxCounts = {};
-      if (grandBoard != null) {
-        for (final vals in valsList) {
-          if (vals.CondParamRangeType == type) {
-            maxCounts.add(vals.CondParamRangeMaxCount ?? 0);
-          } else if (vals.CondParamAddType == type) {
-            if (vals.CondParamAddMaxValue != null && vals.CondParamAddValue != null && vals.CondParamAddValue! > 0) {
-              maxCounts.add(vals.CondParamAddMaxValue! / vals.CondParamAddValue!);
-            }
-          }
-        }
-      }
-      maxCounts.remove(0.toInt());
-      maxCounts.remove(0.0);
-      return maxCounts;
-    }
-
-    Widget _buildTypeVal(int type) {
+    Widget _buildTypeVal(int type, Set<num> maxCounts) {
       final stat = playerSvtData.classBoardData.getClassStatistic(type, dispSvt.classId);
-      final maxCounts = _getMaxCounts(type);
 
       final dispName = ClassStatisticsType.fromId(type)?.dispName ?? 'Type $type';
       return ListTile(
@@ -759,10 +733,6 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
       );
     }
 
-    List<int> classStatTypes = valsList.map((e) => e.CondParamRangeType ?? e.CondParamAddType ?? 0).toSet().toList();
-    classStatTypes.remove(0);
-    classStatTypes.sort();
-
     final data = playerSvtData.classBoardData;
     void updateBoards({required bool fill}) {
       setState(() {
@@ -777,9 +747,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
           }
           if (grandBoard != null && playerSvtData.grandSvt) {
             data.grandClassBoardSquares.addAll(ClassBoardPlan.full(grandBoard).enhancedSquares);
-            for (final type in classStatTypes) {
-              data.getClassStatistic(type, dispSvt.classId).typeVal = _getMaxCounts(type).single.toInt();
-            }
+            data.applyMaxCounts(dispSvt.classId, maxCountsByType);
           }
         }
       });
@@ -801,7 +769,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
               ),
               TextButton(
                 style: kTextButtonDenseStyle,
-                onPressed: classStatTypes.every((type) => _getMaxCounts(type).length == 1)
+                onPressed: maxCountsByType.values.every((counts) => counts.length == 1)
                     ? () => updateBoards(fill: true)
                     : null,
                 child: const Text("MAX"),
@@ -822,7 +790,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
               ),
             ),
           ),
-          for (final type in classStatTypes) _buildTypeVal(type),
+          for (final entry in maxCountsByType.entries) _buildTypeVal(entry.key, entry.value),
         ],
       ],
     );

@@ -618,6 +618,39 @@ class ClassBoardStatisticsData {
 
   bool get isNotEmpty => !isEmpty;
 
+  static Map<int, Set<num>> getMaxCounts(ClassBoard? grandBoard) {
+    if (grandBoard == null) return {};
+    final valsList = [
+      for (final square in grandBoard.squares)
+        for (final func in square.targetSkill?.functions ?? square.targetCommandSpell?.functions ?? <NiceFunction>[])
+          if (func.svals.isNotEmpty) func.svals.first,
+    ];
+    final types = valsList.map((e) => e.CondParamRangeType ?? e.CondParamAddType ?? 0).toSet()..remove(0);
+    final result = <int, Set<num>>{};
+    for (final type in types.toList()..sort()) {
+      final counts = <num>{};
+      for (final vals in valsList) {
+        if (vals.CondParamRangeType == type) {
+          counts.add(vals.CondParamRangeMaxCount ?? 0);
+        } else if (vals.CondParamAddType == type) {
+          final maxValue = vals.CondParamAddMaxValue;
+          final value = vals.CondParamAddValue ?? 0;
+          if (maxValue != null && value > 0) counts.add(maxValue / value);
+        }
+      }
+      counts.remove(0);
+      result[type] = counts;
+    }
+    return result;
+  }
+
+  void applyMaxCounts(int classId, Map<int, Set<num>> maxCounts) {
+    for (final entry in maxCounts.entries) {
+      final count = entry.value.singleOrNull;
+      if (count != null) getClassStatistic(entry.key, classId).typeVal = count.toInt();
+    }
+  }
+
   ClassStatisticsInfo getClassStatistic(int type, int targetId) {
     ClassStatisticsInfo? result = classStatistics.firstWhereOrNull((e) => e.type == type && e.classId == targetId);
     if (result != null) return result;

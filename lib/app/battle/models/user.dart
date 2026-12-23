@@ -150,7 +150,8 @@ class PlayerSvtData {
         : status.cur;
 
     PreferClassBoardDataSource baseBoardSource, grandBoardSource;
-    if (!source.isNone && status.cur.favorite && selectedSvt.collectionNo > 0) {
+    final usePlayerData = !source.isNone && status.cur.favorite && selectedSvt.collectionNo > 0;
+    if (usePlayerData) {
       fromUserSvt(svt: selectedSvt, status: status, plan: plan);
       baseBoardSource = grandBoardSource = source == PreferPlayerSvtDataSource.target
           ? PreferClassBoardDataSource.target
@@ -194,9 +195,9 @@ class PlayerSvtData {
       _applyDefaultEquips(defaults);
     }
 
-    if (classChanged) {
+    if (classChanged || usePlayerData) {
       classBoardData = ClassBoardStatisticsData();
-      _applyClassBoards(baseBoardSource, grandBoardSource);
+      _applyClassBoards(baseBoardSource, grandBoardSource, usePlayerData: usePlayerData);
     }
     if (grandSvt && source.isNone) {
       final defaults = db.settings.battleSim.defaultLvs;
@@ -231,15 +232,22 @@ class PlayerSvtData {
     }
   }
 
-  void _applyClassBoards(PreferClassBoardDataSource baseSource, PreferClassBoardDataSource grandSource) {
+  void _applyClassBoards(
+    PreferClassBoardDataSource baseSource,
+    PreferClassBoardDataSource grandSource, {
+    required bool usePlayerData,
+  }) {
     final classId = svt?.classId;
     if (classId == null) return;
     final baseBoard = ClassBoard.getClassBoard(classId);
-    final grandBoard = ClassBoard.getGrandClassBoard(classId);
+    final grandBoard = usePlayerData && !grandSvt ? null : ClassBoard.getGrandClassBoard(classId);
     classBoardData
       ..classBoardSquares = baseBoard == null ? [] : baseSource.getPlan(baseBoard).enhancedSquares.toList()
       ..grandClassBoardSquares = grandBoard == null ? [] : grandSource.getPlan(grandBoard).enhancedSquares.toList();
-    if (grandSvt && grandBoard != null && grandSource == PreferClassBoardDataSource.full) {
+    if (!grandSvt || grandBoard == null) return;
+    if (usePlayerData) {
+      classBoardData.applyMaxCounts(classId, ClassBoardStatisticsData.getMaxCounts(grandBoard));
+    } else if (grandSource == PreferClassBoardDataSource.full) {
       // same as td damage page
       classBoardData.classStatistics = [
         for (final type in ClassStatisticsType.values)

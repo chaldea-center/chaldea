@@ -238,9 +238,14 @@ class User {
     curSvtPlan.forEach((key, plan) {
       plan.validate(servants[key]?.cur, db.gameData.servantsWithDup[key]);
     });
-    curPlan_.classBoards.forEach((key, plan) {
-      plan.validate(classBoards[key]);
-    });
+    _validateClassBoards(curPlan_);
+  }
+
+  void _validateClassBoards(UserPlan group) {
+    for (final (boardId, status) in classBoards.items) {
+      if (status.unlockedSquares.isEmpty && status.enhancedSquares.isEmpty) continue;
+      group.classBoardPlan(boardId).validate(status);
+    }
   }
 
   SvtPlan svtPlanOf(int no) => curSvtPlan.putIfAbsent(no, () => SvtPlan())..validate();
@@ -284,6 +289,7 @@ class User {
       for (final plan in group.servants.entries) {
         plan.value.validate(servants[plan.key]?.cur, findServant(plan.key));
       }
+      _validateClassBoards(group);
     }
     craftEssences.forEach((key, value) {
       value.validate(db.gameData.craftEssences[key]?.lvMax);
