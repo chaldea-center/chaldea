@@ -824,6 +824,11 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
           SwitchListTile.adaptive(
             dense: true,
             title: Text(S.current.bond_search_fixed_ascensions),
+            subtitle: Text(
+              option.searchFixedAscensions
+                  ? S.current.bond_search_fixed_ascensions_on_hint
+                  : S.current.bond_search_fixed_ascensions_off_hint,
+            ),
             value: option.searchFixedAscensions,
             onChanged: (v) => updateSharedInput(() => option.searchFixedAscensions = v),
           ),
@@ -837,6 +842,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
           ListTile(
             dense: true,
             title: Text(S.current.bond),
+            subtitle: Text('0 = ${S.current.general_any}'),
             trailing: TextButton(
               onPressed: () => _editNumber(
                 title: '${S.current.bond}≤',

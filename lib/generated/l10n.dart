@@ -1491,11 +1491,33 @@ class S {
     );
   }
 
-  /// `Search fixed servant ascensions`
+  /// `Allow Ascension changes for selected Servants`
   String get bond_search_fixed_ascensions {
     return Intl.message(
-      'Search fixed servant ascensions',
+      'Allow Ascension changes for selected Servants',
       name: 'bond_search_fixed_ascensions',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Use only the Ascensions set in the team`
+  String get bond_search_fixed_ascensions_off_hint {
+    return Intl.message(
+      'Use only the Ascensions set in the team',
+      name: 'bond_search_fixed_ascensions_off_hint',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Consider other Ascension stages and costumes`
+  String get bond_search_fixed_ascensions_on_hint {
+    return Intl.message(
+      'Consider other Ascension stages and costumes',
+      name: 'bond_search_fixed_ascensions_on_hint',
       desc: '',
       locale: localeName,
       args: [],

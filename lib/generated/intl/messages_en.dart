@@ -363,7 +363,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "bond_release_quest_closed_hint": MessageLookupByLibrary.simpleMessage(
       "Only servant release time follows this date; CE availability and costume traits use JP data.",
     ),
-    "bond_search_fixed_ascensions": MessageLookupByLibrary.simpleMessage("Search fixed servant ascensions"),
+    "bond_search_fixed_ascensions": MessageLookupByLibrary.simpleMessage(
+      "Allow Ascension changes for selected Servants",
+    ),
+    "bond_search_fixed_ascensions_off_hint": MessageLookupByLibrary.simpleMessage(
+      "Use only the Ascensions set in the team",
+    ),
+    "bond_search_fixed_ascensions_on_hint": MessageLookupByLibrary.simpleMessage(
+      "Consider other Ascension stages and costumes",
+    ),
     "bond_solver_active_user_changed": MessageLookupByLibrary.simpleMessage(
       "The active user changed. Reopen this page before solving.",
     ),
