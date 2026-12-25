@@ -108,7 +108,9 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
   Map<int, Map<int, List<int>>> allSvtMatchCeData = {}; //<svtId, <limitId, [ceIds]>>
   final _svtForms = <int, ({Servant svt, Map<int, Set<int>> traitsByLimit, List<int> unreleasedCostumes})>{};
   _MatchSettings? _lastMatchSettings;
-  int maxTotalRateCount = 1000;
+  final _unreleasedCeIds = <int>{};
+  late Map<int, int> _maxRateCountBySvt;
+  late final List<int> _maxRateCountOptions;
 
   final svtFilterData = SvtFilterData(sortKeys: SvtCompare.kRarityFirstKeys);
   final extraFilterData = _ExtraFilterData();
@@ -128,6 +130,10 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
     super.initState();
     _loadCeData();
     _updateMatches();
+
+    // The initial match includes all JP forms and CEs, even those hidden for the user's region
+    final jpMaxRateCount = _maxRateCount(allSvtMatchCeData.values.expand((byLimit) => byLimit.values));
+    _maxRateCountOptions = [for (int x = 0; x <= jpMaxRateCount; x += 200) x];
   }
 
   void _loadCeData() {
@@ -169,6 +175,7 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
 
     for (final ceId in allCeData.keys) {
       if (!isCeReleased(ceId, db.curUser.region)) {
+        _unreleasedCeIds.add(ceId);
         extraFilterData.ceStates[ceId] = _FilterType.hide;
       }
     }
@@ -209,6 +216,23 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
       }
     }
     _lastMatchSettings = settings;
+    _updateMaxRateCounts();
+  }
+
+  int _maxRateCount(Iterable<List<int>> forms, {Set<int> ignoredCeIds = const {}}) {
+    int rateForForm(List<int> ceIds) => Maths.sum([
+      for (final id in ceIds)
+        if (!ignoredCeIds.contains(id)) allCeData[id]!.rateCount,
+    ]);
+    return Maths.max(forms.map(rateForForm), 0);
+  }
+
+  void _updateMaxRateCounts() {
+    final ignoredCeIds = _unreleasedCeIds.where((id) => getCeState(id) == _FilterType.hide).toSet();
+    _maxRateCountBySvt = {
+      for (final (svtId, ceIdsByLimit) in allSvtMatchCeData.items)
+        svtId: _maxRateCount(ceIdsByLimit.values, ignoredCeIds: ignoredCeIds),
+    };
   }
 
   Set<int> _traitsForLimit(Servant svt, int limit, _MatchSettings settings) {
@@ -359,17 +383,8 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
 
     final maxRateCount = extraFilterData.maxRateCountPerSvt.radioValue;
     if (maxRateCount != null && maxRateCount >= 0) {
-      Set<int> excludeSvtIds = {};
-      for (final (svtId, limitToCeIds) in allSvtMatchCeData.items) {
-        int svtMaxRateCount = Maths.max(
-          limitToCeIds.values.map((ceIds) => Maths.sum([for (final ceId in ceIds) allCeData[ceId]!.rateCount])),
-        );
-        if (svtMaxRateCount > maxRateCount) {
-          excludeSvtIds.add(svtId);
-        }
-      }
       for (final group in resultData) {
-        group.svts.removeWhere((e) => excludeSvtIds.contains(e.svt.id));
+        group.svts.removeWhere((e) => (_maxRateCountBySvt[e.svt.id] ?? 0) > maxRateCount);
       }
       resultData.removeWhere((e) => e.svts.isEmpty);
     }
@@ -495,14 +510,10 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
             onReset: extraFilterData.reset,
             planMode: false,
             extraFilters: (context, update) {
-              List<int> validValues = <int>{
-                ?extraFilterData.maxRateCountPerSvt.radioValue,
-                for (int x = 0; x <= maxTotalRateCount; x += 200) x,
-              }.toList()..sort();
               return [
                 FilterGroup<int>(
                   title: Text('${S.current.filter_per_servant_bond_bonus_cap}≤'),
-                  options: validValues,
+                  options: _maxRateCountOptions,
                   values: extraFilterData.maxRateCountPerSvt,
                   optionBuilder: (v) => Text(v.format(percent: true, base: 10)),
                   onFilterChanged: (v, _) {
@@ -618,7 +629,7 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
                         extraFilterData.ceStates[ce.ce.id] = type;
                       }
                       Navigator.pop(context);
-                      if (mounted) setState(() {});
+                      if (mounted) setState(_updateMaxRateCounts);
                     },
                   ),
               ],
