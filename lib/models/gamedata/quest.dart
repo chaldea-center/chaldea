@@ -1834,7 +1834,21 @@ class QuestPhaseAiNpc {
   Map<String, dynamic> toJson() => _$QuestPhaseAiNpcToJson(this);
 }
 
-@JsonSerializable()
+@JsonSerializable(includeIfNull: false)
+class QuestPhaseOverwriteLimitCount {
+  final int svtId;
+  final int limitCount;
+  final int? iconId;
+
+  const QuestPhaseOverwriteLimitCount({required this.svtId, required this.limitCount, this.iconId});
+
+  factory QuestPhaseOverwriteLimitCount.fromJson(Map<String, dynamic> json) =>
+      _$QuestPhaseOverwriteLimitCountFromJson(json);
+
+  Map<String, dynamic> toJson() => _$QuestPhaseOverwriteLimitCountToJson(this);
+}
+
+@JsonSerializable(includeIfNull: false)
 class QuestPhaseExtraDetail with DataScriptBase {
   List<int>? questSelect;
   int? get phaseRouteSelect => getScript('phaseRouteSelect');
@@ -1842,6 +1856,7 @@ class QuestPhaseExtraDetail with DataScriptBase {
   List<QuestPhaseAiNpc>? aiMultiNpc;
   OverwriteEquipSkills? overwriteEquipSkills;
   OverwriteEquipSkills? addEquipSkills;
+  List<QuestPhaseOverwriteLimitCount>? overwriteSvtLimitCounts;
   List<int>? IgnoreBattlePointUp;
   int? get turn => getScript('turn');
   StageLimitActType? LimitAct;
@@ -1868,6 +1883,9 @@ class QuestPhaseExtraDetail with DataScriptBase {
   String? get maleMovieFolder => getScript('maleMovieFolder');
   String? get femaleMovieFolder => getScript('femaleMovieFolder');
   int? get eventDeckIndex => getScript("eventDeckIndex"); // Support Init Deck Index
+  // List<int>? get overwriteLimitCountSvtIds => toList('overwriteLimitCountSvtIds');
+  // List<int>? get overwriteLimitCountIconIds => toList('overwriteLimitCountIconIds');
+  // List<int>? get overwriteLimitCounts => toList('overwriteLimitCounts');
 
   QuestPhaseExtraDetail({
     this.questSelect,
@@ -1875,6 +1893,7 @@ class QuestPhaseExtraDetail with DataScriptBase {
     this.aiMultiNpc,
     this.overwriteEquipSkills,
     this.addEquipSkills,
+    this.overwriteSvtLimitCounts,
     this.IgnoreBattlePointUp,
     this.LimitAct,
     this.fixedMasterEquip,

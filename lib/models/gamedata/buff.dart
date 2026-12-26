@@ -165,6 +165,7 @@ class BuffScript with DataScriptBase {
   /// Used by BuffConditionIndividualityData.CompareValue via BattleUtility.CheckValueSatisfiesCondition
   /// and ParseConditionValue, and directly by CondBuffValueData.CompareValue in the JP client.
   /// The entire string selects one operator and one Int32 threshold, including when it contains a slash.
+  /// `<` / `>` are strict unless the string contains '='.
   static bool matchesValueCondition(int value, String condition) {
     final parsed = int.tryParse(condition.replaceAll(_nonDigits, ''));
     final threshold = parsed != null && parsed <= 0x7fffffff ? parsed : 0;

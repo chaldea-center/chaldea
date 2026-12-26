@@ -481,6 +481,11 @@ class DataVals {
   List<List<int>>? get TypeIndividualityEachFunc => _2dList('TypeIndividualityEachFunc');
   bool get isNotRemoveOnShift => getParam('NotRemoveOnShift') == 1;
   bool get isExecuteForEachTargetFuncExecution => getParam('ExecuteForEachTargetFuncExecution') > 0;
+  String? get TriggeredTargetNpRange => _get('TriggeredTargetNpRange');
+  String? get TriggeredStarRange => _get('TriggeredStarRange');
+  String? get CheckSelectedNpRange => _get('CheckSelectedNpRange');
+  String? get TriggeredTargetNpTurnRange => _get('TriggeredTargetNpTurnRange');
+  String? get CheckSelectedNpTurnRange => _get('CheckSelectedNpTurnRange');
 
   //
   int? get Individuality => _get('Individuality');
@@ -506,14 +511,13 @@ class DataVals {
 
   static final _rangeClausePattern = RegExp(r'^(?:(<=|>=|!=|<>|==|=|<|>)\s*(\d+)|(\d+)\s*(<=|>=|<|>)?)$');
 
-  /// JP DataVals.IsSatisfyRangeCondition splits on '/' and requires all clauses to pass.
-  /// The battle callers in BattleLogicFunctionProcess.FunctionUnitCheck use inclusive bounds:
-  /// - IsSatisfyFieldCountCondition ([TriggeredFieldCountRange]) and IsSatisfyTargetHpCondition
-  ///   ([TriggeredTargetHpRange], [TriggeredTargetHpRateRange]) use IsSatisfyAboveBelowCondition with '<'.
-  /// - IsSatisfyOverChargeStageRangeCondition ([CheckOverChargeStageRange]),
-  ///   IsSatisfyBattlePointPhaseRangeCondition ([CheckBattlePointPhaseRange]), and
-  ///   IsSatisfyTargetBattlePointRateCondition ([TriggeredTargetBattlePointRateRange])
-  ///   use IsSatisfyAboveBelowCond with '<='.
+  /// Mirrors JP `DataVals.IsSatisfyRangeCondition`, shared by the `IsSatisfyAboveBelowCondition`
+  /// (`<N`/`N<`) and `IsSatisfyAboveBelowCond` (`<=N`/`N<=`) wrappers. Clauses split on '/'
+  /// must all pass; both wrappers compare inclusively, even for `<N`/`N<` (`forceEqual`).
+  /// `<` wrapper: [TriggeredFieldCountRange], [TriggeredTargetHpRange], [TriggeredTargetHpRateRange].
+  /// `<=` wrapper: [CheckOverChargeStageRange], [CheckBattlePointPhaseRange],
+  /// [TriggeredTargetBattlePointRateRange], [TriggeredTargetNpRange], [TriggeredStarRange],
+  /// [CheckSelectedNpRange], [TriggeredTargetNpTurnRange], [CheckSelectedNpTurnRange].
   /// Other operator spellings are Chaldea extensions. Bare numbers, '=', '==', '!=', and '<>'
   /// use equality semantics based on the separate single comparison in `BuffScript.matchesValueCondition`.
   static bool isSatisfyRangeText(int value, {String? rangeText, List<String>? ranges, bool forceEqual = false}) {

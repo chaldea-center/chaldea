@@ -1088,6 +1088,18 @@ Map<String, dynamic> _$QuestPhaseAiNpcToJson(QuestPhaseAiNpc instance) => <Strin
   'aiIds': instance.aiIds,
 };
 
+QuestPhaseOverwriteLimitCount _$QuestPhaseOverwriteLimitCountFromJson(Map json) => QuestPhaseOverwriteLimitCount(
+  svtId: (json['svtId'] as num).toInt(),
+  limitCount: (json['limitCount'] as num).toInt(),
+  iconId: (json['iconId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$QuestPhaseOverwriteLimitCountToJson(QuestPhaseOverwriteLimitCount instance) => <String, dynamic>{
+  'svtId': instance.svtId,
+  'limitCount': instance.limitCount,
+  'iconId': ?instance.iconId,
+};
+
 QuestPhaseExtraDetail _$QuestPhaseExtraDetailFromJson(Map json) => QuestPhaseExtraDetail(
   questSelect: (json['questSelect'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList(),
   aiNpc: json['aiNpc'] == null ? null : QuestPhaseAiNpc.fromJson(Map<String, dynamic>.from(json['aiNpc'] as Map)),
@@ -1100,6 +1112,9 @@ QuestPhaseExtraDetail _$QuestPhaseExtraDetailFromJson(Map json) => QuestPhaseExt
   addEquipSkills: json['addEquipSkills'] == null
       ? null
       : OverwriteEquipSkills.fromJson(Map<String, dynamic>.from(json['addEquipSkills'] as Map)),
+  overwriteSvtLimitCounts: (json['overwriteSvtLimitCounts'] as List<dynamic>?)
+      ?.map((e) => QuestPhaseOverwriteLimitCount.fromJson(Map<String, dynamic>.from(e as Map)))
+      .toList(),
   IgnoreBattlePointUp: (json['IgnoreBattlePointUp'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList(),
   LimitAct: $enumDecodeNullable(_$StageLimitActTypeEnumMap, json['LimitAct']),
   fixedMasterEquip: json['fixedMasterEquip'] == null
@@ -1108,14 +1123,15 @@ QuestPhaseExtraDetail _$QuestPhaseExtraDetailFromJson(Map json) => QuestPhaseExt
 );
 
 Map<String, dynamic> _$QuestPhaseExtraDetailToJson(QuestPhaseExtraDetail instance) => <String, dynamic>{
-  'questSelect': instance.questSelect,
-  'aiNpc': instance.aiNpc?.toJson(),
-  'aiMultiNpc': instance.aiMultiNpc?.map((e) => e.toJson()).toList(),
-  'overwriteEquipSkills': instance.overwriteEquipSkills?.toJson(),
-  'addEquipSkills': instance.addEquipSkills?.toJson(),
-  'IgnoreBattlePointUp': instance.IgnoreBattlePointUp,
-  'LimitAct': _$StageLimitActTypeEnumMap[instance.LimitAct],
-  'fixedMasterEquip': instance.fixedMasterEquip?.toJson(),
+  'questSelect': ?instance.questSelect,
+  'aiNpc': ?instance.aiNpc?.toJson(),
+  'aiMultiNpc': ?instance.aiMultiNpc?.map((e) => e.toJson()).toList(),
+  'overwriteEquipSkills': ?instance.overwriteEquipSkills?.toJson(),
+  'addEquipSkills': ?instance.addEquipSkills?.toJson(),
+  'overwriteSvtLimitCounts': ?instance.overwriteSvtLimitCounts?.map((e) => e.toJson()).toList(),
+  'IgnoreBattlePointUp': ?instance.IgnoreBattlePointUp,
+  'LimitAct': ?_$StageLimitActTypeEnumMap[instance.LimitAct],
+  'fixedMasterEquip': ?instance.fixedMasterEquip?.toJson(),
 };
 
 OverwriteEquipSkills _$OverwriteEquipSkillsFromJson(Map json) => OverwriteEquipSkills(

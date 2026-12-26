@@ -1656,7 +1656,8 @@ enum PresentFromType {
   bxoGacha(11),
   mission(12),
   // 13-15
-  questClear(16);
+  questClear(16),
+  recipe(22);
 
   const PresentFromType(this.value);
   final int value;
