@@ -18,6 +18,7 @@ import 'package:chaldea/widgets/widgets.dart';
 
 import '../../modules/battle/formation/formation_card.dart';
 import '../../modules/bond/bond_bonus.dart';
+import '../../modules/bond/bond_rules.dart';
 import '../../modules/bond/formation_bond.dart';
 import '../_shared/faker_ui.dart';
 import '../_shared/select_svt.dart';
@@ -244,6 +245,11 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
                         },
                         child: Text('Copy from'),
                       ),
+                      if (db.runtimeData.clipBoard.bondSolverTeam != null)
+                        TextButton(
+                          onPressed: _importBondTeam,
+                          child: Text('${S.current.import_data} · ${S.current.team_bond}'),
+                        ),
                     ],
                   ),
                   Wrap(
@@ -251,7 +257,7 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
                     spacing: 8,
                     children: [
                       TextButton(
-                        onPressed: () {
+                        onPressed: () async {
                           final option = db.curUser.formationBondOption.copy()
                             ..teamFormation = BattleTeamFormationX.fromUserDeck(
                               deckInfo: deckInfo,
@@ -260,7 +266,8 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
                             )
                             ..quest = questPhase == null ? null : BattleQuestInfo.quest(questPhase)
                             ..svtBonus = List.generate(6, (_) => FormationBondSvtBonus());
-                          router.pushPage(FormationBondPage(option: option));
+                          await router.pushPage(FormationBondPage(option: option));
+                          if (mounted) setState(() {});
                         },
                         child: Text(S.current.team_bond),
                       ),
@@ -480,12 +487,7 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
                     if (deckSvt.isGrandSvt()) {
                       _clearGrandEffects(deckSvt);
                     } else {
-                      deckSvt.userSvtEquipIds = [
-                        grand.equipTarget1?.userSvtId ?? 0,
-                        grand.equipTarget2?.userSvtId ?? 0,
-                        grand.equipTarget3?.userSvtId ?? 0,
-                      ];
-                      deckSvt.equipTarget2SkillChange = grand.equipTarget2SkillChange;
+                      _enableGrandEffects(deckSvt, grand);
                     }
                     if (mounted) setState(() {});
                   },
@@ -594,6 +596,15 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
     );
   }
 
+  void _enableGrandEffects(DeckServantData svt, UserServantGrandEntity grand) {
+    svt.userSvtEquipIds = [
+      grand.equipTarget1?.userSvtId ?? 0,
+      grand.equipTarget2?.userSvtId ?? 0,
+      grand.equipTarget3?.userSvtId ?? 0,
+    ];
+    svt.equipTarget2SkillChange = grand.equipTarget2SkillChange;
+  }
+
   void _clearGrandEffects(DeckServantData svt) {
     svt.userSvtEquipIds = [svt.userSvtEquipIds.firstOrNull ?? 0];
     svt.equipTarget2SkillChange = 0;
@@ -604,8 +615,15 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
       !svt.isFollowerNPC &&
       (!svt.isGrandSvt() || (eventDeckParam?.questPhase?.extraDetail?.ignoreSyncEquipGrand ?? 0) != 0);
 
+  void _setDeckEquip(DeckServantData svt, int position, int userSvtEquipId) {
+    final equipIds = svt.userSvtEquipIds;
+    if (equipIds.length <= position) equipIds.fixLength(position == 0 ? 1 : max(3, position + 1), () => 0);
+    equipIds[position] = userSvtEquipId;
+    if (position == 1 && userSvtEquipId == 0) svt.equipTarget2SkillChange = 0;
+  }
+
   Widget buildSvtEquip(DeckServantData deckSvt, int position) {
-    if (deckSvt.userSvtEquipIds.length <= position) deckSvt.userSvtEquipIds.fixLength(position + 1, () => 0);
+    if (deckSvt.userSvtEquipIds.length <= position) _setDeckEquip(deckSvt, position, 0);
     final userSvtEquip = mstData.userSvt[deckSvt.userSvtEquipIds[position]];
     final svtEquip = db.gameData.craftEssencesById[userSvtEquip?.svtId];
     final npc = deckSvt.npcFollowerSvtId == 0
@@ -640,7 +658,7 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
                   runtime: runtime,
                   inUseUserSvtIds: deckInfo.svts.expand((e) => e.userSvtEquipIds).toList(),
                   onSelected: (selectedSvtEquip) {
-                    if (deckSvt.userSvtEquipIds[position] == selectedSvtEquip.id) return;
+                    if (deckSvt.userSvtEquipIds.getOrNull(position) == selectedSvtEquip.id) return;
                     for (final svt in deckInfo.svts) {
                       if (svt.isFollowerSvt || svt.isFollowerNPC) continue;
                       final usedPosition = svt.userSvtEquipIds.indexOf(selectedSvtEquip.id);
@@ -649,8 +667,7 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
                         return;
                       }
                     }
-                    deckSvt.userSvtEquipIds[position] = selectedSvtEquip.id;
-                    if (position == 1) deckSvt.equipTarget2SkillChange = 0;
+                    _setDeckEquip(deckSvt, position, selectedSvtEquip.id);
                     if (mounted) setState(() {});
                   },
                 ),
@@ -673,8 +690,7 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
               ),
             ),
             onTapOk: () {
-              deckSvt.userSvtEquipIds[position] = 0;
-              if (position == 1) deckSvt.equipTarget2SkillChange = 0;
+              _setDeckEquip(deckSvt, position, 0);
               if (mounted) setState(() {});
             },
           ).showDialog(context);
@@ -772,6 +788,248 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
     final entity2 = UserDeckEntity.fromJson(Map.from(jsonDecode(jsonEncode(entity))));
     entity2.userId = 0;
     return entity2;
+  }
+
+  void _importBondTeam() {
+    final team = db.runtimeData.clipBoard.bondSolverTeam;
+    if (team == null) return;
+    final quest = isEventDeck ? eventDeckParam?.questPhase : null;
+    final noSupport = (quest?.getSupportInitDeckIndex() ?? 3) < 1;
+    final forcedSupportPos =
+        quest?.extraDetail?.eventDeckIndex ??
+        (quest?.flags.contains(QuestFlag.supportSvtMultipleSet) == true ? 6 : null);
+    final grandPositions = quest?.extraDetail?.isUseGrandBoardInitPos;
+    final sourceSlots = team.formation.svts;
+    final inventory = <int, List<UserServantEntity>>{};
+    for (final card in mstData.userSvt) {
+      inventory.putIfAbsent(card.svtId, () => []).add(card);
+    }
+    final originalSlots = [...?_originalDeckInfo?.svts]..sort((a, b) => a.id.compareTo(b.id));
+    final originalMaxLimitBreakEquips = [
+      for (final slot in originalSlots)
+        if (!slot.isFollowerSvt && !slot.isFollowerNPC)
+          for (final id in slot.userSvtEquipIds)
+            if (mstData.userSvt[id] case final equip? when equip.limitCount == 4) equip,
+    ];
+    final grands = {for (final grand in mstData.userSvtGrand) grand.userSvtId: grand};
+    final positions = {for (final slot in deckInfo.svts) slot.id: slot};
+    final usedSvts = <int>{}, usedEquips = <int>{};
+    final skipped = <String>[], warnings = <String>[];
+    var usesSyncedGrand = false;
+    var hasRegularSupport = false;
+
+    void importEquip(
+      DeckServantData target,
+      int position,
+      SvtEquipSaveData? equip,
+      List<({int id, bool limitBreak})>? alternatives,
+    ) {
+      final id = equip?.id;
+      if (equip == null || id == null || id == 0) {
+        _setDeckEquip(target, position, 0);
+        return;
+      }
+      final UserServantEntity? card;
+      if (alternatives == null) {
+        final currentEquipId = target.userSvtEquipIds.getOrNull(position);
+        final exact = inventory[id]?.where(
+          (entry) => (entry.limitCount == 4) == equip.limitBreak && !usedEquips.contains(entry.id),
+        );
+        card = exact?.firstWhereOrNull((entry) => entry.id == currentEquipId) ?? exact?.firstOrNull;
+      } else {
+        final variants = alternatives.toSet();
+        bool matches(UserServantEntity entry) =>
+            !usedEquips.contains(entry.id) && variants.contains((id: entry.svtId, limitBreak: entry.limitCount == 4));
+        card = originalMaxLimitBreakEquips.firstWhereOrNull(matches) ?? mstData.userSvt.firstWhereOrNull(matches);
+      }
+      if (card != null) {
+        usedEquips.add(card.id);
+        _setDeckEquip(target, position, card.id);
+        return;
+      }
+      final ce = db.gameData.craftEssencesById[id];
+      final mlb = equip.limitBreak ? ' $kStarChar2' : '';
+      skipped.add('#${target.id} · ${S.current.craft_essence_short} ${position + 1} · ${ce?.lName.l ?? id}$mlb');
+      _setDeckEquip(target, position, 0);
+    }
+
+    DeckServantData importSlot(int index) {
+      final pos = index + 1;
+      final source = sourceSlots.getOrNull(index);
+      final original = positions[pos];
+      final initPos = original?.initPos ?? pos;
+      final target = DeckServantData.user(pos: pos, initPos: initPos);
+      final fixedNpcs = quest?.supportServants.where((npc) => npc.script?.eventDeckIndex == initPos).toList() ?? [];
+      final fixedNpc =
+          fixedNpcs.firstWhereOrNull((npc) => npc.npcSvtFollowerId == original?.npcFollowerSvtId) ??
+          (fixedNpcs.length == 1 ? fixedNpcs.single : null);
+      if (fixedNpcs.isNotEmpty) {
+        if (source?.supportType != SupportSvtType.npc || fixedNpc == null) {
+          warnings.add('#$pos · ${S.current.support_servant_forced}');
+        }
+        return fixedNpc == null
+            ? DeckServantData.support(pos: pos, initPos: initPos)
+            : DeckServantData.npc(pos: pos, initPos: initPos, npcFollowerSvtId: fixedNpc.npcSvtFollowerId);
+      }
+      if (!noSupport && forcedSupportPos == initPos) {
+        if (source?.supportType != SupportSvtType.friend) warnings.add('#$pos · ${S.current.support_servant_forced}');
+        return DeckServantData.support(pos: pos, initPos: initPos);
+      }
+      if (source == null) return target;
+      if (source.supportType.isSupport) {
+        if (!noSupport && forcedSupportPos == null) {
+          if (source.supportType == SupportSvtType.friend) {
+            if (isEventDeck || !hasRegularSupport) {
+              hasRegularSupport = true;
+              return DeckServantData.support(pos: pos, initPos: initPos);
+            }
+          } else {
+            final npcs = quest?.supportServants.where((npc) => npc.script?.eventDeckIndex == null).toList() ?? [];
+            final npc = source.svtId == null
+                ? npcs.firstWhereOrNull((npc) => npc.npcSvtFollowerId == original?.npcFollowerSvtId) ??
+                      (npcs.length == 1 ? npcs.single : null)
+                : npcs.firstWhereOrNull(
+                    (npc) => npc.svt.id == source.svtId && npc.limit.limitCount == source.limitCount,
+                  );
+            if (npc != null) {
+              return DeckServantData.npc(pos: pos, initPos: initPos, npcFollowerSvtId: npc.npcSvtFollowerId);
+            }
+          }
+        }
+        skipped.add('#$pos · ${source.supportType.shownName}');
+        return target;
+      }
+
+      final id = source.svtId;
+      if (id == null || id == 0) return target;
+      final svt = db.gameData.servantsById[id];
+      final name = svt?.lName.l ?? '#$id';
+      final grandAllowed =
+          quest?.isUseGrandBoard == true && (grandPositions == null || grandPositions.contains(initPos));
+      final allowedAscensions = team.allowedAscensions[index];
+      final form = source.transformVal == 1 ? svt?.script?.transformInfo?.saveTransformSvt ?? svt : svt;
+      final available = inventory[id]?.where((card) => !usedSvts.contains(card.id));
+      final registered = source.grandSvt && grandAllowed
+          ? available?.where((card) => grands.containsKey(card.id))
+          : null;
+      final eligible = registered?.isNotEmpty == true ? registered : available;
+
+      int displayStage(UserServantEntity card) =>
+          card.transformVal == 1 ? card.dispLimitCount2 ?? 0 : card.dispLimitCount;
+
+      bool matchesAscension(UserServantEntity card) {
+        if (allowedAscensions == null) return true;
+        if (form == null || (card.transformVal ?? 0) != source.transformVal) return false;
+        final limit = BondReleaseRules.limitForDisplayStage(form, displayStage(card), card.limitCount);
+        return allowedAscensions.contains(limit);
+      }
+
+      final userSvt = eligible?.firstWhereOrNull(matchesAscension) ?? eligible?.firstOrNull;
+      if (userSvt == null) {
+        skipped.add('#$pos · ${S.current.servant} · $name');
+        return target;
+      }
+      usedSvts.add(userSvt.id);
+      target.userSvtId = userSvt.id;
+      if (allowedAscensions != null && !matchesAscension(userSvt)) {
+        final stage = displayStage(userSvt);
+        final currentForm = userSvt.transformVal == 1 ? svt?.script?.transformInfo?.saveTransformSvt ?? svt : svt;
+        final currentLimit = currentForm == null
+            ? null
+            : BondReleaseRules.limitForDisplayStage(currentForm, stage, userSvt.limitCount);
+        final currentStage = stage > 0 ? stage : Servant.limitCountToDispLimitCount(userSvt.limitCount);
+        String stageName(Servant? form, int stage, int? limit) {
+          if (stage >= 10) return form?.getLimitName(stage) ?? '$stage';
+          final stageLabel = '${S.current.ascension_stage_short} $stage';
+          return limit == null ? stageLabel : '$stageLabel (${S.current.ascension_short} $limit)';
+        }
+
+        final allowedNames = allowedAscensions
+            .map((limit) => stageName(form, Servant.limitCountToDispLimitCount(limit), limit))
+            .join(' / ');
+        warnings.add(
+          '#$pos · $name\n'
+          '${S.current.current_} ${stageName(currentForm, currentStage, currentLimit)} → '
+          '${S.current.battle_change_ascension} $allowedNames',
+        );
+      }
+      final grand = source.grandSvt && grandAllowed ? grands[userSvt.id] : null;
+      if (grand != null) {
+        _enableGrandEffects(target, grand);
+        usesSyncedGrand |= !_canEditEquip(target);
+      } else if (source.grandSvt && quest?.isUseGrandBoard == true) {
+        warnings.add('#$pos · $name · ${S.current.grand_board}');
+      }
+      return target;
+    }
+
+    final imported = List.generate(6, importSlot);
+    // Reserve registered CEs that this import cannot replace.
+    for (final target in imported) {
+      if (!target.isGrandSvt()) continue;
+      if (_canEditEquip(target)) {
+        usedEquips.add(target.userSvtEquipIds[1]);
+      } else {
+        usedEquips.addAll(target.userSvtEquipIds);
+      }
+    }
+    // Reserve exact requests before matching repeatable CE slots.
+    final equipChanges = <({DeckServantData target, int position, SvtEquipSaveData? equip})>[];
+    for (final (index, target) in imported.indexed) {
+      final source = sourceSlots.getOrNull(index);
+      if (source == null || target.userSvtId == 0 || !_canEditEquip(target)) continue;
+      equipChanges.add((target: target, position: 0, equip: source.equip1));
+      if (target.isGrandSvt()) equipChanges.add((target: target, position: 2, equip: source.equip3));
+    }
+    for (final flexible in [false, true]) {
+      for (final change in equipChanges) {
+        final alternatives = team.equivalentEquips[(slot: change.target.id - 1, equip: change.position)];
+        if ((alternatives != null) != flexible) continue;
+        importEquip(change.target, change.position, change.equip, alternatives);
+      }
+    }
+    final ownCount = imported.where((slot) => slot.userSvtId != 0).length;
+    final supportCount = imported.where((slot) => slot.isFollowerSvt).length;
+    final ceCount = imported.expand((slot) => slot.userSvtEquipIds).where((id) => id != 0).length;
+    final requestedOwn = sourceSlots
+        .where((slot) => slot != null && (slot.svtId ?? 0) != 0 && !slot.supportType.isSupport)
+        .length;
+    final applied = ownCount > 0 || (requestedOwn == 0 && supportCount > 0);
+    if (applied) {
+      setState(() => deckInfo.svts = imported);
+      final maxCost = maxDeckCost;
+      final cost = getTotalCost();
+      if (maxCost != null && cost > maxCost) warnings.add('COST $cost/$maxCost');
+      if (!isEventDeck && supportCount != 1) warnings.add('Should be only 1 support svt');
+    }
+    if (usesSyncedGrand) warnings.add('Grand equips use the registered loadout. Check for duplicate CEs.');
+    if (applied && skipped.isEmpty && warnings.isEmpty) {
+      EasyLoading.showToast(S.current.import_data_success);
+    } else {
+      final heading = Theme.of(context).textTheme.titleSmall;
+      SimpleConfirmDialog(
+        title: Text('${S.current.import_data} · ${S.current.team_bond}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Text(
+              [
+                '${S.current.servant} $ownCount/$requestedOwn',
+                if (applied && supportCount > 0) '${S.current.support_servant_short} $supportCount',
+                if (applied && ceCount > 0) '${S.current.craft_essence_short} $ceCount',
+              ].join(' · '),
+            ),
+            if (skipped.isNotEmpty) ...[Text(S.current.failed, style: heading), Text(skipped.join('\n'))],
+            if (warnings.isNotEmpty) ...[Text(S.current.warning, style: heading), Text(warnings.join('\n'))],
+          ],
+        ),
+        showCancel: false,
+        confirmText: MaterialLocalizations.of(context).closeButtonLabel,
+        scrollable: true,
+      ).showDialog(context);
+    }
   }
 
   void _checkDuplicateEquips() {

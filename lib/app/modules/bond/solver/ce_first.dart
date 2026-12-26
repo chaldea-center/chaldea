@@ -805,7 +805,9 @@ class _CeFirstSearch {
           if (cost % 64 == 0) yield null;
           final state = states[mask * width + cost];
           if (state == null) continue;
-          if (winner == null || state.score > winner.score || (state.score == winner.score && cost < winnerCost)) {
+          // Every cost here already fits the remaining budget. Keep the
+          // representative in the same order as the concrete candidates.
+          if (winner == null || state.score > winner.score || (state.score == winner.score && cost > winnerCost)) {
             winner = state;
             winnerCost = cost;
           }

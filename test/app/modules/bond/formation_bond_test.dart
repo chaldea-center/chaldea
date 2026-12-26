@@ -22,13 +22,33 @@ void main() {
 
     first.formationBondOption
       ..maxCost = 120
-      ..maxCandidateTeams = 60
+      ..extraAllowedSvts.add(100200)
       ..excludedSvts.add(100100);
+    expect(first.formationBondOption.toJson(), isNot(contains('maxCandidateTeams')));
     final restored = User.fromJson(first.toJson());
     expect(restored.formationBondOption.maxCost, 120);
-    expect(restored.formationBondOption.maxCandidateTeams, 60);
+    expect(FormationBondOption.fromJson({'maxCandidateTeams': 100}).toJson(), isNot(contains('maxCandidateTeams')));
+    expect(restored.formationBondOption.extraAllowedSvts, {100200});
     expect(restored.formationBondOption.excludedSvts, {100100});
     expect(second.formationBondOption.maxCost, isNull);
+  });
+
+  test('reading an added trait repeatedly leaves the underlying servant traits intact', () {
+    final servant = Servant(
+      id: 1,
+      appendPassive: [],
+      traits: [1234],
+      traitAdd: [
+        ServantTrait(idx: 1, eventId: 55, limitCount: 4, trait: [2997]),
+      ],
+    );
+    final first = servant.getIndividuality(55, 4);
+    expect(first, [1234, 2997]);
+    expect(servant.getIndividuality(55, 4), first);
+    first.clear();
+    expect(servant.getIndividuality(0, 4), [1234]);
+    expect(servant.getIndividuality(55, 3), [1234]);
+    expect(servant.traits, [1234]);
   });
 
   test('empty support slot survives formation serialization', () {

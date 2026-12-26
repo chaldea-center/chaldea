@@ -42,7 +42,6 @@ void main() {
         final option = FormationBondOption(enableEvent: false, favoriteSvtOnly: false, favoriteSvtEquipOnly: false)
           ..maxServants = count
           ..maxCost = 113
-          ..maxCandidateTeams = candidates
           ..searchFixedAscensions = !grand;
         final timer = Stopwatch()..start();
         final result = FormationBondSolver.solve(
@@ -51,6 +50,7 @@ void main() {
           formation: formation,
           maxNodes: budget < 0 ? null : budget,
           maxTies: 1,
+          maxCandidates: candidates,
         );
         final microseconds = timer.elapsedMicroseconds;
         final teams = [if (result.best != null) result.best!, ...result.ties, ...result.candidates];

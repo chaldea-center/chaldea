@@ -774,7 +774,7 @@ class Servant extends BasicServant {
 
   List<int> getIndividuality(int? eventId, int limitCount) {
     eventId ??= 0;
-    List<int> indivs = getAscended(limitCount, (v) => v.individuality2) ?? traits;
+    final indivs = (getAscended(limitCount, (v) => v.individuality2) ?? traits).toList();
     for (final add in traitAdd) {
       if (add.eventId != 0 && eventId != add.eventId) continue;
       if (add.limitCount != -1) {

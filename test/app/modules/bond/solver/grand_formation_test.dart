@@ -170,7 +170,6 @@ void main() {
       favoriteSvtEquipOnly: false,
       excludedSvts: db.gameData.servantsById.keys.toSet()..removeAll(servants.map((svt) => svt.id)),
       excludedCes: db.gameData.craftEssencesById.keys.toSet()..remove(ce.id),
-      maxCandidateTeams: 4,
     );
     final formation = BattleTeamSetup();
     int score(BattleTeamSetup team) => option.calcResults(quest, team).fold(0, (sum, slot) => sum + slot.totalBond);
@@ -212,6 +211,7 @@ void main() {
           quest: quest,
           formation: formation,
           useCeFirst: ceFirst,
+          maxCandidates: 4,
         );
         expect(result.isCeFirst, ceFirst);
         expect(result.provenOptimal, isTrue);
@@ -224,7 +224,12 @@ void main() {
     }
 
     option.maxGrandServants = 1;
-    final isolated = await FormationBondSolver.solveAsync(option: option, quest: quest, formation: formation);
+    final isolated = await FormationBondSolver.solveAsync(
+      option: option,
+      quest: quest,
+      formation: formation,
+      maxCandidates: 4,
+    );
     expect(isolated.provenOptimal, isTrue);
     expect(isolated.best!.totalBond, exhaustiveByCap[1]);
     expect(score(isolated.best!.applyTo(formation, option.copy())), exhaustiveByCap[1]);
@@ -234,13 +239,18 @@ void main() {
       ..maxGrandServants = 2
       ..excludedSvts.add(servants.last.id);
     servants.first.status.favorite = false;
-    final mixed = FormationBondSolver.solve(option: withUnowned, quest: quest, formation: formation).best!;
+    final mixed = FormationBondSolver.solve(
+      option: withUnowned,
+      quest: quest,
+      formation: formation,
+      maxCandidates: 4,
+    ).best!;
     expect(mixed.slots.map((slot) => slot.servantId), unorderedEquals([servants.first.id, servants[1].id]));
     expect(mixed.slots.where((slot) => slot.enableGrand).map((slot) => slot.servantId), [servants[1].id]);
     servants.first.status.favorite = true;
 
     final fixed = BattleTeamSetup()..svts[0] = (PlayerSvtData.svt(servants.first)..grandSvt = true);
-    final filled = FormationBondSolver.solve(option: option, quest: quest, formation: fixed);
+    final filled = FormationBondSolver.solve(option: option, quest: quest, formation: fixed, maxCandidates: 4);
     expect(filled.best!.slots[1].servantId, isNotNull);
     expect(filled.best!.slots[1].enableGrand, isFalse);
     option.maxGrandServants = 0;
@@ -251,7 +261,7 @@ void main() {
 
     option.maxGrandServants = 6;
     option.excludedCes.add(ce.id);
-    final unrewarded = FormationBondSolver.solve(option: option, quest: quest, formation: formation);
+    final unrewarded = FormationBondSolver.solve(option: option, quest: quest, formation: formation, maxCandidates: 4);
     expect(unrewarded.best!.slots.every((slot) => !slot.enableGrand), isTrue);
 
     for (final svt in roster) {

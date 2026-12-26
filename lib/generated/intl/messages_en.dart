@@ -375,11 +375,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "bond_solver_active_user_changed": MessageLookupByLibrary.simpleMessage(
       "The active user changed. Reopen this page before solving.",
     ),
+    "bond_solver_extra_allowed_svts": MessageLookupByLibrary.simpleMessage("Extra Allowed Servants"),
     "bond_solver_maximum_not_proven": MessageLookupByLibrary.simpleMessage("Maximum not proven"),
     "bond_solver_maximum_proven": MessageLookupByLibrary.simpleMessage("Maximum proven"),
     "bond_solver_no_feasible_team": MessageLookupByLibrary.simpleMessage("No feasible team"),
     "bond_solver_results_help": MessageLookupByLibrary.simpleMessage(
-      "By default, up to 100 candidate teams are retained. Other feasible or equal-score teams may be omitted. The proof covers only the highest score under the current settings — lower-score teams are not globally ranked.\n\nTap a Bond value to view its bonus breakdown. A red underline indicates an Ascension restriction for that Servant in this team.",
+      "Up to 200 candidate teams are retained. Other feasible or equal-score teams may be omitted. The proof covers only the highest score under the current settings — lower-score teams are not globally ranked.\n\nTap a Bond value to view its bonus breakdown. The short green and red segments indicate which Ascensions preserve this team\'s result.",
     ),
     "bond_solver_results_outdated": MessageLookupByLibrary.simpleMessage("Search results are outdated. Solve again."),
     "bond_solver_solve_max_bond": MessageLookupByLibrary.simpleMessage("Solve max bond"),

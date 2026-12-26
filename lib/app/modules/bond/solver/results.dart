@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:auto_size_text/auto_size_text.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import 'package:chaldea/app/app.dart';
 import 'package:chaldea/app/battle/models/user.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/models.dart';
+import 'package:chaldea/models/runtime_data.dart';
 import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
@@ -14,7 +16,7 @@ import '../../common/builders.dart';
 import '../bond_rules.dart';
 import 'solver.dart';
 
-/// The card grid shared by the two solver exclusion lists.
+/// The card grid used by the solver's card filters.
 class BondExcludedCards extends StatelessWidget {
   final String title;
   final Set<int> ids;
@@ -82,6 +84,9 @@ enum BondSolverRunState {
 /// Renders immutable search output using the current display-only teapot multiplier.
 class BondSolverResultsTab extends StatelessWidget {
   static final _ascensions = Expando<Map<int, BondAscensionRequirement>>();
+  static final _traitCeCounts = Expando<Map<int, int>>();
+  static const _ceIconWidth = 28.0;
+  static const _ceTitleGap = 10.0;
 
   BondAscensionRequirement _ascensionRequirement(BondSolvedTeam team, BondSolvedSlot slot) {
     final prepared = team.cachedAscensionRequirement(slot.position);
@@ -300,9 +305,11 @@ class BondSolverResultsTab extends StatelessWidget {
     final team = teams[teamIndex].previewTeam;
     final quest = this.quest;
     if (quest == null) return const SizedBox.shrink();
+    final preview = _previewFormation(team);
     final score = team.totalBond * teapotTimes;
     final ownSlots = option.maxServants.clamp(1, 6) - team.slots.where((slot) => slot.isSupport).length;
     final teamBaseBond = quest.bond * ownSlots;
+    final theme = Theme.of(context);
     final multiplier = _bondMultiplier(score, teamBaseBond);
     final title = Text.rich(
       TextSpan(
@@ -328,6 +335,7 @@ class BondSolverResultsTab extends StatelessWidget {
             children: [
               ListTile(
                 dense: true,
+                contentPadding: const EdgeInsetsDirectional.only(start: 16),
                 title: multiplier == null
                     ? title
                     : Tooltip(
@@ -336,9 +344,24 @@ class BondSolverResultsTab extends StatelessWidget {
                             ' = ${_formatBond(teamBaseBond)}',
                         child: title,
                       ),
-                trailing: Text(
-                  'COST ${team.totalCost}/${result.maxCost}',
-                  style: Theme.of(context).textTheme.labelLarge,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'COST ${team.totalCost}/${result.maxCost}',
+                      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    IconButton(
+                      tooltip: S.current.copy,
+                      style: IconButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: const EdgeInsets.all(8),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.copy_outlined, size: 18),
+                      onPressed: () => _copyTeam(team, preview, result),
+                    ),
+                  ],
                 ),
               ),
               Padding(
@@ -346,13 +369,13 @@ class BondSolverResultsTab extends StatelessWidget {
                 child: Column(
                   children: [
                     FormationCard(
-                      formation: _previewFormation(team),
+                      formation: preview,
                       questPhase: quest,
                       showMysticCode: false,
                       svtInfoBuilder: (_) => null,
                       ceInfoBuilder: (_, _) => null,
                     ),
-                    Padding(padding: const EdgeInsets.only(bottom: 4), child: _bondValues(context, team)),
+                    Padding(padding: const EdgeInsets.only(bottom: 4), child: _bondValues(context, team, quest)),
                   ],
                 ),
               ),
@@ -363,14 +386,42 @@ class BondSolverResultsTab extends StatelessWidget {
     );
   }
 
+  void _copyTeam(BondSolvedTeam team, BattleTeamFormation preview, BondSolverResult result) {
+    final allowedAscensions = <int, List<int>>{};
+    final equivalentEquips = <({int slot, int equip}), List<({int id, bool limitBreak})>>{};
+    for (final slot in team.slots) {
+      if (slot.isSupport || slot.servantId == null) continue;
+      final requirement = _ascensionRequirement(team, slot);
+      if (requirement.restricted) allowedAscensions[slot.position] = List.of(requirement.allowed);
+      final freeEquips = {if (!slot.fixedEquip1) 0: slot.equip1, if (!slot.fixedEquip3) 2: slot.equip3};
+      for (final (position, ce) in freeEquips.items) {
+        if (ce == null) continue;
+        final variants = result.repeatableOwnedCeVariants[(id: ce.id, limitBreak: ce.limitBreak)];
+        if (variants != null) equivalentEquips[(slot: slot.position, equip: position)] = variants;
+      }
+    }
+    db.runtimeData.clipBoard.bondSolverTeam = BondSolverTeamData(
+      formation: preview.copy(),
+      allowedAscensions: allowedAscensions,
+      equivalentEquips: equivalentEquips,
+    );
+    EasyLoading.showToast(S.current.copied);
+  }
+
   BattleTeamFormation _previewFormation(BondSolvedTeam team) {
     final applied = team.applyTo(formation, option.copy());
     final preview = applied.toFormationData();
     for (final slot in team.slots) {
       if (!slot.isSupport) continue;
+      final support = applied.svts[slot.position];
       preview.svts[slot.position] =
-          applied.svts[slot.position].toStoredData() ??
-          SvtSaveData(supportType: applied.svts[slot.position].supportType);
+          support.toStoredData() ??
+          SvtSaveData(
+            supportType: support.supportType,
+            grandSvt: support.grandSvt,
+            equip1: support.equip1.toStoredData(),
+            equip3: support.equip3.toStoredDataNull(),
+          );
     }
     return preview;
   }
@@ -383,18 +434,18 @@ class BondSolverResultsTab extends StatelessWidget {
     return svt is Servant ? svt : null;
   }
 
-  String _bondLevelText(BondSolvedSlot slot) {
-    final status = _ownServant(slot)?.status;
-    if (status?.favorite != true) return 'Lv.-';
-    return 'Lv.${status!.bond}/${status.cur.bondLimit}';
-  }
-
-  Widget _bondValues(BuildContext context, BondSolvedTeam team) {
+  Widget _bondValues(BuildContext context, BondSolvedTeam team, QuestPhase quest) {
     final byPosition = {for (final slot in team.slots) slot.position: slot};
-    final base = (quest?.bond ?? 0) * teapotTimes;
+    final base = quest.bond * teapotTimes;
     final levelGroup = AutoSizeGroup();
     final deltaGroup = AutoSizeGroup();
     final totalGroup = AutoSizeGroup();
+    final traitCeCounts = _traitCeCounts[team] ??= {
+      for (final slot in team.slots)
+        if (!slot.isSupport && slot.bond != 0) slot.position: team.traitCeBonusesFor(slot, quest, option).length,
+    };
+    final showTraitCeRow = traitCeCounts.values.any((count) => count > 0);
+    final textTheme = Theme.of(context).textTheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,6 +464,13 @@ class BondSolverResultsTab extends StatelessWidget {
                       return Center(child: Text('–', style: Theme.of(context).textTheme.bodySmall));
                     }
                     final requirement = _ascensionRequirement(team, slot);
+                    final servant = _ownServant(slot);
+                    final status = servant?.status;
+                    final favorite = status?.favorite == true ? status : null;
+                    final progress = favorite == null
+                        ? null
+                        : servant!.getCurLvBondData(favorite.bond, favorite.bondValue);
+                    final traitCeCount = traitCeCounts[p] ?? 0;
                     final total = slot.bond * teapotTimes;
                     final delta = total == 0 ? 0 : total - base;
                     return InkWell(
@@ -420,37 +478,68 @@ class BondSolverResultsTab extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 2),
-                        decoration: requirement.restricted
-                            ? BoxDecoration(
-                                border: Border(
-                                  bottom: BorderSide(color: Theme.of(context).colorScheme.error, width: 1.5),
-                                ),
-                              )
-                            : null,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             AutoSizeText(
-                              _bondLevelText(slot),
+                              favorite == null ? 'Lv.-' : 'Lv.${favorite.bond}/${favorite.cur.bondLimit}',
                               group: levelGroup,
                               maxLines: 1,
                               minFontSize: 8,
-                              style: Theme.of(context).textTheme.labelSmall,
+                              style: textTheme.labelSmall,
                             ),
+                            if (progress == null)
+                              const SizedBox(height: 5)
+                            else
+                              LevelProgressBar(
+                                elapsed: progress.elapsed,
+                                total: progress.total,
+                                atLimit: favorite?.isReachBondLimit,
+                                minHeight: 3,
+                                padding: const EdgeInsets.fromLTRB(1, 1, 1, 1),
+                              ),
                             AutoSizeText(
                               delta >= 0 ? '+$delta' : '$delta',
                               group: deltaGroup,
                               maxLines: 1,
-                              minFontSize: 8,
-                              style: Theme.of(context).textTheme.labelSmall,
+                              minFontSize: 7,
+                              style: textTheme.labelSmall?.copyWith(fontSize: 9),
                             ),
                             AutoSizeText(
                               '$total',
                               group: totalGroup,
                               maxLines: 1,
                               minFontSize: 9,
-                              style: Theme.of(context).textTheme.bodySmall,
+                              style: textTheme.bodySmall,
                             ),
+                            if (showTraitCeRow)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: SizedBox(
+                                  height: 12,
+                                  child: traitCeCount == 0
+                                      ? null
+                                      : Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.style_outlined,
+                                              size: 10,
+                                              semanticLabel: '${S.current.trait} · ${S.current.craft_essence}',
+                                            ),
+                                            Flexible(
+                                              child: AutoSizeText(
+                                                '×$traitCeCount',
+                                                maxLines: 1,
+                                                minFontSize: 7,
+                                                style: textTheme.labelSmall,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            if (requirement.restricted) _ascensionSegments(context, requirement),
                           ],
                         ),
                       ),
@@ -461,6 +550,39 @@ class BondSolverResultsTab extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _ascensionSegments(BuildContext context, BondAscensionRequirement requirement) {
+    final theme = Theme.of(context);
+    final allowedColor = theme.brightness == Brightness.dark ? Colors.green.shade300 : Colors.green.shade800;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(5, 5, 5, 1),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final gap = (constraints.maxWidth / requirement.all.length * 0.16).clamp(0.0, 1.0);
+          return SizedBox(
+            height: 3,
+            child: Row(
+              children: [
+                for (final limit in requirement.all)
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: gap),
+                      child: Container(
+                        height: requirement.allowed.contains(limit) ? 3 : 1.5,
+                        decoration: BoxDecoration(
+                          color: requirement.allowed.contains(limit) ? allowedColor : theme.colorScheme.error,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -495,11 +617,12 @@ class BondSolverResultsTab extends StatelessWidget {
       builder: (context) => SimpleConfirmDialog(
         showCancel: false,
         scrollable: true,
+        contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 12, 24, 16),
         title: Text.rich(
           TextSpan(
             children: [
               if (targetSvt != null) ...[
-                CenterWidgetSpan(child: targetSvt.iconBuilder(context: context, width: 36)),
+                CenterWidgetSpan(child: targetSvt.iconBuilder(context: context, width: 28)),
                 const TextSpan(text: ' '),
               ],
               TextSpan(text: targetSvt?.lName.l ?? 'SVT ${target.servantId}'),
@@ -507,22 +630,25 @@ class BondSolverResultsTab extends StatelessWidget {
           ),
           maxLines: 1,
           overflow: .ellipsis,
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         content: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 420),
           child: Column(
             mainAxisSize: .min,
             children: [
-              _bondDetailRow(
-                '${S.current.bond} Lv.',
-                favoriteStatus == null ? '-' : '${favoriteStatus.bond}/${favoriteStatus.cur.bondLimit}',
-              ),
-              _bondDetailRow('NEXT', nextBond == null || nextBond == 0 ? '-' : nextBond.formatSep()),
-              _bondDetailRow(S.current.base_bond, _formatBond(quest.bond)),
-              _bondDetailRow(
-                '${S.current.total} ${S.current.bond}',
-                _formatBond(totalBond),
-                amountSuffix: multiplier == null ? null : _bondMultiplierSpan(context, '\n$multiplier'),
+              Column(
+                spacing: 4,
+                children: [
+                  _bondSummaryRow(
+                    context,
+                    '${S.current.bond} Lv.',
+                    favoriteStatus == null ? '-' : '${favoriteStatus.bond}/${favoriteStatus.cur.bondLimit}',
+                  ),
+                  _bondSummaryRow(context, 'NEXT', nextBond == null || nextBond == 0 ? '-' : nextBond.formatSep()),
+                  _bondSummaryRow(context, S.current.base_bond, _formatBond(quest.bond)),
+                  _bondSummaryRow(context, '${S.current.total} ${S.current.bond}', _formatBond(totalBond), multiplier),
+                ],
               ),
               kDefaultDivider,
               if (requirement.restricted)
@@ -552,6 +678,30 @@ class BondSolverResultsTab extends StatelessWidget {
     );
   }
 
+  Widget _bondSummaryRow(BuildContext context, String title, String value, [String? multiplier]) {
+    final theme = Theme.of(context);
+    final tileTheme = ListTileTheme.of(context);
+    final titleStyle = (tileTheme.titleTextStyle ?? theme.textTheme.bodyLarge)?.copyWith(fontSize: 13);
+    final valueStyle = (tileTheme.leadingAndTrailingTextStyle ?? theme.textTheme.labelSmall)?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Row(
+      spacing: 12,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Expanded(child: Text(title, style: titleStyle)),
+        Expanded(
+          child: Text.rich(
+            TextSpan(text: value, children: [if (multiplier != null) _bondMultiplierSpan(context, ' $multiplier')]),
+            style: valueStyle,
+            textAlign: TextAlign.end,
+          ),
+        ),
+      ],
+    );
+  }
+
   Iterable<Widget> _bonusRows(BuildContext context, BondSolvedTeam team, BondRecipientDetails details) sync* {
     final frontlineBonuses = [
       if (details.frontlineRate != 0) (S.current.team_starting_member, details.frontlineRate),
@@ -564,7 +714,13 @@ class BondSolverResultsTab extends StatelessWidget {
         frontlineBonuses.map((bonus) => _bonusText(bonus.$2, 0)).join('\n'),
       );
     }
-    for (final bonus in details.craftEssences) {
+    (int, int, int)? previousGroup;
+    for (final bonus in details.craftEssences.toList()..sort(_compareCeBonuses)) {
+      final group = _ceBonusGroup(bonus);
+      if (previousGroup != null && previousGroup != group) {
+        yield const Divider(height: 0, thickness: 0.5, indent: _ceIconWidth + _ceTitleGap);
+      }
+      previousGroup = group;
       final ce = db.gameData.craftEssencesById[bonus.ce.id];
       final wearer = team.slots.firstWhere((slot) => slot.position == bonus.wearerPosition);
       final traitSummary = bonus.targetTraitGroups
@@ -579,7 +735,9 @@ class BondSolverResultsTab extends StatelessWidget {
         title,
         _bonusText(bonus.rate, bonus.value),
         maxTitleLines: 1,
-        leading: ce?.iconBuilder(context: context, width: 40, jumpToDetail: false),
+        leading:
+            ce?.iconBuilder(context: context, width: _ceIconWidth, jumpToDetail: false) ??
+            const SizedBox(width: _ceIconWidth),
         subtitle: traitSummary.isEmpty ? null : traitSummary,
         onTap: ce?.routeTo,
       );
@@ -618,6 +776,21 @@ class BondSolverResultsTab extends StatelessWidget {
     }
   }
 
+  (int, int, int) _ceBonusGroup(BondCeRecipientBonus bonus) =>
+      bonus.hasTraitCondition ? (0, 0, 0) : (bonus.rate != 0 ? 1 : 2, bonus.rate, bonus.value);
+
+  int _compareCeBonuses(BondCeRecipientBonus a, BondCeRecipientBonus b) {
+    final byGroup = _ceBonusGroup(a).$1.compareTo(_ceBonusGroup(b).$1);
+    if (byGroup != 0) return byGroup;
+    final byRate = b.rate.compareTo(a.rate);
+    if (byRate != 0) return byRate;
+    final byValue = b.value.compareTo(a.value);
+    if (byValue != 0) return byValue;
+    final ces = db.gameData.craftEssencesById;
+    final byNumber = (ces[b.ce.id]?.collectionNo ?? 0).compareTo(ces[a.ce.id]?.collectionNo ?? 0);
+    return byNumber == 0 ? a.wearerPosition.compareTo(b.wearerPosition) : byNumber;
+  }
+
   String _bonusText(int rate, int value) => [
     if (rate != 0) '${rate > 0 ? '+' : ''}${rate.format(percent: true, base: 10)}',
     if (value != 0) '${value > 0 ? '+' : ''}${_formatBond(value)}',
@@ -627,22 +800,39 @@ class BondSolverResultsTab extends StatelessWidget {
     String title,
     String amount, {
     int maxTitleLines = 2,
-    TextSpan? amountSuffix,
     String? subtitle,
     Widget? leading,
     VoidCallback? onTap,
-  }) => ListTile(
-    dense: true,
-    contentPadding: EdgeInsets.zero,
-    leading: leading,
-    title: Text(title, maxLines: maxTitleLines, overflow: TextOverflow.ellipsis),
-    subtitle: subtitle == null ? null : Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
-    trailing: Text.rich(
-      TextSpan(text: amount, children: [?amountSuffix]),
-      textAlign: TextAlign.end,
-    ),
-    onTap: onTap,
-  );
+  }) {
+    final compact = leading != null;
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      minLeadingWidth: _ceIconWidth,
+      horizontalTitleGap: _ceTitleGap,
+      visualDensity: compact ? VisualDensity.standard : null,
+      minTileHeight: compact ? 32 : null,
+      minVerticalPadding: compact ? 3 : null,
+      titleAlignment: compact ? ListTileTitleAlignment.center : null,
+      leading: leading,
+      title: Text(
+        title,
+        maxLines: maxTitleLines,
+        overflow: TextOverflow.ellipsis,
+        style: compact ? const TextStyle(fontSize: 12, height: 1.2) : null,
+      ),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: compact ? const TextStyle(fontSize: 11, height: 1.2) : null,
+            ),
+      trailing: Text(amount, textAlign: TextAlign.end),
+      onTap: onTap,
+    );
+  }
 
   /// How much the search was allowed to draw from. A null id list means that
   /// pool was never built — the team had no free slot for it — so the whole

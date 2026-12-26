@@ -327,11 +327,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "bond_search_fixed_ascensions_off_hint": MessageLookupByLibrary.simpleMessage("仅使用编队中指定的灵基"),
     "bond_search_fixed_ascensions_on_hint": MessageLookupByLibrary.simpleMessage("计算时考虑其他再临阶段及灵衣"),
     "bond_solver_active_user_changed": MessageLookupByLibrary.simpleMessage("当前账号已切换，请重新打开本页后再求解。"),
+    "bond_solver_extra_allowed_svts": MessageLookupByLibrary.simpleMessage("额外允许的从者"),
     "bond_solver_maximum_not_proven": MessageLookupByLibrary.simpleMessage("未证明最优"),
     "bond_solver_maximum_proven": MessageLookupByLibrary.simpleMessage("已证明最优"),
     "bond_solver_no_feasible_team": MessageLookupByLibrary.simpleMessage("无可行队伍"),
     "bond_solver_results_help": MessageLookupByLibrary.simpleMessage(
-      "默认最多保留 100 支候选队伍。其他可行或同分队伍可能被省略。证明仅覆盖当前设置下的最高分，较低分队伍不做全局排名。\n\n点击羁绊数值可查看加成详情。红色下划线表示该从者在此队伍中有灵基限制。",
+      "最多保留 200 支候选队伍。其他可行或同分队伍可能被省略。证明仅覆盖当前设置下的最高分，较低分队伍不做全局排名。\n\n点击羁绊数值可查看加成详情。绿、红短线分别表示能保持、不能保持本队结果的灵基。",
     ),
     "bond_solver_results_outdated": MessageLookupByLibrary.simpleMessage("搜索结果已过期，请重新求解。"),
     "bond_solver_solve_max_bond": MessageLookupByLibrary.simpleMessage("求解最高羁绊"),

@@ -295,11 +295,21 @@ void main() {
       for (final candidate in result.candidates.where((team) => team.totalBond == result.best!.totalBond)) {
         expect(candidate.slots.take(2).map((s) => s.equip1?.id).toList(), [first.id, first.id]);
       }
+      final chosen = result.best!.slots.first.equip1!;
+      final alternatives = result.repeatableOwnedCeVariants[(id: chosen.id, limitBreak: chosen.limitBreak)]!;
+      expect(alternatives, contains((id: secondId, limitBreak: true)));
       final excluded = FormationBondOption.fromJson(option.toJson())..excludedCes.add(first.id);
-      expect(solve(team, excluded, fast: fast).best!.slots.take(2).map((s) => s.equip1?.id).toList(), [
-        secondId,
-        secondId,
-      ]);
+      final other = solve(team, excluded, fast: fast);
+      expect(other.best!.slots.take(2).map((s) => s.equip1?.id).toList(), [secondId, secondId]);
+      expect(
+        other.repeatableOwnedCeVariants.values.expand((variants) => variants).map((ce) => ce.id),
+        isNot(contains(first.id)),
+      );
+      final single = options()..excludedCes = db.gameData.craftEssencesById.keys.toSet().difference({secondId});
+      final onlyChoice = solve(team, single, fast: fast);
+      final onlyCe = onlyChoice.best!.slots.first.equip1!;
+      final onlyVariant = (id: onlyCe.id, limitBreak: onlyCe.limitBreak);
+      expect(onlyChoice.repeatableOwnedCeVariants[onlyVariant], contains(onlyVariant));
       checkScores(result, team, option, quest);
     }
   });
@@ -735,6 +745,25 @@ void main() {
     expect(requirement.all, [0, 1, 2, 3, 4, playable]);
   });
 
+  test('Faker display stages respect the copy’s actual ascension and costume ID', () {
+    const costumeId = 11;
+    const battleCharaId = 900101;
+    final svt = Servant(
+      id: 900100,
+      appendPassive: [],
+      profile: NiceLore(
+        costume: {battleCharaId: NiceCostume(id: costumeId, battleCharaId: battleCharaId, costumeCollectionNo: 1)},
+      ),
+    );
+    expect(BondReleaseRules.limitForDisplayStage(svt, 1, 4), 0);
+    expect(BondReleaseRules.limitForDisplayStage(svt, 2, 1), 1);
+    expect(BondReleaseRules.limitForDisplayStage(svt, 2, 4), 2);
+    expect(BondReleaseRules.limitForDisplayStage(svt, 3, 3), 3);
+    expect(BondReleaseRules.limitForDisplayStage(svt, 3, 4), 4);
+    expect(BondReleaseRules.limitForDisplayStage(svt, 0, 3), 3);
+    expect(BondReleaseRules.limitForDisplayStage(svt, costumeId, 4), battleCharaId);
+  });
+
   test('fixed transformed servants use the active form costume IDs', () async {
     const shortId = 11;
     const battleCharaId = 900101;
@@ -952,6 +981,45 @@ void main() {
     );
     option.excludedSvts = db.gameData.servantsById.keys.toSet()..remove(unknown.id);
     expect(solve(team, option, phase: QuestPhase(bond: 1000, closedAt: 1)).best!.slots[0].servantId, unknown.id);
+  });
+
+  test('extra allowed servants bypass exclusion and ownership but still need to be released', () {
+    final target = db.gameData.servantsById.values.firstWhere(
+      (svt) => svt.collectionNo > 0 && svt.isUserSvt && !svt.status.favorite && svt.extra.getReleasedAt() > 0,
+    );
+    final option = options()
+      ..maxServants = 1
+      ..favoriteSvtOnly = true
+      ..excludedSvts = db.gameData.servantsById.keys.toSet()
+      ..extraAllowedSvts = {target.id}
+      ..excludedCes = db.gameData.craftEssencesById.keys.toSet()
+      ..releaseReference = BondReleaseReference.questClosedAt;
+    final team = BattleTeamSetup();
+    final release = target.extra.getReleasedAt();
+    final before = solve(team, option, phase: QuestPhase(bond: 1000, closedAt: release - 1));
+    expect(before.candidateSvtIds, isEmpty);
+    expect(before.best?.slots.first.servantId, isNull);
+    final result = solve(team, option, phase: QuestPhase(bond: 1000, closedAt: release));
+    expect(result.candidateSvtIds, [target.id]);
+    expect(result.best?.slots.first.servantId, target.id);
+  });
+
+  test('CE-first selects the high COST same-score assignment across multiple slots', () {
+    final servants = db.gameData.servantsById.values.where((svt) => svt.collectionNo > 0 && svt.isUserSvt);
+    final expensive = servants.where((svt) => svt.cost == 16).take(2).map((svt) => svt.id).toSet();
+    final cheap = servants.where((svt) => svt.cost == 4).take(2).map((svt) => svt.id).toSet();
+    final option = options()
+      ..maxServants = 2
+      ..maxCost = 32
+      ..excludedSvts = db.gameData.servantsById.keys.toSet().difference({...expensive, ...cheap})
+      ..excludedCes = db.gameData.craftEssencesById.keys.toSet();
+    final team = BattleTeamSetup();
+    final result = solve(team, option);
+    expect(result.isCeFirst, isTrue);
+    expect(result.best?.totalBond, 2000);
+    expect(result.candidates.first.totalCost, 32);
+    expect(result.candidates.first.slots.map((slot) => slot.servantId).toSet(), expensive);
+    checkScores(result, team, option, quest);
   });
 
   test('regional release lists filter free servants and CEs but keep fixed inputs', () {

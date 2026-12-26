@@ -134,6 +134,7 @@ class PlayerSvtData {
     PreferPlayerSvtDataSource? source,
     Region? region,
     int? jpTime,
+    bool? grand,
   }) {
     source ??= db.settings.battleSim.playerDataSource;
     svt = selectedSvt;
@@ -153,6 +154,7 @@ class PlayerSvtData {
     final usePlayerData = !source.isNone && status.cur.favorite && selectedSvt.collectionNo > 0;
     if (usePlayerData) {
       fromUserSvt(svt: selectedSvt, status: status, plan: plan);
+      grandSvt = grand ?? grandSvt;
       baseBoardSource = grandBoardSource = source == PreferPlayerSvtDataSource.target
           ? PreferClassBoardDataSource.target
           : PreferClassBoardDataSource.current;
@@ -187,7 +189,7 @@ class PlayerSvtData {
         ..allowedExtraSkills.clear()
         ..atkFou = defaults.atkFou * 10
         ..hpFou = defaults.hpFou * 10
-        ..grandSvt = defaults.grandSvt
+        ..grandSvt = grand ?? defaults.grandSvt
         ..cardStrengthens = defaults.cardStrengthens.map((e) => e * 20).toList()
         ..commandCodes = defaults.commandCodeIds.map((e) => e == null ? null : db.gameData.commandCodes[e]).toList();
       baseBoardSource = defaults.classBoard;

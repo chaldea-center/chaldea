@@ -1535,6 +1535,17 @@ class S {
     );
   }
 
+  /// `Extra Allowed Servants`
+  String get bond_solver_extra_allowed_svts {
+    return Intl.message(
+      'Extra Allowed Servants',
+      name: 'bond_solver_extra_allowed_svts',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
   /// `Maximum not proven`
   String get bond_solver_maximum_not_proven {
     return Intl.message(
@@ -1562,10 +1573,10 @@ class S {
     );
   }
 
-  /// `By default, up to 100 candidate teams are retained. Other feasible or equal-score teams may be omitted. The proof covers only the highest score under the current settings — lower-score teams are not globally ranked.\n\nTap a Bond value to view its bonus breakdown. A red underline indicates an Ascension restriction for that Servant in this team.`
+  /// `Up to 200 candidate teams are retained. Other feasible or equal-score teams may be omitted. The proof covers only the highest score under the current settings — lower-score teams are not globally ranked.\n\nTap a Bond value to view its bonus breakdown. The short green and red segments indicate which Ascensions preserve this team's result.`
   String get bond_solver_results_help {
     return Intl.message(
-      'By default, up to 100 candidate teams are retained. Other feasible or equal-score teams may be omitted. The proof covers only the highest score under the current settings — lower-score teams are not globally ranked.\n\nTap a Bond value to view its bonus breakdown. A red underline indicates an Ascension restriction for that Servant in this team.',
+      'Up to 200 candidate teams are retained. Other feasible or equal-score teams may be omitted. The proof covers only the highest score under the current settings — lower-score teams are not globally ranked.\n\nTap a Bond value to view its bonus breakdown. The short green and red segments indicate which Ascensions preserve this team\'s result.',
       name: 'bond_solver_results_help',
       desc: '',
       locale: localeName,

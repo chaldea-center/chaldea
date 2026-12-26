@@ -105,6 +105,17 @@ class BondReleaseRules {
     return costume.costumeCollectionNo > 0 ? costume.battleCharaId : null;
   }
 
+  /// Display stages 2 and 3 each cover two ascensions. The account's unlocked
+  /// ascension caps the conversion, while a costume keeps its own identity.
+  static int? limitForDisplayStage(Servant svt, int dispLimitCount, int limitCount) {
+    final limit = switch (dispLimitCount) {
+      <= 0 => limitCount,
+      <= 4 => math.min(Servant.dispLimitCountToLimitCount(dispLimitCount), limitCount),
+      _ => dispLimitCount,
+    };
+    return playableLimit(svt, limit);
+  }
+
   static List<int> ascensionLimits(Servant svt, Set<int>? releasedCostumes) {
     final candidates = <int>{
       0,

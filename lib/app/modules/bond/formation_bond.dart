@@ -92,6 +92,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
   // db.runtimeData filters would leak into the servant list and team setup
   // pages, which read the same instances.
   final _excludeSvtFilter = SvtFilterData(useGrid: true);
+  final _extraAllowedSvtFilter = SvtFilterData(useGrid: true);
   final _excludeCeFilter = CraftFilterData(useGrid: true)..obtain.options = {CEObtain.davinciBondBonus};
 
   void updateSharedInput(VoidCallback change) {
@@ -796,24 +797,6 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
                 },
               ),
             ),
-          // ListTile(
-          //   dense: true,
-          //   title: const Text('Max teams kept'),
-          //   trailing: Row(
-          //     mainAxisSize: MainAxisSize.min,
-          //     children: [
-          //       Text('${option.maxCandidateTeams}'),
-          //       const SizedBox(width: 4),
-          //       const Icon(Icons.chevron_right, size: 20),
-          //     ],
-          //   ),
-          //   onTap: () => InputCancelOkDialog.number(
-          //     title: 'Candidate teams (1–200)',
-          //     initValue: option.maxCandidateTeams,
-          //     validate: (v) => v >= 1 && v <= 200,
-          //     onSubmit: (v) => updateSharedInput(() => option.maxCandidateTeams = v),
-          //   ).showDialog(context),
-          // ),
         ],
       ),
       TileGroup(
@@ -884,6 +867,22 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
           );
         },
         onRemove: (id) => updateSharedInput(() => option.excludedSvts.remove(id)),
+      ),
+      BondExcludedCards(
+        title: S.current.bond_solver_extra_allowed_svts,
+        ids: option.extraAllowedSvts,
+        servant: true,
+        onAdd: () {
+          router.pushPage(
+            ServantListPage(
+              filterData: _extraAllowedSvtFilter,
+              onSelected: (svt) {
+                if (mounted) updateSharedInput(() => option.extraAllowedSvts.add(svt.id));
+              },
+            ),
+          );
+        },
+        onRemove: (id) => updateSharedInput(() => option.extraAllowedSvts.remove(id)),
       ),
       BondExcludedCards(
         title: '${S.current.exclude} - ${S.current.craft_essence}',

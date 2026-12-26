@@ -1479,8 +1479,8 @@ class FormationBondOption {
   int maxBond;
   bool bondNotFullOnly;
   Set<int> excludedSvts;
+  Set<int> extraAllowedSvts;
   Set<int> excludedCes;
-  int maxCandidateTeams;
 
   /// Usable formation positions, including support.
   int maxServants;
@@ -1503,8 +1503,8 @@ class FormationBondOption {
     this.maxBond = 15,
     this.bondNotFullOnly = false,
     Set<int>? excludedSvts,
+    Set<int>? extraAllowedSvts,
     Set<int>? excludedCes,
-    this.maxCandidateTeams = 100,
     this.maxServants = 6,
     this.searchFixedAscensions = true,
     this.maxGrandServants,
@@ -1513,6 +1513,7 @@ class FormationBondOption {
        campaigns = campaigns ?? {},
        svtBonus = svtBonus ?? List.generate(6, (_) => FormationBondSvtBonus()),
        excludedSvts = excludedSvts ?? {},
+       extraAllowedSvts = extraAllowedSvts ?? {},
        excludedCes = excludedCes ?? {};
 
   factory FormationBondOption.fromJson(Map<String, dynamic> json) {
@@ -1546,8 +1547,8 @@ class FormationBondOption {
       maxBond: maxBond,
       bondNotFullOnly: bondNotFullOnly,
       excludedSvts: Set.of(excludedSvts),
+      extraAllowedSvts: Set.of(extraAllowedSvts),
       excludedCes: Set.of(excludedCes),
-      maxCandidateTeams: maxCandidateTeams,
       maxServants: maxServants,
       searchFixedAscensions: searchFixedAscensions,
       maxGrandServants: maxGrandServants,

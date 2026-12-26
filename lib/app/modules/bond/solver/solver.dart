@@ -34,6 +34,7 @@ class BondCeRecipientBonus {
   final BondSolvedCe ce;
   final int rate;
   final int value;
+  final bool hasTraitCondition;
   final List<List<int>> targetTraitGroups;
 
   const BondCeRecipientBonus({
@@ -41,6 +42,7 @@ class BondCeRecipientBonus {
     required this.ce,
     required this.rate,
     required this.value,
+    required this.hasTraitCondition,
     required this.targetTraitGroups,
   });
 }
@@ -191,11 +193,13 @@ class BondSolvedTeam {
           logicEventId: eventId,
         );
         var rate = 0, value = 0;
+        var hasTraitCondition = false;
         final targetTraitGroups = <List<int>>[];
         for (final effect in effects) {
           if ((traitOnly && !effect.hasCondition) || !effect.wearerMatches(wearerTraits)) continue;
           if (effect.scope == BondEffectScope.self && wearer.position != target.position) continue;
           if (!effect.targetMatches(targetTraits)) continue;
+          hasTraitCondition |= effect.hasCondition;
           rate += effect.rate;
           value += effect.value;
           if (effect.targetOrAll.isNotEmpty) {
@@ -223,6 +227,7 @@ class BondSolvedTeam {
               ce: equipped,
               rate: rate,
               value: value,
+              hasTraitCondition: hasTraitCondition,
               targetTraitGroups: targetTraitGroups,
             ),
           );
@@ -480,6 +485,9 @@ class BondSolverResult {
   /// Null when no free CE pool was built.
   final BondCandidateCes? candidateCes;
 
+  /// Eligible owned-slot variants in the same class as a repeatable CE representative.
+  final Map<({int id, bool limitBreak}), List<({int id, bool limitBreak})>> repeatableOwnedCeVariants;
+
   /// Number of feasible CE combinations prepared by the CE-first search.
   /// Null before CE preparation finishes and for general branch-and-bound.
   final int? possibleCombinations;
@@ -503,6 +511,7 @@ class BondSolverResult {
     required this.itemCount,
     this.candidateSvtIds,
     this.candidateCes,
+    this.repeatableOwnedCeVariants = const {},
     this.possibleCombinations,
     this.isCeFirst = false,
   });
@@ -550,13 +559,16 @@ class BondStoryCostumeError extends StateError {
 /// exact search core. The quest and formation are read only during preparation;
 /// [solveAsync] moves the prepared search problem to a background isolate.
 class FormationBondSolver {
+  static const defaultMaxCandidates = 200;
+
   FormationBondSolver._(
     this.option,
     this.quest,
     this.formation,
     this.pruneDominatedCes, {
     this.forceStreamingCeFirst = false,
-  });
+    int maxCandidates = defaultMaxCandidates,
+  }) : _candidateLimit = math.max(1, maxCandidates);
 
   final bool forceStreamingCeFirst;
 
@@ -567,7 +579,7 @@ class FormationBondSolver {
   BondReleaseReference get _releaseReference => BondReleaseRules.resolve(option.releaseReference, quest);
   late final Set<int>? _releasedCostumes = BondReleaseRules.releasedCostumeIds(_releaseReference.region);
   final _svtLimitCache = <int, List<int>>{};
-  int get _candidateLimit => option.maxCandidateTeams.clamp(1, 200).toInt();
+  final int _candidateLimit;
 
   static void validateFormation({
     required FormationBondOption option,
@@ -626,6 +638,7 @@ class FormationBondSolver {
   final List<_SvtClass> _svtClasses = [];
   final List<_CeClass> _ownedCeClasses = [];
   final List<_CeClass> _supportCeClasses = [];
+  Map<({int id, bool limitBreak}), List<({int id, bool limitBreak})>> _repeatableOwnedCeVariants = const {};
   final Map<int, List<CeBondEffect>> _eventCache = {};
   final Map<String, _CeVariant> _ceCache = {};
 
@@ -961,6 +974,7 @@ class FormationBondSolver {
     required BattleTeamSetup formation,
     int? maxNodes,
     int maxTies = 20,
+    int maxCandidates = defaultMaxCandidates,
     bool pruneDominatedCes = true,
     bool useCeFirst = true,
     bool useStreamingCeFirst = false,
@@ -972,6 +986,7 @@ class FormationBondSolver {
       formation.copy(),
       pruneDominatedCes,
       forceStreamingCeFirst: useStreamingCeFirst,
+      maxCandidates: maxCandidates,
     )._solve(maxNodes: maxNodes, maxTies: maxTies, useCeFirst: useCeFirst, stopwatch: stopwatch);
   }
 
@@ -981,6 +996,7 @@ class FormationBondSolver {
     required BattleTeamSetup formation,
     int? maxNodes,
     int maxTies = 20,
+    int maxCandidates = defaultMaxCandidates,
     bool pruneDominatedCes = true,
     bool useCeFirst = true,
     bool useStreamingCeFirst = false,
@@ -992,6 +1008,7 @@ class FormationBondSolver {
       formation.copy(),
       pruneDominatedCes,
       forceStreamingCeFirst: useStreamingCeFirst,
+      maxCandidates: maxCandidates,
     );
     for (final _ in solver._prepareSearchSteps(useCeFirst: useCeFirst)) {}
     final grand = solver._preparedGrand;
@@ -1028,6 +1045,7 @@ class FormationBondSolver {
     bool useWorkerIsolate = !kIsWeb,
     bool useCeFirst = true,
     bool useStreamingCeFirst = false,
+    int maxCandidates = defaultMaxCandidates,
     Duration candidatePreviewInterval = const Duration(seconds: 2),
   }) {
     if (candidatePreviewInterval <= Duration.zero) throw ArgumentError.value(candidatePreviewInterval);
@@ -1051,6 +1069,7 @@ class FormationBondSolver {
       formation.copy(),
       pruneDominatedCes,
       forceStreamingCeFirst: useStreamingCeFirst,
+      maxCandidates: maxCandidates,
     );
     final scheduler = BondWorkScheduler(isCancelled: () => cancelled);
     final candidateEquipment = _CandidateEquipment(solver);
@@ -1638,6 +1657,7 @@ class FormationBondSolver {
       itemCount: _itemCount,
       candidateSvtIds: _loadedFreeSvts ? _candidateSvtIds() : null,
       candidateCes: _candidateCes,
+      repeatableOwnedCeVariants: _repeatableOwnedCeVariants,
     );
   }
 
@@ -1702,6 +1722,7 @@ class FormationBondSolver {
       itemCount: _itemCount,
       candidateSvtIds: _loadedFreeSvts ? _candidateSvtIds() : null,
       candidateCes: _candidateCes,
+      repeatableOwnedCeVariants: _repeatableOwnedCeVariants,
       possibleCombinations: search.possibleCombinations,
       isCeFirst: _preparedGrand?.usesCeFirst ?? true,
     );
@@ -2003,15 +2024,17 @@ class FormationBondSolver {
     for (final svt in db.gameData.servantsById.values) {
       yield null;
       if (svt.collectionNo <= 0 || !svt.isUserSvt) continue;
-      if (option.excludedSvts.contains(svt.id)) continue;
       if (released != null && !released.contains(svt.id)) continue;
       if (_releaseReference == BondReleaseReference.questClosedAt) {
         final releasedAt = svt.extra.getReleasedAt();
         if (releasedAt > 0 && releasedAt > quest.closedAt) continue;
       }
-      if (option.favoriteSvtOnly && !svt.status.favorite) continue;
-      if (option.maxBond > 0 && svt.status.bond > option.maxBond) continue;
-      if (option.bondNotFullOnly && svt.status.isReachBondLimit) continue;
+      if (!option.extraAllowedSvts.contains(svt.id)) {
+        if (option.excludedSvts.contains(svt.id)) continue;
+        if (option.favoriteSvtOnly && !svt.status.favorite) continue;
+        if (option.maxBond > 0 && svt.status.bond > option.maxBond) continue;
+        if (option.bondNotFullOnly && svt.status.isReachBondLimit) continue;
+      }
       final effects = _eventEffects(svt);
       final campaign = _campaignRate(svt.id);
       final limits = _svtLimits(svt);
@@ -2198,6 +2221,7 @@ class FormationBondSolver {
   Iterable<void> _buildCeClassesSteps() sync* {
     final owned = <String, _CeClass>{};
     final support = <String, _CeClass>{};
+    final repeatableOwned = <_CeClass, List<({int id, bool limitBreak})>>{};
     for (final variant in _ceVariants) {
       yield null;
       final repeatable = !BondCeIdentity.requiresUniqueOwnedIdentity(variant.ce);
@@ -2214,6 +2238,9 @@ class FormationBondSolver {
             '|${List.filled(_profiles.length, supportSignature).join(';')}|$repeatable';
         final cls = owned.putIfAbsent(key, () => _CeClass(variant.ce.cost, ownEffects, {}, repeatable: repeatable));
         cls.limitBreaks[variant.ce.id] = cls.limitBreaks[variant.ce.id] == true || variant.lb;
+        if (repeatable && variant.ownEffects.every((effect) => effect.isFlat)) {
+          repeatableOwned.putIfAbsent(cls, () => []).add((id: variant.ce.id, limitBreak: variant.lb));
+        }
       }
       if (supportEffect.teamRates.any((v) => v != 0) || supportEffect.teamValues.any((v) => v != 0)) {
         final key = '$supportSignature|$repeatable';
@@ -2223,14 +2250,20 @@ class FormationBondSolver {
     }
     _ownedCeClasses.addAll(owned.values);
     _supportCeClasses.addAll(support.values);
+    final alternatives = <({int id, bool limitBreak}), List<({int id, bool limitBreak})>>{};
     for (final cls in [..._ownedCeClasses, ..._supportCeClasses]) {
       if (!cls.repeatable) continue;
       final id = cls.limitBreaks.keys.reduce(math.min);
       final lb = cls.limitBreaks[id]!;
+      final variants = repeatableOwned[cls];
+      if (variants != null) {
+        alternatives[(id: id, limitBreak: lb)] = List.unmodifiable(variants);
+      }
       cls.limitBreaks
         ..clear()
         ..[id] = lb;
     }
+    _repeatableOwnedCeVariants = Map.unmodifiable(alternatives);
   }
 
   _Contribution _freeCeContribution(List<CeBondEffect> effects) {

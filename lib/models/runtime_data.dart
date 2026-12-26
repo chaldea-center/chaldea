@@ -93,6 +93,17 @@ class AppClipBoard {
   QuestEnemy? questEnemy;
   MasterDataManager? mstData; //  don't change in-place
   UserBattleData? teamData;
+  BondSolverTeamData? bondSolverTeam;
+}
+
+class BondSolverTeamData {
+  final BattleTeamFormation formation;
+
+  /// Solver limit counts (0–4) or costume battle character IDs, by slot.
+  final Map<int, List<int>> allowedAscensions;
+  final Map<({int slot, int equip}), List<({int id, bool limitBreak})>> equivalentEquips;
+
+  BondSolverTeamData({required this.formation, required this.allowedAscensions, required this.equivalentEquips});
 }
 
 class _RouterValueMap<T> {

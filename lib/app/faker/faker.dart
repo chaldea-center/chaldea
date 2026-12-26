@@ -593,15 +593,38 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
     ];
     final userGame = runtime.agent.userGame;
     if (userGame != null) {
+      final timerData = runtime.gameData.timerData;
+      final atLimit = timerData.updatedAt > 0
+          ? userGame.lv >= timerData.constants.maxUserLv
+          : userGame.lv >= ConstData.maxUserLevel;
       final curLv = ConstData.userLevel[userGame.lv];
-      final nextLv = ConstData.userLevel[userGame.lv + 1];
+      final nextLv = atLimit ? null : ConstData.userLevel[userGame.lv + 1];
       final exp = userGame.exp - (curLv?.requiredExp ?? 0);
       final expTotal = nextLv == null ? 0 : nextLv.requiredExp - (curLv?.requiredExp ?? 0);
       final expLeft = nextLv == null ? null : nextLv.requiredExp - userGame.exp;
+      final oldUserGame = runtime.agentData.lastBattleWinResultData?.oldUserGame.firstWhereOrNull(
+        (old) => old.userId == userGame.userId,
+      );
+      final gainedExp = oldUserGame == null ? 0 : userGame.exp - oldUserGame.exp;
       children.add(
         ListTile(
           dense: true,
-          title: const Text('Master Lv'),
+          title: Row(
+            children: [
+              const Flexible(child: Text('Master Lv', maxLines: 1, overflow: TextOverflow.ellipsis)),
+              if (gainedExp > 0) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    '+${gainedExp.format(compact: false, groupSeparator: ',')}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ],
+            ],
+          ),
           trailing: Text(
             [
               'Lv.${userGame.lv}',
@@ -611,11 +634,12 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
           ),
         ),
       );
-      if (expTotal > 0) {
+      if (atLimit || expTotal > 0) {
         children.add(
           LevelProgressBar(
             elapsed: exp,
             total: expTotal,
+            atLimit: atLimit,
             minHeight: 4,
             padding: const EdgeInsets.symmetric(horizontal: 16),
           ),

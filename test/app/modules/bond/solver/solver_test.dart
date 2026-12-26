@@ -85,7 +85,6 @@ void main() {
           )
           ..maxServants = 1
           ..maxCost = 999
-          ..maxCandidateTeams = 1
           ..excludedCes = excludeOtherCes({9407110, 9403990});
     for (final fast in [false, true]) {
       for (final event in [false, true]) {
@@ -98,6 +97,7 @@ void main() {
             quest: quest,
             formation: formation,
             useCeFirst: fast,
+            maxCandidates: 1,
           );
           expect(quest.reads, 1);
           expect(result.provenOptimal, isTrue);
@@ -215,11 +215,10 @@ void main() {
     final option = FormationBondOption(enableEvent: false, favoriteSvtOnly: false, favoriteSvtEquipOnly: false)
       ..maxServants = 3
       ..maxCost = 45
-      ..maxCandidateTeams = 1
       ..searchFixedAscensions = false
       ..excludedSvts = (db.gameData.servantsById.keys.toSet()..removeAll([100100, 200100, 300100]))
       ..excludedCes = db.gameData.craftEssencesById.keys.toSet().difference(availableCes);
-    final expected = FormationBondSolver.solve(option: option, quest: quest, formation: formation);
+    final expected = FormationBondSolver.solve(option: option, quest: quest, formation: formation, maxCandidates: 1);
     expect(expected.provenOptimal, isTrue);
     for (final budget in [0, 1]) {
       final limited = FormationBondSolver.solve(
@@ -229,6 +228,7 @@ void main() {
         useStreamingCeFirst: true,
         maxNodes: budget,
         maxTies: 1,
+        maxCandidates: 1,
       );
       expect(limited.isCeFirst, isTrue);
       expect(limited.visitedNodes, lessThanOrEqualTo(budget));
@@ -244,6 +244,7 @@ void main() {
       useStreamingCeFirst: true,
       maxNodes: 10000,
       maxTies: 1,
+      maxCandidates: 1,
     );
     expect(asyncResult.provenOptimal, isTrue);
     expect(asyncResult.best?.totalBond, expected.best?.totalBond);
@@ -254,6 +255,7 @@ void main() {
         formation: formation,
         useStreamingCeFirst: true,
         useWorkerIsolate: worker,
+        maxCandidates: 1,
       ).toList();
       expect(updates.last.provenOptimal, isTrue);
       expect(updates.last.best?.totalBond, expected.best?.totalBond);
@@ -294,7 +296,6 @@ void main() {
     formation.svts[2].supportType = SupportSvtType.friend;
     final option = FormationBondOption(enableEvent: false, favoriteSvtOnly: false, favoriteSvtEquipOnly: false)
       ..maxCost = 0
-      ..maxCandidateTeams = 1
       ..excludedCes = excludeCesAfterBenchmark();
     for (final budget in [0, 1, 400]) {
       final result = await FormationBondSolver.solveAsync(
@@ -303,6 +304,7 @@ void main() {
         formation: formation,
         maxNodes: budget,
         maxTies: 1,
+        maxCandidates: 1,
       );
       expect(result.isCeFirst, isTrue);
       expect(result.possibleCombinations, isNotNull);
@@ -323,6 +325,7 @@ void main() {
       formation: formation,
       maxNodes: 0,
       maxTies: 1,
+      maxCandidates: 1,
     );
     expect(capped.isCeFirst, isTrue);
     expect(capped.possibleCombinations, isNull);
@@ -336,7 +339,6 @@ void main() {
     formation.svts[2].supportType = SupportSvtType.friend;
     final option = FormationBondOption(enableEvent: false, favoriteSvtOnly: false, favoriteSvtEquipOnly: false)
       ..maxCost = 113
-      ..maxCandidateTeams = 1
       ..excludedCes = excludeCesAfterBenchmark();
     final result = FormationBondSolver.solve(
       option: option,
@@ -344,6 +346,7 @@ void main() {
       formation: formation,
       maxNodes: 400,
       maxTies: 1,
+      maxCandidates: 1,
     );
     expect(result.isCeFirst, isTrue);
     expect(result.provenOptimal, isTrue);
@@ -621,11 +624,16 @@ void main() {
         enableEvent: false,
         searchFixedAscensions: false,
         maxCost: 999,
-        maxCandidateTeams: 5,
       );
       option.svtBonus[5].isBond15 = true;
-      final fast = FormationBondSolver.solve(option: option, quest: quest, formation: source);
-      final general = FormationBondSolver.solve(option: option, quest: quest, formation: source, useCeFirst: false);
+      final fast = FormationBondSolver.solve(option: option, quest: quest, formation: source, maxCandidates: 5);
+      final general = FormationBondSolver.solve(
+        option: option,
+        quest: quest,
+        formation: source,
+        useCeFirst: false,
+        maxCandidates: 5,
+      );
       expect(fast.provenOptimal, isTrue);
       expect(fast.best!.totalBond, general.best!.totalBond);
       expect(fast.best!.totalCost, general.best!.totalCost);
@@ -656,11 +664,10 @@ void main() {
       favoriteSvtOnly: false,
       favoriteSvtEquipOnly: false,
       maxBond: 0,
-      maxCandidateTeams: 5,
       excludedSvts: db.gameData.servantsById.keys.toSet()..removeAll(servants.map((svt) => svt.id)),
       excludedCes: db.gameData.craftEssencesById.keys.toSet(),
     );
-    final expected = FormationBondSolver.solve(option: option, quest: quest, formation: source);
+    final expected = FormationBondSolver.solve(option: option, quest: quest, formation: source, maxCandidates: 5);
     for (final useCeFirst in [true, false]) {
       var started = false;
       final results = await FormationBondSolver.solveProgressively(
@@ -670,6 +677,7 @@ void main() {
         onSearchStarted: () => started = true,
         useWorkerIsolate: false,
         useCeFirst: useCeFirst,
+        maxCandidates: 5,
       ).toList();
       expect(started, isTrue);
       expect(results.last.best!.totalBond, expected.best!.totalBond);
@@ -721,7 +729,6 @@ void main() {
       favoriteSvtOnly: false,
       favoriteSvtEquipOnly: false,
       maxBond: 0,
-      maxCandidateTeams: 25,
       excludedCes: excludeCesAfterBenchmark(),
     );
     final quest = QuestPhase(bond: 1000);
@@ -740,6 +747,7 @@ void main() {
               formation: source,
               useWorkerIsolate: false,
               useCeFirst: fast,
+              maxCandidates: 25,
               candidatePreviewInterval: const Duration(milliseconds: 1),
             ).listen(
               (result) {
@@ -787,7 +795,6 @@ void main() {
       favoriteSvtOnly: false,
       favoriteSvtEquipOnly: false,
       maxBond: 0,
-      maxCandidateTeams: 5,
       excludedSvts: db.gameData.servantsById.keys.toSet()..removeAll(servants.map((svt) => svt.id)),
       excludedCes: db.gameData.craftEssencesById.keys.toSet(),
     );
@@ -799,6 +806,7 @@ void main() {
           formation: BattleTeamSetup(),
           useWorkerIsolate: useWorkerIsolate,
           useCeFirst: useCeFirst,
+          maxCandidates: 5,
         ).toList();
         final unproven = results.where((result) => !result.provenOptimal && result.best != null).toList();
         expect(unproven, isNotEmpty);
@@ -1112,7 +1120,8 @@ void main() {
       formation.svts[i] = PlayerSvtData.svt(servants[i])..equip1 = SvtEquipData(ce: fillerCes[i]);
     }
     formation.svts[5].equip1 = SvtEquipData(ce: pinnedCe, limitBreak: true);
-    final option = FormationBondOption(enableEvent: false, maxCandidateTeams: 30);
+    final option = FormationBondOption(enableEvent: false);
+    const maxCandidates = 30;
     final quest = QuestPhase(bond: 1000);
     final result = FormationBondSolver.solve(
       option: _withFilters(
@@ -1126,11 +1135,12 @@ void main() {
       quest: quest,
       formation: formation,
       maxNodes: 100000,
+      maxCandidates: maxCandidates,
     );
     expect(result.best, isNotNull);
     expect(result.provenOptimal, isTrue);
     expect(result.candidates.length, greaterThan(20));
-    expect(result.candidates.length, lessThanOrEqualTo(option.maxCandidateTeams));
+    expect(result.candidates.length, lessThanOrEqualTo(maxCandidates));
     for (final candidate in [result.candidates.first, result.candidates[15], result.candidates.last]) {
       final candidateOption = FormationBondOption.fromJson(option.toJson());
       final candidateFormation = candidate.applyTo(formation, candidateOption);
@@ -1398,7 +1408,7 @@ void main() {
     expect(result.ties, isNotEmpty);
     expect(result.ties.length, lessThanOrEqualTo(20));
     expect(result.candidates, isNotEmpty);
-    expect(result.candidates.length, lessThanOrEqualTo(option.maxCandidateTeams));
+    expect(result.candidates.length, lessThanOrEqualTo(FormationBondSolver.defaultMaxCandidates));
     for (var i = 1; i < result.candidates.length; i++) {
       expect(result.candidates[i].totalBond, lessThanOrEqualTo(result.candidates[i - 1].totalBond));
       if (result.candidates[i].totalBond == result.candidates[i - 1].totalBond) {

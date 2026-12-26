@@ -119,19 +119,18 @@ class _SimulationPreviewState extends State<SimulationPreview> {
     children.add(header(S.current.battle_simulation_setup));
     children.add(partyOption());
     children.add(DividerWithTitle(indent: 16, title: S.current.team));
+    final teamButtonStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+    );
     children.add(
       Wrap(
         alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
         children: [
-          TextButton(
-            onPressed: () async {
-              options.formation.updateSvts([]);
-              saveFormation();
-              if (mounted) setState(() {});
-            },
-            child: Text(S.current.clear, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ),
-          TextButton(
+          OutlinedButton(
+            style: teamButtonStyle,
             onPressed: () async {
               final team = saveFormation();
               await router.pushPage(
@@ -144,16 +143,37 @@ class _SimulationPreviewState extends State<SimulationPreview> {
             },
             child: Text(S.current.team_local),
           ),
-          TextButton(
+          OutlinedButton(
+            style: teamButtonStyle,
             onPressed: questPhase == null ? null : () => onTapSharedTeams(questPhase!),
-            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
             child: Text(S.current.team_shared),
           ),
-          TextButton(
-            onPressed: () {
-              router.pushPage(FormationBondPage(option: _tempFormationBondOption()));
-            },
+          OutlinedButton(
+            style: teamButtonStyle,
+            onPressed: () => router.pushPage(FormationBondPage(option: _tempFormationBondOption())),
             child: Text(S.current.bond),
+          ),
+          MenuAnchor(
+            onOpen: () => setState(() {}),
+            builder: (context, controller, _) => OutlinedButton.icon(
+              style: teamButtonStyle,
+              icon: const Icon(Icons.more_horiz, size: 18),
+              label: Text(MaterialLocalizations.of(context).moreButtonTooltip),
+              onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+            ),
+            menuChildren: [
+              MenuItemButton(
+                onPressed: db.runtimeData.clipBoard.bondSolverTeam == null ? null : _importBondTeam,
+                child: Text('${S.current.import_data} · ${S.current.team_bond}'),
+              ),
+              MenuItemButton(
+                onPressed: () {
+                  setState(() => options.formation.updateSvts([]));
+                  saveFormation();
+                },
+                child: Text(S.current.clear, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
+            ],
           ),
         ],
       ),
@@ -1256,6 +1276,68 @@ class _SimulationPreviewState extends State<SimulationPreview> {
       ..addAll(svts);
     options.fromShareData(team.options);
     options.formation.mysticCodeData.loadStoredData(formation.mysticCode);
+  }
+
+  Future<void> _importBondTeam() async {
+    final team = db.runtimeData.clipBoard.bondSolverTeam;
+    if (team == null) return;
+    final sources = team.formation.svts.take(6).toList();
+    final currentSupports = {
+      for (final (index, slot) in options.formation.svts.indexed)
+        if (slot.supportType.isSupport && slot.svt != null) index: slot,
+    };
+    final retainedSupports = <int, PlayerSvtData>{};
+    // Keep same-position matches before reusing support from another slot.
+    for (final (index, source) in sources.indexed) {
+      final current = currentSupports[index];
+      if (current != null && current.supportType == source?.supportType) {
+        retainedSupports[index] = current;
+        currentSupports.remove(index);
+      }
+    }
+    final svts = <PlayerSvtData>[];
+    for (var index = 0; index < 6; index++) {
+      final source = sources.getOrNull(index);
+      if (source == null) {
+        svts.add(PlayerSvtData.base());
+        continue;
+      }
+      PlayerSvtData? support = retainedSupports[index];
+      if (support == null && source.supportType.isSupport) {
+        final moved = currentSupports.entries.firstWhereOrNull((e) => e.value.supportType == source.supportType);
+        if (moved != null) support = currentSupports.remove(moved.key);
+      }
+      svts.add(await _buildBondTeamSlot(source, support));
+    }
+    if (!mounted) return;
+    setState(() => options.formation.updateSvts(svts));
+    saveFormation();
+  }
+
+  Future<PlayerSvtData> _buildBondTeamSlot(SvtSaveData source, PlayerSvtData? support) async {
+    final slot = support?.copy() ?? PlayerSvtData.base();
+    if (support == null) {
+      final id = source.svtId;
+      final svt = id == null || id == 0
+          ? null
+          : db.gameData.servantsById[id] ?? await showEasyLoading(() => AtlasApi.svt(id));
+      if (svt != null) {
+        final region = settings.playerRegion;
+        final jpTime = questPhase?.jpOpenAt;
+        slot.onSelectServant(svt, region: region, jpTime: jpTime, grand: source.grandSvt);
+        slot.transformVal = source.transformVal > 0;
+        if (slot.transformVal) await slot.loadTransformSvt(raiseIfNotFound: false);
+        if (slot.transformVal || source.transformVal == 0) slot.limitCount = source.limitCount;
+        slot.extraPassives = (slot.dispSvt ?? svt).extraPassive.toList();
+        slot.updateRankUps(region: region, jpTime: jpTime);
+      } else {
+        slot.grandSvt = source.grandSvt;
+      }
+      slot.supportType = source.supportType;
+    }
+    slot.equip1 = await SvtEquipData.fromStoredData(source.equip1);
+    if (slot.grandSvt) slot.equip3 = await SvtEquipData.fromStoredData(source.equip3);
+    return slot;
   }
 
   BattleShareData saveFormation() {
