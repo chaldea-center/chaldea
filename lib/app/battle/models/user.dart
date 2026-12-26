@@ -61,6 +61,25 @@ class PlayerSvtData {
     td = svt!.groupedNoblePhantasms[1]?.first;
   }
 
+  List<NiceSkill> activeExtraPassives(QuestPhase? quest) {
+    final servant = dispSvt;
+    if (servant == null || extraPassives.isEmpty) return const [];
+    final eventId = quest?.logicEventId ?? 0;
+    final traits = servant.getIndividuality(eventId, limitCount);
+    if (grandSvt) traits.addAll(db.gameData.grandGraphDetails[servant.classId]?.adjustIndividuality ?? []);
+    final context = ExtraPassiveContext(
+      quest: quest,
+      eventId: eventId,
+      level: lv,
+      bond: bondLv,
+      ascension: limitCount <= 4 ? limitCount : null,
+      support: supportType.isSupport,
+      traits: traits,
+    );
+    final hidden = db.gameData.constData.getSvtLimitHides(servant.id, limitCount).expand((e) => e.addPassives).toSet();
+    return [for (final match in NiceSkill.selectExtraPassives(extraPassives, context, excluded: hidden)) match.skill];
+  }
+
   SvtEquipData getEquip(SvtEquipTarget equipTarget) => switch (equipTarget) {
     SvtEquipTarget.normal => equip1,
     SvtEquipTarget.bond => equip2,
@@ -383,6 +402,31 @@ class PlayerSvtData {
 
   void setNpStrengthenLv(int npStrengthenLv) {
     td = svt!.groupedNoblePhantasms[1]?[npStrengthenLv - 1];
+  }
+
+  /// Only the event shortcut replaces the previous raid tier.
+  void selectHiddenPassive(NiceSkill skill, int eventId) {
+    if (skill.maxLv <= 0) return;
+    final slots = {
+      for (final row in skill.extraPassive)
+        if (row.condFriendshipRank > 0 && row.getValidEventIds().contains(eventId)) row.num,
+    };
+    if (slots.isNotEmpty) {
+      final tiers = {
+        for (final other in extraPassives)
+          if (other.extraPassive.any(
+            (row) => slots.contains(row.num) && row.condFriendshipRank > 0 && row.getValidEventIds().contains(eventId),
+          ))
+            other.id,
+      };
+      for (int i = customPassives.length - 1; i >= 0; i--) {
+        if (!tiers.contains(customPassives[i].id)) continue;
+        customPassives.removeAt(i);
+        customPassiveLvs.removeAt(i);
+      }
+      allowedExtraSkills.removeAll(tiers);
+    }
+    addCustomPassive(skill, skill.maxLv);
   }
 
   void addCustomPassive(BaseSkill skill, int lv) {

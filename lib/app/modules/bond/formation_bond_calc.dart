@@ -1,11 +1,11 @@
 import 'dart:math';
 
 import 'package:chaldea/app/battle/models/user.dart';
-import 'package:chaldea/models/gamedata/individuality.dart' show Individuality;
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/utils/utils.dart';
 
 import 'bond_rules.dart';
+import 'solver/bond_effect.dart';
 
 const int _kMaxSvtNum = 6;
 
@@ -94,6 +94,51 @@ extension FormationBondOptionCalc on FormationBondOption {
     );
   }
 
+  /// Show the sources the toggle can enable, including permanent story skills.
+  List<int> availableBondSkillIds(QuestPhase? quest, int? eventId) {
+    final eventSkillIds = <int>{};
+    if (quest != null) {
+      for (final svt in db.gameData.servantsNoDup.values) {
+        if (!svt.extraPassive.any(
+          (skill) => skill.id != 970663 && skill.functions.any((func) => func.funcType == FuncType.servantFriendshipUp),
+        )) {
+          continue;
+        }
+        final limit = BondReleaseRules.effectiveLimit(quest, svt, 4);
+        final traits = BondReleaseRules.traits(svt, limit, eventId ?? 0, releaseReference);
+        for (final skill in svt.resolveBondEventSkills(
+          quest,
+          logicEventId: eventId ?? 0,
+          traits: traits,
+          limit: limit,
+          timestamp: fixedDate,
+        )) {
+          final effects = CeBondEffect.extractSkills([skill], quest, support: false, logicEventId: eventId ?? 0);
+          if (effects.any(
+            (effect) =>
+                effect.wearerMatches(traits) && (effect.scope == BondEffectScope.team || effect.targetMatches(traits)),
+          )) {
+            eventSkillIds.add(skill.id);
+          }
+        }
+      }
+    }
+    return eventSkillIds.toList()..sort();
+  }
+
+  int effectiveCost(QuestPhase? quest, BattleTeamSetup formation) {
+    if (quest?.extraDetail?.overwriteSvtLimitCounts?.isNotEmpty != true) return formation.totalCost;
+    var cost = 0;
+    for (final deck in formation.svts) {
+      final svt = deck.svt;
+      if (svt == null || deck.supportType.isSupport) continue;
+      final limit = BondReleaseRules.effectiveLimit(quest, deck.dispSvt!, deck.limitCount);
+      cost += svt.getAscended(limit, (a) => a.overwriteCost) ?? svt.cost;
+      cost += deck.equip1.ce?.cost ?? 0;
+    }
+    return cost;
+  }
+
   ///  ======= svals =====
   ///              Target: 1 ?
   ///       Individuality: 0, 2871, 2917...
@@ -113,9 +158,13 @@ extension FormationBondOptionCalc on FormationBondOption {
 
     final eventId = quest?.logicEventId ?? 0;
     final reference = BondReleaseRules.resolve(releaseReference, quest);
-    final traits = [
+    final limits = [
       for (final deck in formation.svts.take(_kMaxSvtNum))
-        deck.svt == null ? <int>[] : BondReleaseRules.traits(deck.svt!, deck.limitCount, eventId, reference),
+        deck.dispSvt == null ? deck.limitCount : BondReleaseRules.effectiveLimit(quest, deck.dispSvt!, deck.limitCount),
+    ];
+    final traits = [
+      for (final (index, deck) in formation.svts.take(_kMaxSvtNum).indexed)
+        deck.svt == null ? <int>[] : BondReleaseRules.traits(deck.svt!, limits[index], eventId, reference),
     ];
 
     for (final (deckPos, deckSvt) in formation.svts.take(_kMaxSvtNum).indexed) {
@@ -125,92 +174,36 @@ extension FormationBondOptionCalc on FormationBondOption {
 
       final svtIndivs = traits[deckPos];
 
-      void checkAddFunctions(NiceSkill skill, bool isEquipSkill, {int? ceId}) {
-        if (skill.actIndividuality.isNotEmpty &&
-            !Individuality.checkSignedIndivPartialMatch(self: svtIndivs, signedTarget: skill.actIndividuality)) {
-          return;
-        }
-        for (final func in skill.functions) {
-          if (func.funcType != FuncType.servantFriendshipUp) continue;
-          if (quest != null &&
-              func.funcquestTvals.isNotEmpty &&
-              !Individuality.checkSignedIndivPartialMatch(
-                self: quest.questIndividuality,
-                signedTarget: func.funcquestTvals,
-              )) {
-            continue;
-          }
-
-          DataVals? vals = switch (deckSvt.supportType) {
-            SupportSvtType.none => func.svals.firstOrNull,
-            SupportSvtType.friend || SupportSvtType.npc => func.followerVals?.firstOrNull ?? func.svals.firstOrNull,
-          };
-          if (vals == null) continue;
-          if (!vals.isSatisfySupportSvt(deckSvt.supportType.isSupport)) continue;
-          if (vals.EventId != null && vals.EventId != 0 && vals.EventId != eventId) continue;
-          final requipredIndiv = vals.Individuality ?? 0;
-          if (requipredIndiv != 0 &&
-              !Individuality.checkSignedIndivPartialMatch(self: svtIndivs, signedTarget: [requipredIndiv])) {
-            continue;
-          }
-          List<SvtBondBonusResult> targets = switch (func.funcTargetType) {
-            FuncTargetType.self when isEquipSkill && ceId == kHeroicSpiritPortraitDariusCeId => results.toList(),
-            FuncTargetType.self => [selfResult],
-            FuncTargetType.ptFull => results.toList(),
-            _ => [],
-          };
-          targets.retainWhere((target) {
-            final funcOverwriteTvalsList = func.getOverwriteTvalsList();
-            if (funcOverwriteTvalsList.isEmpty && func.functvals.isEmpty) return true;
-            final int targetIndex = results.indexOf(target);
-            final targetIndivs = traits.getOrNull(targetIndex) ?? <int>[];
-            if (funcOverwriteTvalsList.isNotEmpty) {
-              if (funcOverwriteTvalsList.every((andVals) {
-                return !Individuality.checkSignedIndivAllMatch(self: targetIndivs, signedTarget: andVals);
-              })) {
-                return false;
-              }
-            } else if (func.functvals.isNotEmpty) {
-              if (!Individuality.checkSignedIndivPartialMatch(self: targetIndivs, signedTarget: func.functvals)) {
-                return false;
-              }
-            }
-            return true;
-          });
-
-          for (final target in targets) {
-            if (isEquipSkill) {
-              target.equipAddRate += vals.RateCount ?? 0;
-              target.equipAddValue += vals.AddCount ?? 0;
+      final support = deckSvt.supportType.isSupport;
+      void applySkills(Iterable<NiceSkill> skills, {int? ceId}) {
+        final effects = CeBondEffect.extractSkills(skills, quest, support: support, logicEventId: eventId, ceId: ceId);
+        for (final effect in effects) {
+          if (!effect.wearerMatches(svtIndivs)) continue;
+          for (final (index, target) in results.indexed) {
+            if (effect.scope == BondEffectScope.self && index != deckPos) continue;
+            if (!effect.targetMatches(traits.getOrNull(index) ?? const [])) continue;
+            if (ceId != null) {
+              target.equipAddRate += effect.rate;
+              target.equipAddValue += effect.value;
             } else {
-              target.eventAddRate += vals.RateCount ?? 0;
-              target.eventAddValue += vals.AddCount ?? 0;
+              target.eventAddRate += effect.rate;
+              target.eventAddValue += effect.value;
             }
           }
         }
       }
 
-      // check event bonus
       if (enableEvent && quest != null && svt != null) {
-        Map<int, Map<int, NiceSkill>> groupedEventSkills = {};
-        for (final skill in svt.extraPassive) {
-          if (skill.id == 970663) continue; // 夢火の導き Bond 15
-          final eventPassives = skill.extraPassive.where((eventPassive) {
-            if (eventPassive.startedAt > quest.closedAt || eventPassive.endedAt < quest.openedAt) return false;
-            final eventIds = eventPassive.getValidEventIds();
-            if (eventIds.isNotEmpty && !eventIds.contains(eventId)) return false;
-            return true;
-          }).toList();
-          if (eventPassives.isEmpty) continue;
-
-          for (final eventPassive in eventPassives) {
-            groupedEventSkills.putIfAbsent(eventPassive.num, () => {})[eventPassive.priority] = skill;
-          }
-        }
-        for (final skills in groupedEventSkills.values) {
-          final skill = skills[Maths.max<int>(skills.keys)]!;
-          checkAddFunctions(skill, false);
-        }
+        applySkills(
+          svt.resolveBondEventSkills(
+            quest,
+            logicEventId: eventId,
+            traits: svtIndivs,
+            limit: limits[deckPos],
+            timestamp: fixedDate,
+            support: support,
+          ),
+        );
       }
       if (svt != null && !deckSvt.supportType.isSupport) {
         for (final bonus in campaignBonusesFor(svt.id)) {
@@ -226,9 +219,7 @@ extension FormationBondOptionCalc on FormationBondOption {
       for (final equip in equips) {
         final ce = equip.ce;
         if (ce == null) continue;
-        for (final skill in ce.getActivatedSkills(equip.limitBreak).values.expand((e) => e)) {
-          checkAddFunctions(skill, true, ceId: ce.id);
-        }
+        applySkills(ce.getActivatedSkills(equip.limitBreak).values.expand((e) => e), ceId: ce.id);
       }
       // check position
       if (frontlineBonus) {

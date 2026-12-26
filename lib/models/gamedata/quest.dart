@@ -251,8 +251,10 @@ class Quest with RouteInfo {
     return null;
   }
 
-  // used for in-game quest-event binding
+  bool _eventDisabled = false;
+
   int? get logicEventId {
+    if (_eventDisabled) return null;
     final _event = war?.eventReal;
     if (_event != null) return _event.id;
     for (final (eventId, questIds) in db.gameData.others.eventQuestGroups.items) {
@@ -403,6 +405,16 @@ class Quest with RouteInfo {
 
 @JsonSerializable()
 class QuestPhase extends Quest {
+  /// Preserve script order and ignore icon overrides.
+  List<int> overwriteStages(int svtId) {
+    final rows = extraDetail?.overwriteSvtLimitCounts;
+    if (rows == null || rows.isEmpty) return const [];
+    return {
+      for (final row in rows)
+        if (row.svtId == svtId && row.limitCount > 0) row.limitCount,
+    }.toList();
+  }
+
   int phase;
   @JsonKey(name: 'className', fromJson: SvtClassConverter.parseClassIdList)
   List<int> classIds;
@@ -573,10 +585,13 @@ class QuestPhase extends Quest {
   @override
   Map<String, dynamic> toJson() => _$QuestPhaseToJson(this);
 
-  void removeEventQuestIndividuality() {
-    // battleBg.indiv is const, so just clear phaseIndiv and set indiv
-    individuality = questIndividuality.where(Trait.isEventField).toList();
-    phaseIndividuality?.clear();
+  /// Clearing [warId] alone leaves the quest ID fallback in [logicEventId].
+  void disableEvent() {
+    warId = 0;
+    _eventDisabled = true;
+    // Flatten phase changes so the background cannot restore event traits.
+    individuality = questIndividuality.where((trait) => !Trait.isEventField(trait)).toList();
+    phaseIndividuality = null;
   }
 }
 

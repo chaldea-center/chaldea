@@ -312,9 +312,8 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
         EasyLoading.showError(S.current.bond_solver_active_user_changed);
         return;
       }
-      // Selection/restoration resolves missing phases before Solve is available.
-      // Bundled phases are authoritative, including Grand Board restrictions.
-      final solveQuest = db.gameData.getQuestPhase(selectedQuest.id, selectedQuest.phase) ?? selectedQuest;
+      // Keep the phase used by the manual page, including server-only overrides.
+      final solveQuest = selectedQuest;
       _runtime.resultQuest = solveQuest;
       final solveFormation = formation.copy();
       final solveOption = _buildSolverRequest(solveQuest, solveFormation);
@@ -411,16 +410,9 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
     final quest = questEntity;
     final dateEnabled = BondReleaseRules.hasClosingDate(quest);
     final eventId = quest?.logicEventId;
-    final eventSkillIds = {
-      if (eventId != null)
-        for (final svt in db.gameData.servantsNoDup.values)
-          for (final skill in svt.extraPassive)
-            if (skill.functions.any((e) => e.funcType == FuncType.servantFriendshipUp))
-              for (final extraPassive in skill.extraPassive)
-                if (extraPassive.getValidEventIds().contains(eventId)) skill.id,
-    }.toList()..sort();
     // A stored date reference must survive until its quest finishes restoring.
     if (_runtime.restored) validate();
+    late final eventSkillIds = option.availableBondSkillIds(quest, eventId);
     final results = calcResults();
     // resolve id/idx-keyed campaigns into runtime Event/EventCampaign instances
     final eventCampaignToggles = <(Event, EventCampaign, bool)>[];
@@ -547,7 +539,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
                     ),
                     const TextSpan(text: '  COST '),
                     TextSpan(
-                      text: formation.totalCost.toString(),
+                      text: option.effectiveCost(quest, formation).toString(),
                       style: TextStyle(color: Theme.of(context).colorScheme.secondary),
                     ),
                   ],
@@ -575,7 +567,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
                   SwitchListTile.adaptive(
                     dense: true,
                     title: Text(S.current.event_skill),
-                    subtitle: eventSkillIds.isEmpty
+                    subtitle: eventSkillIds.isEmpty || eventId == null || eventId == 0
                         ? null
                         : Text('${db.gameData.events[eventId]?.lShortName.l ?? eventId}'),
                     value: option.enableEvent,

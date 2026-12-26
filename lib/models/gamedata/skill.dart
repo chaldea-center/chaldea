@@ -268,34 +268,25 @@ class NiceSkill extends SkillOrTd implements BaseSkill {
     return _$NiceSkillFromJson(json);
   }
 
-  static List<NiceSkill> getSvtEventSkills({
-    required List<NiceSkill> eventSkills,
-    required int eventId,
-    required int? svtId,
-    required bool includeZero,
-    bool includeHidden = false,
-    int? bondCheck,
+  /// Slot and priority belong to the matching row of each skill.
+  static List<({NiceSkill skill, ExtraPassive row})> selectExtraPassives(
+    Iterable<NiceSkill> skills,
+    ExtraPassiveContext context, {
+    Set<int> excluded = const {},
   }) {
-    final Map<int, NiceSkill> eventIdToSkillMap = {};
-    for (final skill in eventSkills) {
-      if (skill.shouldActiveSvtEventSkill(
-        eventId: eventId,
-        svtId: svtId,
-        includeZero: includeZero,
-        includeHidden: includeHidden,
-        bondCheck: bondCheck,
-      )) {
-        final skillEventId = skill.extraPassive.firstOrNull?.eventId ?? 0;
-        final skillPriority = skill.extraPassive.firstOrNull?.priority ?? 0;
-        final curSkill = eventIdToSkillMap[skillEventId];
-        if (curSkill == null || skillPriority > (curSkill.extraPassive.firstOrNull?.priority ?? 0)) {
-          eventIdToSkillMap[skillEventId] = skill;
-        }
+    final slots = <int, ({NiceSkill skill, ExtraPassive row})>{};
+    for (final skill in skills) {
+      if (excluded.contains(skill.id)) continue;
+      for (final row in skill.extraPassive) {
+        final current = slots[row.num];
+        if (current != null && current.row.priority >= row.priority) continue;
+        if (row.matches(context)) slots[row.num] = (skill: skill, row: row);
       }
     }
-    return eventIdToSkillMap.values.toList();
+    return slots.values.toList()..sort((a, b) => a.row.num.compareTo(b.row.num));
   }
 
+  // Catalog queries and manual skill pickers must retain locked alternatives.
   bool shouldActiveSvtEventSkill({
     required int eventId,
     required int? svtId,
@@ -872,6 +863,31 @@ extension TdMethods on BaseTd {
   }
 }
 
+/// Unknown progress allows story unlocks but never implies a personal reward.
+class ExtraPassiveContext {
+  final QuestPhase? quest;
+  final int eventId;
+  final int? timestamp;
+  final int? level;
+  final int? ascension;
+  final int? bond;
+  final bool support;
+  final List<int> traits;
+  final bool? Function(int questId, int phase)? cleared;
+
+  const ExtraPassiveContext({
+    this.quest,
+    required this.eventId,
+    this.timestamp,
+    this.level,
+    this.ascension,
+    this.bond,
+    this.support = false,
+    this.traits = const [],
+    this.cleared,
+  });
+}
+
 @JsonSerializable()
 class ExtraPassive {
   int num;
@@ -909,6 +925,56 @@ class ExtraPassive {
   factory ExtraPassive.fromJson(Map<String, dynamic> json) => _$ExtraPassiveFromJson(json);
 
   Map<String, dynamic> toJson() => _$ExtraPassiveToJson(this);
+
+  bool matches(ExtraPassiveContext context) {
+    final other = script?.otherValidEventId ?? 0;
+    if (eventId != 0 || other != 0) {
+      if (context.eventId == 0 || (eventId != context.eventId && other != context.eventId)) return false;
+    } else if (context.timestamp == null &&
+        (endedAt < kNeverClosedTimestamp || endedAt - startedAt < 90 * kSecsPerDay)) {
+      // A permanently open quest overlaps unrelated historical campaigns.
+      return false;
+    }
+
+    final start = context.timestamp ?? context.quest?.openedAt ?? 0;
+    final end = context.timestamp ?? context.quest?.closedAt ?? 0;
+    if (endedAt < start || (end > 0 && startedAt > end)) return false;
+    if (context.support && (flag & 0x40) != 0) return false;
+    if (condLv > (context.level ?? condLv) ||
+        condLimitCount > (context.ascension ?? condLimitCount) ||
+        condFriendshipRank > (context.bond ?? condFriendshipRank)) {
+      return false;
+    }
+    if (condQuestId > 0 && context.cleared?.call(condQuestId, condQuestPhase) == false) return false;
+    if (script?.condIndividuality?.every(context.traits.contains) == false) return false;
+    if (releaseConditions.isEmpty) return true;
+
+    // Each AND group needs one common instant within the skill and quest windows.
+    final from = start > startedAt ? start : startedAt;
+    final until = end > 0 && end < endedAt ? end : endedAt;
+    final windows = <int, (int, int)>{};
+    for (final cond in releaseConditions) {
+      var (lo, hi) = windows[cond.condGroup] ?? (from, until);
+      if (cond.condType == CondType.date && cond.condNum > lo) lo = cond.condNum;
+      if (cond.condType == CondType.beforeSpecifiedDate && cond.condNum <= hi) hi = cond.condNum - 1;
+      windows[cond.condGroup] = (lo, hi);
+    }
+    return CommonRelease.check(releaseConditions, (cond) {
+          final (lo, hi) = windows[cond.condGroup]!;
+          if (lo > hi) return false;
+          return switch (cond.condType) {
+            CondType.exchangeSvt || CondType.shopFlagOn => false,
+            CondType.questClear => context.cleared?.call(cond.condId, 0),
+            CondType.questNotClear => switch (context.cleared?.call(cond.condId, 0)) {
+              null => null,
+              final value => !value,
+            },
+            CondType.date || CondType.beforeSpecifiedDate => true,
+            _ => null,
+          };
+        }) !=
+        false;
+  }
 
   List<int> getValidEventIds() => [
     if (eventId != 0) eventId,

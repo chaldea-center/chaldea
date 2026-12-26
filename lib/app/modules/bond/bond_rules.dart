@@ -99,10 +99,41 @@ class BondReleaseRules {
     return released == null || released.isEmpty ? null : released.toSet();
   }
 
+  /// Assume full ascension and allow quest-only costumes.
+  static List<int> questLimits(QuestPhase? quest, Servant svt) {
+    final stages = quest?.overwriteStages(svt.id);
+    if (stages == null || stages.isEmpty) return const [];
+    return {
+      for (final stage in stages)
+        if (stage <= 4)
+          Servant.dispLimitCountToLimitCount(stage)
+        else if (stage >= 10)
+          svt.getCostume(stage)?.battleCharaId ?? stage,
+    }.toList();
+  }
+
+  /// Prefer the current display stage, then follow script order.
+  static int effectiveLimit(QuestPhase? quest, Servant svt, int input) {
+    final allowed = questLimits(quest, svt);
+    if (allowed.isEmpty) return input;
+    final current = svt.getCostume(input)?.battleCharaId ?? input;
+    final stage = Servant.limitCountToDispLimitCount(current);
+    return allowed.firstWhere(
+      (limit) => limit >= 10 ? limit == current : Servant.limitCountToDispLimitCount(limit) == stage,
+      orElse: () => allowed.first,
+    );
+  }
+
   static int? playableLimit(Servant svt, int limit) {
     final costume = limit >= 10 ? svt.getCostume(limit) : null;
     if (costume == null) return limit;
     return costume.costumeCollectionNo > 0 ? costume.battleCharaId : null;
+  }
+
+  /// Never save quest-only costumes.
+  static int exportLimit(Servant svt, int limit, int? previousLimit) {
+    if (playableLimit(svt, limit) != null) return limit;
+    return playableLimit(svt, previousLimit ?? 4) ?? 4;
   }
 
   /// Display stages 2 and 3 each cover two ascensions. The account's unlocked
@@ -190,19 +221,28 @@ extension FormationBondCampaigns on FormationBondOption {
   }
 }
 
-/// Resolves a servant's active event passive skills that grant bond bonuses.
+/// Select passive slots before filtering for bond effects.
 extension ServantBondEffects on Servant {
-  List<NiceSkill> resolveBondEventSkills(QuestPhase quest, {int? logicEventId}) {
-    final grouped = <int, Map<int, NiceSkill>>{};
-    for (final skill in extraPassive) {
-      if (skill.id == 970663) continue; // Bond 15 passive is handled separately.
-      for (final passive in skill.extraPassive) {
-        if (passive.startedAt > quest.closedAt || passive.endedAt < quest.openedAt) continue;
-        final eventIds = passive.getValidEventIds();
-        if (eventIds.isNotEmpty && !eventIds.contains(logicEventId ?? quest.logicEventId ?? 0)) continue;
-        grouped.putIfAbsent(passive.num, () => {})[passive.priority] = skill;
-      }
-    }
-    return [for (final priorities in grouped.values) priorities[priorities.keys.reduce((a, b) => a > b ? a : b)]!];
+  List<NiceSkill> resolveBondEventSkills(
+    QuestPhase quest, {
+    required int logicEventId,
+    required List<int> traits,
+    required int limit,
+    int? timestamp,
+    bool support = false,
+  }) {
+    final selected = NiceSkill.selectExtraPassives(
+      extraPassive,
+      ExtraPassiveContext(
+        quest: quest,
+        eventId: logicEventId,
+        timestamp: timestamp,
+        support: support,
+        traits: traits,
+        ascension: limit <= 4 ? limit : null,
+      ),
+      excluded: const {970663}, // Bond 15 has its own toggle.
+    );
+    return [for (final entry in selected) entry.skill];
   }
 }

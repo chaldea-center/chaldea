@@ -276,23 +276,41 @@ void registerCeAlgorithmCases(void Function(String, void Function()) add) {
         }
       }
       final exhaustive = <int, int>{};
+      final required = <int, int>{};
+      final requiredId = 1 + trial % 6; // Also exercise a missing, mandatory ID.
       final ids = byId.keys.toList();
-      void visit(int depth, int mask, int cost, int score) {
+      void visit(int depth, int mask, int cost, int score, bool included) {
         if (depth == ids.length) {
           final index = mask * (budget + 1) + cost;
           exhaustive[index] = max(exhaustive[index] ?? score, score);
+          if (included) required[index] = max(required[index] ?? score, score);
           return;
         }
-        visit(depth + 1, mask, cost, score);
+        visit(depth + 1, mask, cost, score, included);
         for (final choice in byId[ids[depth]]!) {
           if (mask & (1 << choice.position) != 0 || cost + choice.cost > budget) continue;
-          visit(depth + 1, mask | (1 << choice.position), cost + choice.cost, score + choice.score);
+          visit(
+            depth + 1,
+            mask | (1 << choice.position),
+            cost + choice.cost,
+            score + choice.score,
+            included || choice.id == requiredId,
+          );
         }
       }
 
-      visit(0, 0, 0, 0);
+      visit(0, 0, 0, 0, false);
+      late List<BondAssignmentState<_Choice>?> mandatory;
+      for (final _ in bondAssignmentSteps(
+        positions: positions,
+        budget: budget,
+        byId: byId,
+        requiredId: requiredId,
+        onComplete: (states) => mandatory = states,
+      )) {}
       for (var index = 0; index < actual.length; index++) {
         _equal(actual[index]?.score, exhaustive[index]);
+        _equal(mandatory[index]?.score, required[index]);
       }
     }
     late List<BondAssignmentState<_Choice>?> zero;

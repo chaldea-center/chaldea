@@ -45,10 +45,7 @@ void replaySimulation({required BattleShareData detail, int? replayTeamId}) asyn
 
   options.formation.mysticCodeData.loadStoredData(formation.mysticCode);
 
-  if (options.disableEvent) {
-    questCopy.warId = 0;
-    questCopy.removeEventQuestIndividuality();
-  }
+  if (options.disableEvent) questCopy.disableEvent();
   if (questCopy.isLaplaceNeedAi) {
     // should always turn on
     options.simulateAi = true;

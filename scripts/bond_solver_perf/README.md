@@ -28,6 +28,26 @@ profiling from timing. Process RSS includes the dataset/runtime and is not
 solver-only peak memory. These synchronous JIT measurements do not include data
 loading, worker dispatch or UI rendering, and do not replace device/AOT tests.
 
+## Optional passive and quest checks
+
+Set `BOND_QUEST_DIR` to a separate directory of fresh JP Nice phase 1 responses,
+one raw JSON file per quest named `<questId>.json`. Include 4000801 through
+4000848, 3000800, 3000125, 3000305, 4000527, 94063808 and 94154401.
+Use a fresh game dataset in the isolated `APP_PATH`. The harness reads these
+inputs directly and never fetches quests. Omit the define for the original suite.
+
+```sh
+flutter test --no-pub --dart-define="APP_PATH=$APP_PATH" --dart-define="BOND_QUEST_DIR=$BOND_QUEST_DIR" --dart-define=BOND_BENCH_CANDIDATES=100 scripts/bond_solver_perf/benchmark.dart --reporter expanded
+```
+
+The optional suite checks all 48 recollections with fixed teams and both engines.
+Six-slot `PASSIVE` runs use four CE IDs and an unrestricted servant roster to
+isolate no source, fixed or free story bonus, event bonus, and two Grand layouts.
+They use the same warmup, repeat and candidate settings, always without a node
+budget. Compare these separately from the full-catalog `BENCH` lines. A
+`PROGRESS` line reports first feasible, proof and completion times in milliseconds
+for a worker search on 4000801, plus distinct candidate scores.
+
 ## Regular algorithm regression
 
 Core CE identity matching/cache, source upper bounds and exact ID assignment are

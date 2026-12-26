@@ -359,7 +359,7 @@ class BondSolverResultsTab extends StatelessWidget {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       icon: const Icon(Icons.copy_outlined, size: 18),
-                      onPressed: () => _copyTeam(team, preview, result),
+                      onPressed: () => _copyTeam(team, result),
                     ),
                   ],
                 ),
@@ -386,13 +386,21 @@ class BondSolverResultsTab extends StatelessWidget {
     );
   }
 
-  void _copyTeam(BondSolvedTeam team, BattleTeamFormation preview, BondSolverResult result) {
+  void _copyTeam(BondSolvedTeam team, BondSolverResult result) {
     final allowedAscensions = <int, List<int>>{};
     final equivalentEquips = <({int slot, int equip}), List<({int id, bool limitBreak})>>{};
     for (final slot in team.slots) {
       if (slot.isSupport || slot.servantId == null) continue;
       final requirement = _ascensionRequirement(team, slot);
-      if (requirement.restricted) allowedAscensions[slot.position] = List.of(requirement.allowed);
+      final servant = (slot.fixedServant ? formation.svts[slot.position].dispSvt : null) ?? _ownServant(slot);
+      if (requirement.restricted &&
+          servant != null &&
+          BondReleaseRules.playableLimit(servant, slot.limitCount ?? 4) != null) {
+        allowedAscensions[slot.position] = [
+          for (final limit in requirement.allowed)
+            if (BondReleaseRules.playableLimit(servant, limit) != null) limit,
+        ];
+      }
       final freeEquips = {if (!slot.fixedEquip1) 0: slot.equip1, if (!slot.fixedEquip3) 2: slot.equip3};
       for (final (position, ce) in freeEquips.items) {
         if (ce == null) continue;
@@ -401,15 +409,15 @@ class BondSolverResultsTab extends StatelessWidget {
       }
     }
     db.runtimeData.clipBoard.bondSolverTeam = BondSolverTeamData(
-      formation: preview.copy(),
+      formation: _previewFormation(team, forExport: true),
       allowedAscensions: allowedAscensions,
       equivalentEquips: equivalentEquips,
     );
     EasyLoading.showToast(S.current.copied);
   }
 
-  BattleTeamFormation _previewFormation(BondSolvedTeam team) {
-    final applied = team.applyTo(formation, option.copy());
+  BattleTeamFormation _previewFormation(BondSolvedTeam team, {bool forExport = false}) {
+    final applied = team.applyTo(formation, option.copy(), forExport: forExport);
     final preview = applied.toFormationData();
     for (final slot in team.slots) {
       if (!slot.isSupport) continue;
@@ -746,7 +754,7 @@ class BondSolverResultsTab extends StatelessWidget {
       yield _bondDetailRow(
         bonus.skill.lName.l,
         _bonusText(bonus.rate, bonus.value),
-        subtitle: S.current.event_skill,
+        subtitle: '#${bonus.sourcePosition + 1} ${S.current.event_skill}',
         onTap: () => router.push(url: Routes.skillI(bonus.skill.id)),
       );
     }

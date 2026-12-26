@@ -74,25 +74,42 @@ class CeBondEffect {
     required bool support,
     int? logicEventId,
   }) {
+    return extractSkills(
+      ce.getActivatedSkills(limitBreak).values.expand((entries) => entries),
+      quest,
+      support: support,
+      logicEventId: logicEventId ?? quest.logicEventId ?? 0,
+      ceId: ce.id,
+    );
+  }
+
+  static List<CeBondEffect> extractSkills(
+    Iterable<NiceSkill> skills,
+    QuestPhase? quest, {
+    required bool support,
+    required int logicEventId,
+    int? ceId,
+  }) {
     final effects = <CeBondEffect>[];
-    final eventTraits = quest.questIndividuality;
-    final eventId = logicEventId ?? quest.logicEventId ?? 0;
-    final skills = ce.getActivatedSkills(limitBreak).values.expand((entries) => entries);
     for (final skill in skills) {
       for (final func in skill.functions) {
         if (func.funcType != FuncType.servantFriendshipUp) continue;
-        if (func.funcquestTvals.isNotEmpty &&
-            !Individuality.checkSignedIndivPartialMatch(self: eventTraits, signedTarget: func.funcquestTvals)) {
+        if (quest != null &&
+            func.funcquestTvals.isNotEmpty &&
+            !Individuality.checkSignedIndivPartialMatch(
+              self: quest.questIndividuality,
+              signedTarget: func.funcquestTvals,
+            )) {
           continue;
         }
         final vals = support ? (func.followerVals?.firstOrNull ?? func.svals.firstOrNull) : func.svals.firstOrNull;
         if (vals == null || !vals.isSatisfySupportSvt(support)) continue;
-        if (vals.EventId != null && vals.EventId != 0 && vals.EventId != eventId) continue;
+        if (vals.EventId != null && vals.EventId != 0 && vals.EventId != logicEventId) continue;
         final rate = vals.RateCount ?? 0;
         final value = vals.AddCount ?? 0;
         if (rate == 0 && value == 0) continue;
         final scope = switch (func.funcTargetType) {
-          FuncTargetType.self when ce.id == kHeroicSpiritPortraitDariusCeId => BondEffectScope.team,
+          FuncTargetType.self when ceId == kHeroicSpiritPortraitDariusCeId => BondEffectScope.team,
           FuncTargetType.self => BondEffectScope.self,
           FuncTargetType.ptFull => BondEffectScope.team,
           _ => null,

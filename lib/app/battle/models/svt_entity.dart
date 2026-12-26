@@ -434,27 +434,24 @@ class BattleServantData {
     }
   }
 
-  Future<void> activateClassPassive(BattleData battleData) async {
-    final List<BaseSkill> passives = [];
-
-    if (isPlayer) {
-      final ascensionAdds = niceSvt!.getAscended(limitCount, (attr) => attr.overwriteClassPassive);
-      if (ascensionAdds != null) {
-        for (final skillId in ascensionAdds) {
-          final skill = await battleData.loadSkill(skillId);
-          if (skill == null) {
-            battleData.battleLogger.debug('Buff ID [$skillId}]: ${S.current.skill} [$skillId] ${S.current.not_found}');
-            continue;
-          }
-
-          passives.add(skill);
-        }
-      } else {
-        passives.addAll(niceSvt!.classPassive);
+  Future<List<BaseSkill>> _playerClassPassives(BattleData battleData, Servant servant) async {
+    final ids = servant.getAscended(limitCount, (attr) => attr.overwriteClassPassive);
+    // Class passives are an ordered ID list, without per-skill slot metadata.
+    if (ids == null) return servant.classPassive;
+    final passives = <BaseSkill>[];
+    for (final id in ids) {
+      final skill = await battleData.loadSkill(id);
+      if (skill == null) {
+        battleData.battleLogger.debug('${S.current.skill} [$id] ${S.current.not_found}');
+        continue;
       }
-    } else {
-      passives.addAll(niceEnemy!.classPassive.classPassive);
+      passives.add(skill);
     }
+    return passives;
+  }
+
+  Future<void> activateClassPassive(BattleData battleData) async {
+    final passives = isPlayer ? await _playerClassPassives(battleData, niceSvt!) : niceEnemy!.classPassive.classPassive;
 
     for (final skill in passives) {
       final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtClassPassive);
@@ -528,20 +525,15 @@ class BattleServantData {
 
   Future<void> activateExtraPassive(BattleData battleData) async {
     if (isPlayer) {
-      // need skill num check, some may active duplicated skills
-      final extraPassives = NiceSkill.getSvtEventSkills(
-        eventSkills: playerSvtData!.extraPassives,
-        eventId: battleData.niceQuest?.war?.eventId ?? 0,
-        svtId: svtId,
-        includeZero: true,
-        bondCheck: playerSvtData!.bondLv,
-      );
-      for (final skill in extraPassives) {
-        if (playerSvtData!.disabledExtraSkills.contains(skill.id)) continue;
+      final player = playerSvtData!;
+      final used = {for (final skill in player.customPassives) skill.id};
+      for (final skill in player.activeExtraPassives(battleData.niceQuest)) {
+        if (player.disabledExtraSkills.contains(skill.id) || !used.add(skill.id)) continue;
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtOtherPassive);
         await skillInfo.activate(battleData, activator: this);
       }
-      for (final skillId in playerSvtData!.allowedExtraSkills) {
+      for (final skillId in player.allowedExtraSkills) {
+        if (!used.add(skillId)) continue;
         final skill = await battleData.loadSkill(skillId, showLoading: false);
         final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtOtherPassive);
         await skillInfo.activate(battleData, activator: this);
@@ -1499,7 +1491,7 @@ class BattleServantData {
     for (final actor in battleData.nonnullAllActors) {
       actor.battleBuff.clearClassPassive(uniqueId);
     }
-    final List<NiceSkill> passives = [...targetSvt.classPassive];
+    final passives = await _playerClassPassives(battleData, targetSvt);
 
     for (final skill in passives) {
       final skillInfo = BattleSkillInfoData(skill, type: SkillInfoType.svtClassPassive);

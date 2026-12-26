@@ -14,6 +14,7 @@ import 'package:chaldea/app/app.dart';
 import 'package:chaldea/app/battle/models/battle.dart';
 import 'package:chaldea/app/modules/battle/battle_simulation.dart';
 import 'package:chaldea/app/modules/battle/teams/teams_query_page.dart';
+import 'package:chaldea/app/modules/bond/bond_rules.dart';
 import 'package:chaldea/app/modules/bond/formation_bond.dart';
 import 'package:chaldea/app/modules/common/builders.dart';
 import 'package:chaldea/app/modules/mystic_code/mystic_code_list.dart';
@@ -1194,10 +1195,7 @@ class _SimulationPreviewState extends State<SimulationPreview> {
       }
     }
 
-    if (options.disableEvent) {
-      questCopy.warId = 0;
-      questCopy.removeEventQuestIndividuality();
-    }
+    if (options.disableEvent) questCopy.disableEvent();
 
     options.pointBuffs.removeWhere((key, pointBuff) {
       return options.disableEvent || event?.pointBuffs.contains(pointBuff) != true;
@@ -1307,14 +1305,14 @@ class _SimulationPreviewState extends State<SimulationPreview> {
         final moved = currentSupports.entries.firstWhereOrNull((e) => e.value.supportType == source.supportType);
         if (moved != null) support = currentSupports.remove(moved.key);
       }
-      svts.add(await _buildBondTeamSlot(source, support));
+      svts.add(await _buildBondTeamSlot(source, support, options.formation.svts[index]));
     }
     if (!mounted) return;
     setState(() => options.formation.updateSvts(svts));
     saveFormation();
   }
 
-  Future<PlayerSvtData> _buildBondTeamSlot(SvtSaveData source, PlayerSvtData? support) async {
+  Future<PlayerSvtData> _buildBondTeamSlot(SvtSaveData source, PlayerSvtData? support, PlayerSvtData previous) async {
     final slot = support?.copy() ?? PlayerSvtData.base();
     if (support == null) {
       final id = source.svtId;
@@ -1327,7 +1325,11 @@ class _SimulationPreviewState extends State<SimulationPreview> {
         slot.onSelectServant(svt, region: region, jpTime: jpTime, grand: source.grandSvt);
         slot.transformVal = source.transformVal > 0;
         if (slot.transformVal) await slot.loadTransformSvt(raiseIfNotFound: false);
-        if (slot.transformVal || source.transformVal == 0) slot.limitCount = source.limitCount;
+        if (slot.transformVal || source.transformVal == 0) {
+          final form = slot.dispSvt ?? svt;
+          final same = !previous.supportType.isSupport && previous.dispSvt?.id == form.id;
+          slot.limitCount = BondReleaseRules.exportLimit(form, source.limitCount, same ? previous.limitCount : null);
+        }
         slot.extraPassives = (slot.dispSvt ?? svt).extraPassive.toList();
         slot.updateRankUps(region: region, jpTime: jpTime);
       } else {

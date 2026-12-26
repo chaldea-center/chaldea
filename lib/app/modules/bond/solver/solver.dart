@@ -49,7 +49,7 @@ class BondCeRecipientBonus {
 
 class BondRecipientDetails {
   final List<BondCeRecipientBonus> craftEssences;
-  final List<({NiceSkill skill, int rate, int value})> eventSkills;
+  final List<({int sourcePosition, NiceSkill skill, int rate, int value})> eventSkills;
   final List<({Event event, int rate})> campaigns;
   final List<BondSolvedSlot> bond15Sources;
   final int frontlineRate;
@@ -120,6 +120,8 @@ class BondSolvedSlot {
   });
 
   BondSolvedSlot copyWith({
+    int? position,
+    bool? fixedEquip1,
     int? limitCount,
     int? cost,
     int? bond,
@@ -127,7 +129,7 @@ class BondSolvedSlot {
     (BondSolvedCe?, Map<int, bool>)? ce3,
     Map<int, int>? servantVariants,
   }) => BondSolvedSlot(
-    position: position,
+    position: position ?? this.position,
     servantId: servantId,
     limitCount: limitCount ?? this.limitCount,
     equip1: ce1 == null ? equip1 : ce1.$1,
@@ -143,7 +145,7 @@ class BondSolvedSlot {
     equip3Candidates: ce3 == null ? equip3Candidates : ce3.$2.keys.toList(),
     equip1Variants: ce1 == null ? equip1Variants : ce1.$2,
     equip3Variants: ce3 == null ? equip3Variants : ce3.$2,
-    fixedEquip1: fixedEquip1,
+    fixedEquip1: fixedEquip1 ?? this.fixedEquip1,
     fixedEquip3: fixedEquip3,
   );
 }
@@ -237,10 +239,9 @@ class BondSolvedTeam {
     return bonuses;
   }
 
-  /// Copies the source team and clears free-slot bond flags in the supplied option.
-  /// Missing solved reward CEs clear the copied slots so previews cannot display
-  /// stored equip3 values that did not participate in the solution.
-  BattleTeamSetup applyTo(BattleTeamSetup source, FormationBondOption option) {
+  /// Copies the team and clears free-slot bond flags in [option].
+  /// Clears unused reward CEs and skips quest-only costumes on export.
+  BattleTeamSetup applyTo(BattleTeamSetup source, FormationBondOption option, {bool forExport = false}) {
     final applied = source.copy();
     for (var p = option.maxServants.clamp(1, 6); p < applied.svts.length; p++) {
       applied.svts[p] = PlayerSvtData.base();
@@ -269,6 +270,15 @@ class BondSolvedTeam {
       }
       final target = applied.svts[slot.position];
       target.limitCount = slot.limitCount ?? target.limitCount;
+      final form = target.dispSvt;
+      if (forExport && form != null) {
+        final own = source.svts[slot.position];
+        target.limitCount = BondReleaseRules.exportLimit(
+          form,
+          target.limitCount,
+          own.dispSvt?.id == form.id ? own.limitCount : null,
+        );
+      }
       _setEquip(target.equip1, slot.equip1);
       _setEquip(target.equip3, slot.equip3);
     }
@@ -639,7 +649,7 @@ class FormationBondSolver {
   final List<_CeClass> _ownedCeClasses = [];
   final List<_CeClass> _supportCeClasses = [];
   Map<({int id, bool limitBreak}), List<({int id, bool limitBreak})>> _repeatableOwnedCeVariants = const {};
-  final Map<int, List<CeBondEffect>> _eventCache = {};
+  final Map<(int, int), List<CeBondEffect>> _eventCache = {};
   final Map<String, _CeVariant> _ceCache = {};
 
   late final BondGrandRules? _grandRules = BondGrandRules.forQuest(quest);
@@ -653,7 +663,6 @@ class FormationBondSolver {
   _GrandFormationSearch? _preparedGrand;
 
   late final int _eventId = quest.logicEventId ?? 0;
-  late final List<int> _questTraits = quest.questIndividuality;
   late final List<Restriction> _questIndivRestrictions = [
     for (final entry in quest.restrictions)
       if (entry.restriction.type == RestrictionType.individuality) entry.restriction,
@@ -692,15 +701,24 @@ class FormationBondSolver {
     if (target.isSupport || servant == null) return null;
     final evaluator = FormationBondSolver._(option, quest, formation, false);
     final traits = evaluator._traits(servant, target.limitCount ?? 4);
-    final eventSkills = <({NiceSkill skill, int rate, int value})>[];
-    for (final skill in evaluator._activeEventSkills(servant)) {
-      var rate = 0, value = 0;
-      for (final effect in evaluator._eventSkillEffects(skill)) {
-        if (!effect.wearerMatches(traits) || !effect.targetMatches(traits)) continue;
-        rate += effect.rate;
-        value += effect.value;
+    final eventSkills = <({int sourcePosition, NiceSkill skill, int rate, int value})>[];
+    for (final slot in team.slots) {
+      final source = db.gameData.servantsById[slot.servantId];
+      if (slot.isSupport || source == null) continue;
+      final limit = slot.limitCount ?? 4;
+      final wearer = evaluator._traits(source, limit);
+      for (final skill in evaluator._activeEventSkills(source, limit, wearer)) {
+        var rate = 0, value = 0;
+        for (final effect in evaluator._eventSkillEffects(skill)) {
+          if (slot.position != target.position && effect.scope == BondEffectScope.self) continue;
+          if (!effect.wearerMatches(wearer) || !effect.targetMatches(traits)) continue;
+          rate += effect.rate;
+          value += effect.value;
+        }
+        if (rate != 0 || value != 0) {
+          eventSkills.add((sourcePosition: slot.position, skill: skill, rate: rate, value: value));
+        }
       }
-      if (rate != 0 || value != 0) eventSkills.add((skill: skill, rate: rate, value: value));
     }
     final custom = option.svtBonus[target.position];
     return BondRecipientDetails(
@@ -728,7 +746,10 @@ class FormationBondSolver {
     }
     final formSvt = _formServant(target, svt);
     final limits = _svtLimits(formSvt);
-    final current = BondReleaseRules.playableLimit(formSvt, target.limitCount ?? 4);
+    final forced = BondReleaseRules.questLimits(quest, formSvt).isNotEmpty;
+    final current = forced
+        ? BondReleaseRules.effectiveLimit(quest, formSvt, target.limitCount ?? 4)
+        : BondReleaseRules.playableLimit(formSvt, target.limitCount ?? 4);
     // An unreleased form can still be part of the result when manually fixed.
     final all = current == null || limits.contains(current) ? limits : ([...limits, current]..sort());
     final allowed = <int>[];
@@ -738,7 +759,9 @@ class FormationBondSolver {
         allowed.add(limit);
       }
     }
-    final unreleased = BondReleaseRules.unreleasedCostumeLimits(formSvt, _releasedCostumes, fixedLimit: current);
+    final unreleased = forced
+        ? const <int>[]
+        : BondReleaseRules.unreleasedCostumeLimits(formSvt, _releasedCostumes, fixedLimit: current);
     onComplete(BondAscensionRequirement(all, allowed, unreleasedCostumes: unreleased));
   }
 
@@ -754,6 +777,9 @@ class FormationBondSolver {
   List<int> _preferredAscensions(BondSolvedSlot target, Servant svt) {
     final formSvt = _formServant(target, svt);
     final limits = _svtLimits(formSvt);
+    if (BondReleaseRules.questLimits(quest, formSvt).isNotEmpty) {
+      return target.fixedServant ? _fixedSvtLimits(formation.svts[target.position]) : limits;
+    }
     final input = target.fixedServant
         ? BondReleaseRules.playableLimit(formSvt, formation.svts[target.position].limitCount)
         : null;
@@ -800,7 +826,7 @@ class FormationBondSolver {
     }
   }
 
-  (List<int>, int) _scoreConcrete(BondSolvedTeam team) {
+  (List<int>, int) _scoreConcrete(BondSolvedTeam team, {List<int>? frontlineGains}) {
     final traits = [
       for (final slot in team.slots)
         slot.isSupport || slot.servantId == null
@@ -824,7 +850,8 @@ class FormationBondSolver {
         }
       }
       final effects = <CeBondEffect>[
-        if (!slot.isSupport && slot.servantId != null) ..._eventEffects(db.gameData.servantsById[slot.servantId]!),
+        if (!slot.isSupport && slot.servantId != null)
+          ..._eventEffects(db.gameData.servantsById[slot.servantId]!, slot.limitCount ?? 4, traits[p]),
         for (final (ce, fixed) in [(slot.equip1, slot.fixedEquip1), (slot.equip3, slot.fixedEquip3)])
           if (ce != null) ..._concreteCeEffects(ce, support: slot.isSupport, fixed: fixed),
       ];
@@ -850,6 +877,12 @@ class FormationBondSolver {
       final first = (quest.bond * (1 + front / 1000)).floor();
       final rate = math.min(rates[p], ConstData.constants.maxFriendShipUpRatio);
       bonds[p] = (first * (1 + rate / 1000)).floor() + values[p];
+      if (frontlineGains != null) {
+        final otherFront = supportFrontlineRate + (p < 3 ? 0 : 200);
+        final otherFirst = (quest.bond * (1 + otherFront / 1000)).floor();
+        final otherBond = (otherFirst * (1 + rate / 1000)).floor() + values[p];
+        frontlineGains[p] = p < 3 ? bonds[p] - otherBond : otherBond - bonds[p];
+      }
     }
     return (bonds, cost);
   }
@@ -941,6 +974,91 @@ class FormationBondSolver {
     if (!assign(0)) throw StateError('solved CE identities cannot be instantiated');
     _orderFreeEquip1(slots);
     return BondSolvedTeam(team.totalBond, team.totalCost, slots);
+  }
+
+  // Substitutions and added CEs can change the best frontline.
+  final _orderedParties = Expando<BondSolvedTeam>();
+
+  BondSolvedTeam _orderFrontline(BondSolvedTeam team) {
+    if (!option.frontlineBonus || team.slots.length <= 3) return team;
+    final cached = _orderedParties[team];
+    if (cached != null) return cached;
+    final free = [
+      for (final slot in team.slots)
+        if (!slot.isSupport && !slot.fixedServant && !slot.fixedEquip3) slot.position,
+    ];
+    if (!free.any((p) => p < 3) || !free.any((p) => p >= 3)) return team;
+
+    final slots = List.of(team.slots);
+    final trial = BondSolvedTeam(team.totalBond, team.totalCost, slots);
+    final gains = List<int>.filled(slots.length, 0);
+    // Compare gains after both floors and the rate cap. Flat bonuses cancel.
+    final interchangeable = free.every(
+      (p) =>
+          !slots[p].fixedEquip1 &&
+          option.svtBonus[p].addRate == option.svtBonus[free.first].addRate &&
+          option.svtBonus[p].addValue == option.svtBonus[free.first].addValue,
+    );
+    if (interchangeable) _scoreConcrete(trial, frontlineGains: gains);
+
+    var score = team.totalBond;
+    while (true) {
+      int? front, back;
+      var best = score;
+      for (final a in free.where((p) => p < 3)) {
+        for (final b in free.where((p) => p >= 3)) {
+          final left = slots[a], right = slots[b];
+          if (left.servantId == null && right.servantId == null) continue;
+          if ((left.fixedEquip1 && right.servantId == null) || (right.fixedEquip1 && left.servantId == null)) continue;
+          int value;
+          if (interchangeable) {
+            value = score + gains[b] - gains[a];
+          } else {
+            // Changing a fixed CE's wearer can affect the whole team.
+            _swapFreeServants(slots, a, b);
+            value = _scoreConcrete(trial).$1.fold<int>(0, (sum, bond) => sum + bond);
+            slots[a] = left;
+            slots[b] = right;
+          }
+          if (value > best) {
+            best = value;
+            front = a;
+            back = b;
+          }
+        }
+      }
+      if (front == null || back == null) break;
+      _swapFreeServants(slots, front, back);
+      final gain = gains[front];
+      gains[front] = gains[back];
+      gains[back] = gain;
+      score = best;
+    }
+    if (score == team.totalBond) return _orderedParties[team] = team;
+    _orderFreeEquip1(slots);
+    final (bonds, cost) = _scoreConcrete(trial);
+    assert(cost == team.totalCost && bonds.fold<int>(0, (sum, bond) => sum + bond) == score);
+    for (final (p, slot) in slots.indexed) {
+      slots[p] = slot.copyWith(bond: bonds[p], servantVariants: {?slot.servantId: slot.limitCount ?? 4});
+    }
+    return _orderedParties[team] = BondSolvedTeam(score, cost, slots);
+  }
+
+  void _swapFreeServants(List<BondSolvedSlot> slots, int a, int b) {
+    final left = slots[a], right = slots[b];
+    BondSolvedSlot move(BondSolvedSlot source, BondSolvedSlot destination) {
+      if (!source.fixedEquip1 && !destination.fixedEquip1) return source.copyWith(position: destination.position);
+      int ceCost(BondSolvedSlot slot) => db.gameData.craftEssencesById[slot.equip1?.id]?.cost ?? 0;
+      return source.copyWith(
+        position: destination.position,
+        cost: source.cost - ceCost(source) + ceCost(destination),
+        fixedEquip1: destination.fixedEquip1,
+        ce1: (destination.equip1, destination.equip1Variants),
+      );
+    }
+
+    slots[a] = move(right, left);
+    slots[b] = move(left, right);
   }
 
   void _orderFreeEquip1(List<BondSolvedSlot> slots) {
@@ -1575,21 +1693,23 @@ class FormationBondSolver {
     }
     if (equipment != null) {
       yield* equipment.completeSteps(witness, (value) => best = value);
-      final completed = <BondSolvedTeam>[];
-      for (final team in proposed) {
-        yield null;
-        yield* equipment.completeSteps(team, completed.add);
-      }
-      yield* bondSortSteps(completed, _compareCandidates);
-      if (completed.isNotEmpty && _compareCandidates(completed.first, best) < 0) best = completed.first;
-      proposed = completed;
     }
-    final ranked = _retainCandidates(best, retained, proposed, limit, maxNew);
-    if (equipment != null) {
-      best = ranked.first;
-      if (proven && best.totalBond != witness.totalBond) {
-        throw StateError('completed candidate disagrees with the proven bond score');
+    best = _orderFrontline(best);
+    final completed = <BondSolvedTeam>[];
+    for (final team in proposed) {
+      yield null;
+      var candidate = team;
+      if (equipment != null) {
+        yield* equipment.completeSteps(team, (value) => candidate = value);
       }
+      completed.add(_orderFrontline(candidate));
+    }
+    yield* bondSortSteps(completed, _compareCandidates);
+    if (completed.isNotEmpty && completed.first.totalBond > best.totalBond) best = completed.first;
+    final ranked = _retainCandidates(best, retained, completed, limit, maxNew);
+    if (equipment != null || ranked.first.totalBond > best.totalBond) best = ranked.first;
+    if (proven && best.totalBond != witness.totalBond) {
+      throw StateError('completed candidate disagrees with the proven bond score');
     }
     onComplete(best, ranked);
   }
@@ -1731,11 +1851,7 @@ class FormationBondSolver {
   Iterable<void> _prepareCeFirstSteps() sync* {
     _preparedCeFirst = null;
     if (_ownedCeClasses.any((ce) => !ce.placementInvariant)) return;
-    if (_svtClasses.any(
-      (svt) => svt.eventEffect.teamRates.any((v) => v != 0) || svt.eventEffect.teamValues.any((v) => v != 0),
-    )) {
-      return;
-    }
+    int? teamSourceId;
     final decks = formation.svts.take(option.maxServants.clamp(1, 6)).toList();
     final fixedServantIds = <int>{};
     final fixedCeIds = <int>{};
@@ -1871,17 +1987,15 @@ class FormationBondSolver {
           }
         }
       }
-      if (fixedServant) {
-        final reference = svtClasses.first.eventEffect;
-        if (svtClasses.any(
-          (svt) =>
-              !listEquals(reference.teamRates, svt.eventEffect.teamRates) ||
-              !listEquals(reference.teamValues, svt.eventEffect.teamValues),
-        )) {
-          return;
-        }
-        addSource(reference);
-      }
+      final reference = svtClasses.first.eventEffect;
+      final fixedTeam =
+          fixedServant &&
+          svtClasses.every(
+            (svt) =>
+                listEquals(reference.teamRates, svt.eventEffect.teamRates) &&
+                listEquals(reference.teamValues, svt.eventEffect.teamValues),
+          );
+      if (fixedTeam) addSource(reference);
       if (c1 != null) addSource(c1.byWearer[svtClasses.first.profile]);
       if (c3 != null) addSource(c3.byWearer[svtClasses.first.profile]);
       final bonus = option.svtBonus[p];
@@ -1907,7 +2021,16 @@ class FormationBondSolver {
         for (final entry in svt.limits.entries) {
           yield null;
           if (!fixedServant && fixedServantIds.contains(entry.key)) continue;
-          servants.add(_CeFirstServant(entry.key, entry.value, svt.cost, svt.profile, selfRate, selfValue));
+          final effect = svt.eventEffect;
+          final emits = !fixedTeam && (effect.teamRates.any((v) => v != 0) || effect.teamValues.any((v) => v != 0));
+          if (emits) {
+            // Multiple independent variable sources need the general search.
+            if (teamSourceId != null && teamSourceId != entry.key) return;
+            teamSourceId = entry.key;
+          }
+          servants.add(
+            _CeFirstServant(entry.key, entry.value, svt.cost, svt.profile, selfRate, selfValue, emits ? effect : null),
+          );
         }
       }
       final searchAscensions = fixedServant && option.searchFixedAscensions && servants.length > 1;
@@ -1978,6 +2101,7 @@ class FormationBondSolver {
       positions: positions,
       ownCes: ownCes,
       fixedCeIdentities: fixedCeIds,
+      teamSourceId: teamSourceId,
       preparedOwnSelections: probe?.items,
       streaming: streamingGrand || forceStreamingCeFirst || supportCombinations > materializedLimit,
     );
@@ -2035,7 +2159,6 @@ class FormationBondSolver {
         if (option.maxBond > 0 && svt.status.bond > option.maxBond) continue;
         if (option.bondNotFullOnly && svt.status.isReachBondLimit) continue;
       }
-      final effects = _eventEffects(svt);
       final campaign = _campaignRate(svt.id);
       final limits = _svtLimits(svt);
       final seen = <String>{};
@@ -2044,7 +2167,8 @@ class FormationBondSolver {
         final traits = _traits(svt, limit);
         if (!_matchesQuestRestrictions(traits)) continue;
         final cost = _svtCost(svt, limit);
-        final key = '$cost|${traits.join(',')}';
+        final effects = _eventEffects(svt, limit, traits);
+        final key = '$cost|${traits.join(',')}|${effects.isEmpty ? '' : limit}';
         if (!seen.add(key)) continue;
         _svtVariants.add(_SvtVariant(svt, limit, cost, traits, effects, campaign));
       }
@@ -2121,15 +2245,16 @@ class FormationBondSolver {
   }
 
   Iterable<void> _loadFixedEffectsSteps(List<PlayerSvtData> decks) sync* {
-    final seenSvtIds = <int>{};
     for (final variant in _svtVariants) {
       yield null;
-      if (seenSvtIds.add(variant.svt.id)) _allEffects.addAll(variant.eventEffects);
+      _allEffects.addAll(variant.eventEffects);
     }
     for (final deck in decks) {
       yield null;
       if (!deck.supportType.isSupport && deck.svt != null) {
-        _allEffects.addAll(_eventEffects(deck.svt!));
+        for (final limit in _fixedSvtLimits(deck)) {
+          _allEffects.addAll(_eventEffects(deck.svt!, limit, _traits(deck.svt!, limit)));
+        }
       }
       final grand = quest.isUseGrandBoard && deck.grandSvt && (deck.svt != null || deck.supportType.isSupport);
       for (final equip in [deck.equip1, if (grand) deck.equip3]) {
@@ -2485,13 +2610,18 @@ class FormationBondSolver {
   Servant _formServant(BondSolvedSlot target, Servant svt) =>
       target.fixedServant ? formation.svts[target.position].dispSvt ?? svt : svt;
 
-  List<int> _svtLimits(Servant svt) => _svtLimitCache.putIfAbsent(
-    svt.id,
-    () => List.unmodifiable(BondReleaseRules.ascensionLimits(svt, _releasedCostumes)),
-  );
+  List<int> _svtLimits(Servant svt) => _svtLimitCache.putIfAbsent(svt.id, () {
+    final forced = BondReleaseRules.questLimits(quest, svt);
+    return List.unmodifiable(forced.isEmpty ? BondReleaseRules.ascensionLimits(svt, _releasedCostumes) : forced);
+  });
 
   List<int> _fixedSvtLimits(PlayerSvtData deck) {
     final svt = deck.dispSvt!;
+    final forced = BondReleaseRules.questLimits(quest, svt);
+    if (forced.isNotEmpty) {
+      final current = BondReleaseRules.effectiveLimit(quest, svt, deck.limitCount);
+      return [current, if (option.searchFixedAscensions) ...forced.where((limit) => limit != current)];
+    }
     if (option.searchFixedAscensions) return _svtLimits(svt);
     return [?BondReleaseRules.playableLimit(svt, deck.limitCount)];
   }
@@ -2505,7 +2635,7 @@ class FormationBondSolver {
       if (!_matchesQuestRestrictions(traits)) continue;
       final profile = _profileOf(traits);
       final cost = _svtCost(svt, limit);
-      final effect = _contribution(_eventEffects(svt), traits);
+      final effect = _contribution(_eventEffects(svt, limit, traits), traits);
       if (!seen.add('$cost|$profile|${effect.signature}')) continue;
       classes.add(_SvtClass(cost, profile, _campaignRate(svt.id), effect, {svt.id: limit}));
     }
@@ -2606,13 +2736,28 @@ class FormationBondSolver {
 
   int _campaignRate(int svtId) => option.campaignBonusesFor(svtId).fold(0, (total, bonus) => total + bonus.rate);
 
-  List<NiceSkill> _activeEventSkills(Servant svt) =>
-      option.enableEvent ? svt.resolveBondEventSkills(quest, logicEventId: _eventId) : const [];
+  List<NiceSkill> _activeEventSkills(Servant svt, int limit, List<int> traits) => option.enableEvent
+      ? svt.resolveBondEventSkills(
+          quest,
+          logicEventId: _eventId,
+          traits: traits,
+          limit: limit,
+          timestamp: option.fixedDate,
+        )
+      : const [];
 
-  List<CeBondEffect> _eventEffects(Servant svt) => _eventCache.putIfAbsent(
-    svt.id,
-    () => [for (final skill in _activeEventSkills(svt)) ..._eventSkillEffects(skill)],
-  );
+  List<CeBondEffect> _eventEffects(Servant svt, int limit, List<int> traits) {
+    if (!option.enableEvent) return const [];
+    return _eventCache.putIfAbsent(
+      (svt.id, limit),
+      () => CeBondEffect.extractSkills(
+        _activeEventSkills(svt, limit, traits),
+        quest,
+        support: false,
+        logicEventId: _eventId,
+      ),
+    );
+  }
 
   _CeVariant _ceVariant(CraftEssence ce, bool lb) {
     return _ceCache.putIfAbsent('${ce.id}|$lb', () {
@@ -2625,36 +2770,8 @@ class FormationBondSolver {
     });
   }
 
-  List<CeBondEffect> _eventSkillEffects(NiceSkill skill) {
-    final effects = <CeBondEffect>[];
-    for (final func in skill.functions) {
-      // Activity passives contribute only to their owner in the solver.
-      if (func.funcType != FuncType.servantFriendshipUp || func.funcTargetType != FuncTargetType.self) continue;
-      if (func.funcquestTvals.isNotEmpty &&
-          !Individuality.checkSignedIndivPartialMatch(self: _questTraits, signedTarget: func.funcquestTvals)) {
-        continue;
-      }
-      final vals = func.svals.firstOrNull;
-      if (vals == null) continue;
-      if (vals.EventId != null && vals.EventId != 0 && vals.EventId != _eventId) continue;
-      final rate = vals.RateCount ?? 0;
-      final value = vals.AddCount ?? 0;
-      if (rate == 0 && value == 0) continue;
-      final targetOrAll = func.getOverwriteTvalsList();
-      effects.add(
-        CeBondEffect(
-          scope: BondEffectScope.self,
-          rate: rate,
-          value: value,
-          wearerActIndiv: skill.actIndividuality,
-          wearerRequiredIndiv: vals.Individuality ?? 0,
-          targetOrAll: targetOrAll,
-          targetPartial: targetOrAll.isEmpty ? func.functvals : const [],
-        ),
-      );
-    }
-    return effects;
-  }
+  List<CeBondEffect> _eventSkillEffects(NiceSkill skill) =>
+      CeBondEffect.extractSkills([skill], quest, support: false, logicEventId: _eventId);
 
   _Contribution _contribution(List<CeBondEffect> effects, List<int> wearerTraits) {
     var selfRate = 0, selfValue = 0;

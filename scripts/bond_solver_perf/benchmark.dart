@@ -13,8 +13,158 @@ import 'package:chaldea/models/models.dart';
 import '../../test/test_init.dart';
 
 void main() {
+  setUpAll(initiateForTest);
+  // Opt in with freshly fetched Nice JP quest responses named <questId>.json.
+  const questDir = String.fromEnvironment('BOND_QUEST_DIR');
+  if (questDir.isNotEmpty) {
+    test('six-slot passive sources and Grand layouts', () async {
+      const repeats = int.fromEnvironment('BOND_BENCH_REPEATS', defaultValue: 5);
+      const warmups = int.fromEnvironment('BOND_BENCH_WARMUPS', defaultValue: 2);
+      const candidates = int.fromEnvironment('BOND_BENCH_CANDIDATES', defaultValue: 1);
+      QuestPhase phase(int id) => QuestPhase.fromJson(jsonDecode(File('$questDir/$id.json').readAsStringSync()));
+      final grand = db.gameData.servantsById[100100]!;
+      final saved = (grand.status.favorite, grand.status.grandSvt);
+      addTearDown(() {
+        grand.status
+          ..favorite = saved.$1
+          ..grandSvt = saved.$2;
+      });
+      grand.status
+        ..favorite = true
+        ..grandSvt = true;
+      for (final (name, quest) in [
+        ('none', phase(3000305)),
+        ('fixed', phase(3000800)),
+        ('free', phase(3000800)),
+        ('event', QuestPhase(warId: 9193, bond: 1000, closedAt: 2147483647)),
+        ('grand', phase(4000801)),
+        ('grandLast', phase(4000848)),
+      ]) {
+        final option = FormationBondOption(
+          maxServants: 6,
+          maxCost: 113,
+          maxGrandServants: 1,
+          enableEvent: true,
+          favoriteSvtOnly: false,
+          favoriteSvtEquipOnly: false,
+          excludedCes: db.gameData.craftEssencesById.keys.toSet().difference({9401970, 9403520, 9403990, 9400970}),
+        );
+        final formation = BattleTeamSetup();
+        formation.svts[2].supportType = SupportSvtType.friend;
+        if (name == 'fixed') formation.svts[0] = PlayerSvtData.svt(db.gameData.servantsById[800100]!);
+        void verify(BondSolverResult result) {
+          expect(result.isCeFirst, isTrue);
+          expect(result.provenOptimal, isTrue);
+          for (final team in [result.best!, ...result.ties, ...result.candidates]) {
+            final applied = team.applyTo(formation, option);
+            final manual = option.calcResults(quest, applied);
+            expect(team.slots.map((s) => s.bond), manual.map((r) => r.totalBond));
+            expect(team.totalCost, option.effectiveCost(quest, applied));
+            expect(team.totalCost, lessThanOrEqualTo(113));
+          }
+        }
+
+        int? best;
+        for (var repeat = -warmups; repeat < repeats; repeat++) {
+          final timer = Stopwatch()..start();
+          final result = FormationBondSolver.solve(
+            option: option,
+            quest: quest,
+            formation: formation,
+            maxTies: 1,
+            maxCandidates: candidates,
+          );
+          timer.stop();
+          verify(result);
+          expect(result.best!.totalBond, best ??= result.best!.totalBond);
+          if (repeat >= 0) {
+            print(
+              'PASSIVE ${jsonEncode({'case': name, 'repeat': repeat, 'microseconds': timer.elapsedMicroseconds, 'nodes': result.visitedNodes, 'score': best, 'cost': result.best!.totalCost, 'candidates': result.candidates.length, 'mash': result.best!.slots.any((s) => s.servantId == 800100)})}',
+            );
+          }
+        }
+        if (name == 'grand') {
+          final timer = Stopwatch()..start();
+          int? feasible, proof;
+          late BondSolverResult last;
+          await for (final result in FormationBondSolver.solveProgressively(
+            option: option,
+            quest: quest,
+            formation: formation,
+            maxCandidates: candidates,
+            useWorkerIsolate: true,
+          )) {
+            if (result.best != null) feasible ??= timer.elapsedMilliseconds;
+            if (result.provenOptimal) {
+              proof ??= timer.elapsedMilliseconds;
+              expect(result.best!.totalBond, best);
+            }
+            last = result;
+          }
+          timer.stop();
+          verify(last);
+          print(
+            'PROGRESS ${jsonEncode({'firstMs': feasible, 'proofMs': proof, 'doneMs': timer.elapsedMilliseconds, 'scores': last.candidates.map((t) => t.totalBond).toSet().toList()})}',
+          );
+        }
+      }
+    }, timeout: const Timeout(Duration(minutes: 10)));
+
+    test('server quest phase overrides survive parsing and scoring', () {
+      QuestPhase read(int id) {
+        final raw = jsonDecode(File('$questDir/$id.json').readAsStringSync());
+        final quest = QuestPhase.fromJson(raw);
+        expect(quest.id, id);
+        final roundTrip = QuestPhase.fromJson(jsonDecode(jsonEncode(quest)));
+        expect(roundTrip.overwriteStages(800100), quest.overwriteStages(800100));
+        expect(roundTrip.phaseIndividuality, quest.phaseIndividuality);
+        return quest;
+      }
+
+      final mash = db.gameData.servantsById[800100]!;
+      final formation = BattleTeamSetup()
+        ..svts[0] = PlayerSvtData.svt(mash)
+        ..svts[1] = PlayerSvtData.svt(db.gameData.servantsById[100100]!);
+      final option = FormationBondOption(
+        maxServants: 2,
+        maxCost: 99,
+        frontlineBonus: false,
+        searchFixedAscensions: false,
+        excludedCes: db.gameData.craftEssencesById.keys.toSet(),
+      );
+      for (var id = 4000801; id <= 4000848; id++) {
+        final quest = read(id);
+        expect(quest.overwriteStages(mash.id), [17]);
+        expect(quest.questIndividuality, contains(94000081));
+        expect(BondGrandRules.forQuest(quest)?.maxOwned, 6);
+        final expected = (quest.bond * 1.2).floor();
+        expect(option.calcResults(quest, formation)[1].totalBond, expected);
+        for (final fast in [false, true]) {
+          final result = FormationBondSolver.solve(
+            quest: quest,
+            option: option,
+            formation: formation,
+            useCeFirst: fast,
+          );
+          expect(result.best!.slots.first.limitCount, 800190);
+          expect(result.best!.totalCost, 32);
+          expect(result.best!.slots.map((slot) => slot.bond), [expected, expected]);
+        }
+      }
+      expect(read(94063808).overwriteStages(mash.id), [13, 12]);
+      expect(read(4000527).overwriteStages(mash.id), [19]);
+      for (final (id, stage, rate) in [(3000800, 0, 200), (3000125, 12, 200), (3000305, 12, 0)]) {
+        final quest = read(id);
+        expect(quest.overwriteStages(mash.id), [if (stage != 0) stage]);
+        expect(option.calcResults(quest, formation)[1].eventAddRate, rate);
+      }
+      final servant = db.gameData.servantsById[601200]!;
+      final player = PlayerSvtData.svt(servant)..extraPassives = servant.extraPassive;
+      expect(player.activeExtraPassives(read(94154401)).map((s) => s.id), contains(940445));
+    });
+  }
+
   test('current solver whole-request benchmark', () async {
-    await initiateForTest();
     const repeats = int.fromEnvironment('BOND_BENCH_REPEATS', defaultValue: 5);
     const warmups = int.fromEnvironment('BOND_BENCH_WARMUPS', defaultValue: 2);
     const candidates = int.fromEnvironment('BOND_BENCH_CANDIDATES', defaultValue: 1);

@@ -44,6 +44,657 @@ void main() {
       if (ce.collectionNo > lastBenchmarkCeCollectionNo) ce.id,
   };
 
+  test('Mash grants one team bonus independently of a forced form', () {
+    final formation = BattleTeamSetup();
+    formation.svts[0] = PlayerSvtData.svt(db.gameData.servantsById[800100]!);
+    formation.svts[1] = PlayerSvtData.svt(db.gameData.servantsById[100100]!);
+    final option = FormationBondOption(
+      maxServants: 2,
+      maxCost: 99,
+      frontlineBonus: false,
+      searchFixedAscensions: false,
+      excludedCes: excludeOtherCes({}),
+    );
+    final quest = QuestPhase(
+      id: 3000800,
+      phase: 1,
+      openedAt: 1623411000,
+      closedAt: 1893423600,
+      bond: 1000,
+      phaseIndividuality: [94000081],
+    );
+    BondSolvedTeam solve(bool fast) =>
+        FormationBondSolver.solve(quest: quest, option: option, formation: formation, useCeFirst: fast).best!;
+    for (final enabled in [true, false]) {
+      option.enableEvent = enabled;
+      final expected = enabled ? 1200 : 1000;
+      expect(option.availableBondSkillIds(quest, null).where({962095, 962096, 962097, 970871}.contains), [970871]);
+      expect(option.calcResults(quest, formation).take(2).map((r) => r.totalBond), [expected, expected]);
+      for (final fast in [false, true]) {
+        final team = solve(fast);
+        expect(team.slots.map((s) => s.bond), [expected, expected]);
+        final details = FormationBondSolver.recipientDetails(
+          team: team,
+          target: team.slots.last,
+          option: option,
+          quest: quest,
+          formation: formation,
+        )!;
+        expect(details.eventSkills.map((e) => e.skill.id), [if (enabled) 970871]);
+      }
+    }
+    option.enableEvent = true;
+    quest.extraDetail = QuestPhaseExtraDetail.fromJson({
+      'overwriteSvtLimitCounts': [
+        {'svtId': 800100, 'limitCount': 17, 'iconId': 101},
+      ],
+    });
+    quest.phaseIndividuality = [94000180];
+    expect(option.availableBondSkillIds(quest, null), isNot(contains(970871)));
+    expect(solve(true).totalCost, formation.totalCost + 16);
+    expect(solve(true).totalBond, 2000);
+    quest.phaseIndividuality = [94000081, 94000180];
+    option.svtBonus.first
+      ..isBond15 = true
+      ..isBondReachLimit = true;
+    expect(solve(true).slots.map((s) => s.bond), [0, 1450]);
+    formation.svts.first.supportType = SupportSvtType.friend;
+    expect(option.calcResults(quest, formation)[1].totalBond, 1000);
+    expect(solve(true).totalBond, 1000);
+  });
+
+  test('quest stage order, current costume and temporary forms stay local to the quest', () {
+    final mash = db.gameData.servantsById[800100]!;
+    final quest = QuestPhase(id: 94063808, phase: 1, bond: 1000);
+    void stages(List<int> values) {
+      quest.extraDetail = QuestPhaseExtraDetail.fromJson({
+        'overwriteSvtLimitCounts': [
+          {'svtId': 100100, 'limitCount': 2},
+          for (final stage in values) {'svtId': mash.id, 'limitCount': stage},
+        ],
+      });
+    }
+
+    stages([13, 12, 13]);
+    expect(quest.overwriteStages(mash.id), [13, 12]);
+    expect(BondReleaseRules.effectiveLimit(quest, mash, 4), 800150);
+    expect(BondReleaseRules.effectiveLimit(quest, mash, 800140), 800140);
+    stages([2, 3]);
+    expect(BondReleaseRules.questLimits(quest, mash), [2, 4]);
+    expect(BondReleaseRules.effectiveLimit(quest, mash, 1), 2);
+    expect(BondReleaseRules.effectiveLimit(quest, mash, 3), 4);
+    final boudica = db.gameData.servantsById[205300]!;
+    void forceStage(int svtId, int stage) => quest.extraDetail = QuestPhaseExtraDetail.fromJson({
+      'overwriteSvtLimitCounts': [
+        {'svtId': svtId, 'limitCount': stage},
+      ],
+    });
+    for (final (forced, limit) in [(2, 2), (3, 4)]) {
+      forceStage(boudica.id, forced);
+      for (final stored in [0, 1, 2, 3, 4]) {
+        expect(BondReleaseRules.effectiveLimit(quest, boudica, stored), limit);
+      }
+      forceStage(mash.id, forced);
+      expect(BondReleaseRules.effectiveLimit(quest, mash, 4), limit);
+    }
+    final formation = BattleTeamSetup()..svts[0] = PlayerSvtData.svt(mash);
+    final option = FormationBondOption(maxServants: 1, maxCost: 99, excludedCes: excludeOtherCes({}));
+    for (final (stage, id) in [(17, 800190), (18, 800151), (19, 800200)]) {
+      stages([stage]);
+      for (final search in [false, true]) {
+        option.searchFixedAscensions = search;
+        for (final fast in [false, true]) {
+          final result = FormationBondSolver.solve(
+            option: option,
+            quest: quest,
+            formation: formation,
+            useCeFirst: fast,
+          );
+          expect(result.best!.slots.single.limitCount, id);
+          expect(result.best!.totalCost, option.effectiveCost(quest, formation));
+          expect(formation.svts.first.limitCount, 4);
+        }
+      }
+    }
+  });
+
+  test('a quest-forced story form stays in previews and exports restore the daily form', () {
+    final mash = db.gameData.servantsById[800100]!;
+    expect(BondReleaseRules.playableLimit(mash, 800200), isNull);
+    expect(BondReleaseRules.playableLimit(mash, 800190), 800190);
+    expect(BondReleaseRules.exportLimit(mash, 800200, 800151), 4);
+    expect(BondReleaseRules.exportLimit(mash, 800151, 800190), 800190);
+    expect(BondReleaseRules.exportLimit(mash, 800190, 2), 800190);
+    final quest = QuestPhase(
+      id: 4000527,
+      phase: 1,
+      bond: 1000,
+      extraDetail: QuestPhaseExtraDetail.fromJson({
+        'overwriteSvtLimitCounts': [
+          {'svtId': 800100, 'limitCount': 19},
+        ],
+      }),
+    );
+    final formation = BattleTeamSetup()..svts[0] = (PlayerSvtData.svt(mash)..limitCount = 2);
+    final option = FormationBondOption(maxServants: 1, maxCost: 99, excludedCes: excludeOtherCes({}));
+    BondSolvedSlot storySlot() => BondSolvedSlot(
+      position: 0,
+      servantId: 800100,
+      limitCount: 800200,
+      equip1: null,
+      equip3: null,
+      isSupport: false,
+      fixedServant: false,
+      bond: 1000,
+      cost: 0,
+      servantCandidates: const [800200],
+      equip1Candidates: const [],
+      equip3Candidates: const [],
+      servantVariants: const {800100: 800200},
+    );
+    for (final fast in [false, true]) {
+      final result = FormationBondSolver.solve(option: option, quest: quest, formation: formation, useCeFirst: fast);
+      final team = result.best!;
+      expect(team.slots.single.limitCount, 800200);
+      int exported(BondSolvedSlot slot, BattleTeamSetup source) => BondSolvedTeam(team.totalBond, team.totalCost, [
+        slot,
+      ]).applyTo(source, option, forExport: true).svts[0].limitCount;
+      expect(exported(team.slots.single, formation), 2);
+      expect(exported(storySlot(), formation), 2);
+      expect(exported(storySlot(), BattleTeamSetup()), 4);
+    }
+    expect(formation.toFormationData().svts[0]!.limitCount, 2);
+    expect(BondReleaseRules.effectiveLimit(QuestPhase(bond: 1000), mash, 2), 2);
+  });
+
+  test('optional team source is exact across COST, streaming, candidates and workers', () async {
+    final formation = BattleTeamSetup();
+    final quest = QuestPhase(
+      id: 4000801,
+      phase: 1,
+      openedAt: 1623411000,
+      closedAt: 1893423600,
+      bond: 1000,
+      phaseIndividuality: [94000081],
+      extraDetail: QuestPhaseExtraDetail.fromJson({
+        'overwriteSvtLimitCounts': [
+          {'svtId': 800100, 'limitCount': 17, 'iconId': 101},
+        ],
+      }),
+    );
+    final option = FormationBondOption(
+      maxServants: 2,
+      favoriteSvtOnly: false,
+      frontlineBonus: false,
+      excludedSvts: db.gameData.servantsById.keys.toSet().difference({800100, 100100, 200100}),
+      excludedCes: excludeOtherCes({}),
+    );
+    BondSolverResult solve(bool fast, bool stream, [int? budget]) => FormationBondSolver.solve(
+      option: option,
+      quest: quest,
+      formation: formation,
+      useCeFirst: fast,
+      useStreamingCeFirst: stream,
+      maxNodes: budget,
+      maxCandidates: 10,
+    );
+    for (final cost in [15, 16, 27, 28, 31, 32]) {
+      option.maxCost = cost;
+      final reference = solve(false, false);
+      for (final stream in [false, true]) {
+        final result = solve(true, stream);
+        expect(result.isCeFirst, isTrue);
+        expect(result.provenOptimal, isTrue);
+        expect(result.best!.totalBond, reference.best!.totalBond);
+        expect(
+          result.best!.totalBond,
+          cost < 16
+              ? 1000
+              : cost < 28
+              ? 1200
+              : 2400,
+        );
+        for (final team in [result.best!, ...result.candidates, ...result.ties]) {
+          final applied = team.applyTo(formation, option);
+          expect(team.totalCost, lessThanOrEqualTo(cost));
+          expect(team.slots.map((s) => s.bond), option.calcResults(quest, applied).take(2).map((r) => r.totalBond));
+          for (final slot in team.slots) {
+            expect(slot.servantVariants.containsKey(800100), slot.servantId == 800100);
+          }
+        }
+      }
+    }
+    final asyncResult = await FormationBondSolver.solveAsync(option: option, quest: quest, formation: formation);
+    expect(asyncResult.best!.totalBond, 2400);
+    for (final stream in [true, false]) {
+      final limited = solve(true, stream, 1);
+      expect(limited.visitedNodes, lessThanOrEqualTo(1));
+      expect(limited.provenOptimal, isFalse);
+    }
+    for (final worker in [false, true]) {
+      final updates = await FormationBondSolver.solveProgressively(
+        option: option,
+        quest: quest,
+        formation: formation,
+        useWorkerIsolate: worker,
+        useStreamingCeFirst: true,
+      ).toList();
+      expect(updates.last.provenOptimal, isTrue);
+      expect(updates.last.best!.totalBond, 2400);
+      expect(updates.where((e) => e.provenOptimal).every((e) => e.best?.totalBond == 2400), isTrue);
+    }
+  });
+
+  test('frontline order maximizes each concrete party including replacement candidates', () async {
+    final quest = _CountingLogicalEventQuest(80604); // +50%, +30%, three +20% and two ordinary servants.
+    final formation = BattleTeamSetup()..svts[5].supportType = SupportSvtType.friend;
+    final option = FormationBondOption(
+      frontlineBonus: true,
+      favoriteSvtOnly: false,
+      maxCost: 99,
+      excludedSvts: db.gameData.servantsById.keys.toSet().difference({
+        106600,
+        2501000,
+        100800,
+        101300,
+        102200,
+        100100,
+        100200,
+      }),
+      excludedCes: excludeOtherCes({}),
+    );
+    void check(BondSolverResult result, {int maximum = 7200}) {
+      expect(result.best!.totalBond, maximum);
+      expect(result.candidates.first.totalBond, maximum);
+      var checked = 0;
+      for (final team in result.candidates) {
+        final party = team.previewTeam.applyTo(formation, option);
+        int score() => option.calcResults(quest, party).fold<int>(0, (sum, r) => sum + r.totalBond);
+        expect(score(), team.totalBond);
+        expect(team.slots.map((s) => s.bond), option.calcResults(quest, party).map((r) => r.totalBond));
+        expect(team.slots.last.isSupport, isTrue);
+        expect(team.totalCost, party.totalCost);
+        final fixed = formation.svts.first.equip1.ce;
+        if (fixed != null) {
+          expect(team.slots.first.fixedEquip1, isTrue);
+          expect(party.svts.first.equip1.ce?.id, fixed.id);
+        }
+        for (int front = 0; front < 3; front++) {
+          for (int back = 3; back < 5; back++) {
+            final slots = party.svts;
+            final a = slots[front], b = slots[back];
+            if (b.svt == null && team.slots[front].fixedEquip1) continue;
+            slots[front] = b.copy()..equip1 = a.equip1;
+            slots[back] = a.copy()..equip1 = b.equip1;
+            final swapped = score();
+            slots[front] = a;
+            slots[back] = b;
+            expect(
+              swapped,
+              lessThanOrEqualTo(team.totalBond),
+              reason: 'candidate $checked ${team.slots.map((s) => (s.servantId, s.bond))}',
+            );
+          }
+        }
+        checked++;
+      }
+      expect(checked, greaterThan(1));
+    }
+
+    for (final (fast, stream) in [(true, false), (true, true), (false, false)]) {
+      check(
+        FormationBondSolver.solve(
+          option: option,
+          quest: quest,
+          formation: formation,
+          useCeFirst: fast,
+          useStreamingCeFirst: stream,
+        ),
+      );
+    }
+    check(await FormationBondSolver.solveProgressively(option: option, quest: quest, formation: formation).last);
+
+    // Five portrait bonuses plus a flat 500 tied to the first slot.
+    formation.svts.first.equip1 = SvtEquipData(ce: db.gameData.craftEssencesById[kHeroicSpiritPortraitDariusCeId]!);
+    option.svtBonus.first.addValue = 500;
+    check(FormationBondSolver.solve(option: option, quest: quest, formation: formation), maximum: 7950);
+  });
+
+  test('a free team source stays exact under any node budget and after cancellation', () async {
+    final quest = QuestPhase(
+      id: 4000801,
+      phase: 1,
+      openedAt: 1623411000,
+      closedAt: 1893423600,
+      bond: 1000,
+      phaseIndividuality: [94000081],
+      extraDetail: QuestPhaseExtraDetail.fromJson({
+        'overwriteSvtLimitCounts': [
+          {'svtId': 800100, 'limitCount': 17, 'iconId': 101},
+        ],
+      }),
+    );
+    final formation = BattleTeamSetup();
+    final option = FormationBondOption(
+      maxServants: 2,
+      favoriteSvtOnly: false,
+      frontlineBonus: false,
+      excludedSvts: db.gameData.servantsById.keys.toSet().difference({800100, 100100, 200100}),
+      excludedCes: excludeOtherCes({}),
+    );
+    // The later branch without Mash wins 3000 to 2900.
+    for (final id in [100100, 200100]) {
+      final servant = db.gameData.servantsById[id]!;
+      final original = servant.extraPassive;
+      addTearDown(() => servant.extraPassive = original);
+      servant.extraPassive = [
+        NiceSkill(
+          id: 9900000 + id,
+          extraPassive: [ExtraPassive(num: 16, priority: 1, startedAt: 0, endedAt: 1893423600)],
+          functions: [
+            NiceFunction(
+              funcId: 9900000 + id,
+              funcType: FuncType.servantFriendshipUp,
+              funcTargetType: FuncTargetType.self,
+              svals: [
+                DataVals({'RateCount': 500}),
+              ],
+            ),
+          ],
+        ),
+      ];
+    }
+    void check(BondSolverResult result) {
+      final team = result.best!;
+      expect(team.totalCost, lessThanOrEqualTo(option.maxCost ?? 99));
+      expect(
+        team.slots.map((s) => s.bond),
+        option.calcResults(quest, team.applyTo(formation, option)).take(2).map((r) => r.totalBond),
+      );
+      if (result.provenOptimal) expect(team.totalBond, 3000);
+    }
+
+    final reference = FormationBondSolver.solve(option: option, quest: quest, formation: formation, useCeFirst: false);
+    expect(reference.best!.totalBond, 3000);
+    for (final streaming in [false, true]) {
+      for (final budget in [1, 2, 8]) {
+        final result = FormationBondSolver.solve(
+          option: option,
+          quest: quest,
+          formation: formation,
+          useStreamingCeFirst: streaming,
+          maxNodes: budget,
+          maxCandidates: 5,
+        );
+        expect(result.visitedNodes, lessThanOrEqualTo(budget));
+        expect(result.isCeFirst, isTrue);
+        expect(result.provenOptimal, budget >= 2);
+        expect(result.best!.totalBond, budget == 1 ? 2900 : 3000);
+        check(result);
+      }
+    }
+    for (final worker in [false, true]) {
+      final updates = <BondSolverResult>[];
+      final cancelled = Completer<void>();
+      late StreamSubscription<BondSolverResult> subscription;
+      subscription =
+          FormationBondSolver.solveProgressively(
+            option: option,
+            quest: quest,
+            formation: formation,
+            useWorkerIsolate: worker,
+            useStreamingCeFirst: true,
+          ).listen((result) {
+            if (result.best == null) return;
+            updates.add(result);
+            if (updates.length == 1) unawaited(subscription.cancel().then((_) => cancelled.complete()));
+          });
+      await cancelled.future.timeout(const Duration(seconds: 10));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(updates.single.provenOptimal, isFalse);
+      expect(updates.single.best!.totalBond, 2900);
+      check(updates.single);
+    }
+  });
+
+  test('switching quests re-resolves forced forms, traits and the team source', () {
+    final mash = db.gameData.servantsById[800100]!;
+    QuestPhase quest({List<int>? traits, int? stage, int id = 3000800}) => QuestPhase(
+      id: id,
+      phase: 1,
+      openedAt: 1623411000,
+      closedAt: 1893423600,
+      bond: 1000,
+      phaseIndividuality: traits,
+      extraDetail: stage == null
+          ? null
+          : QuestPhaseExtraDetail.fromJson({
+              'overwriteSvtLimitCounts': [
+                {'svtId': 800100, 'limitCount': stage},
+              ],
+            }),
+    );
+    final forced = quest(traits: [94000081], stage: 17, id: 4000801);
+    final noForm = quest(traits: [94000081]);
+    final noBonus = quest(stage: 12, id: 3000305);
+    final formation = BattleTeamSetup();
+    final option = FormationBondOption(
+      maxServants: 2,
+      maxCost: 99,
+      favoriteSvtOnly: false,
+      frontlineBonus: false,
+      excludedSvts: db.gameData.servantsById.keys.toSet().difference({800100, 100100, 200100}),
+      excludedCes: excludeOtherCes({}),
+    );
+    final initialCostByCeFirst = <bool, int>{};
+    for (final (index, phase) in [forced, noBonus, noForm, forced].indexed) {
+      for (final fast in [false, true]) {
+        final team = FormationBondSolver.solve(
+          option: option,
+          quest: phase,
+          formation: formation,
+          useCeFirst: fast,
+        ).best!;
+        expect(team.totalBond, phase == noBonus ? 2000 : 2400);
+        for (final slot in team.slots.where((s) => s.servantId == 800100)) {
+          if (phase == noForm) {
+            expect(BondReleaseRules.playableLimit(mash, slot.limitCount!), isNotNull);
+          } else {
+            expect(slot.limitCount, BondReleaseRules.effectiveLimit(phase, mash, 4));
+          }
+        }
+        expect(
+          team.slots.map((s) => s.bond),
+          option.calcResults(phase, team.applyTo(formation, option)).take(2).map((r) => r.totalBond),
+        );
+        if (index == 0) initialCostByCeFirst[fast] = team.totalCost;
+        if (index == 3) expect(team.totalCost, initialCostByCeFirst[fast]);
+      }
+    }
+    expect(BondReleaseRules.effectiveLimit(forced, mash, 4), 800190);
+    expect(BondReleaseRules.effectiveLimit(noForm, mash, 4), 4);
+  });
+
+  test('forms of one servant with different team contributions stay exact on every path', () {
+    final mash = db.gameData.servantsById[800100]!;
+    final costume = BondReleaseRules.traits(mash, 800190, 0, BondReleaseReference.jp);
+    final story = BondReleaseRules.traits(mash, 800151, 0, BondReleaseReference.jp);
+    final costumeOnly = costume.toSet().difference(story.toSet()).toList()..sort();
+    expect(costumeOnly, isNotEmpty);
+    NiceSkill bonus(int rate) => NiceSkill(
+      id: 9999100 + rate,
+      extraPassive: [ExtraPassive(num: 98, priority: rate, startedAt: 0, endedAt: 1893423600)],
+      functions: [
+        NiceFunction(
+          funcId: 9999100 + rate,
+          funcType: FuncType.servantFriendshipUp,
+          funcTargetType: FuncTargetType.ptFull,
+          svals: [
+            DataVals({'RateCount': rate}),
+          ],
+        ),
+      ],
+    );
+    final original = mash.extraPassive;
+    addTearDown(() => mash.extraPassive = original);
+    NiceSkill conditional() => NiceSkill(
+      id: 9999101,
+      extraPassive: [
+        ExtraPassive(
+          num: 98,
+          priority: 300,
+          startedAt: 0,
+          endedAt: 1893423600,
+          script: SvtPassiveSkillScript.fromJson({'condIndividuality': costumeOnly}),
+        ),
+      ],
+      functions: [
+        NiceFunction(
+          funcId: 9999130,
+          funcType: FuncType.servantFriendshipUp,
+          funcTargetType: FuncTargetType.ptFull,
+          svals: [
+            DataVals({'RateCount': 300}),
+          ],
+        ),
+      ],
+    );
+    mash.extraPassive = [...original, bonus(100), conditional()];
+    final quest = QuestPhase(
+      id: 4000801,
+      phase: 1,
+      openedAt: 1623411000,
+      closedAt: 1893423600,
+      bond: 1000,
+      phaseIndividuality: [94000081],
+      extraDetail: QuestPhaseExtraDetail.fromJson({
+        'overwriteSvtLimitCounts': [
+          {'svtId': 800100, 'limitCount': 17},
+          {'svtId': 800100, 'limitCount': 18},
+        ],
+      }),
+    );
+    expect(BondReleaseRules.questLimits(quest, mash), [800190, 800151]);
+    final option = FormationBondOption(
+      maxServants: 2,
+      maxCost: 99,
+      favoriteSvtOnly: false,
+      frontlineBonus: false,
+      excludedSvts: db.gameData.servantsById.keys.toSet().difference({800100, 100100, 200100}),
+      excludedCes: excludeOtherCes({}),
+    );
+    for (final search in [false, true]) {
+      option.searchFixedAscensions = search;
+      for (final fixed in [false, true]) {
+        final formation = BattleTeamSetup();
+        if (fixed) formation.svts[0] = PlayerSvtData.svt(mash)..limitCount = 800151;
+        for (final (fast, stream) in [(false, false), (true, false), (true, true)]) {
+          final team = FormationBondSolver.solve(
+            option: option,
+            quest: quest,
+            formation: formation,
+            useCeFirst: fast,
+            useStreamingCeFirst: stream,
+          ).best!;
+          final slots = team.slots.where((s) => s.servantId == 800100).toList();
+          // Mash grants 20% plus 30% in costume 17 or 10% in costume 18.
+          final expected = search || !fixed ? 1500 : 1300;
+          expect(team.slots.map((s) => s.bond), everyElement(expected));
+          if (expected == 1500) expect(slots.single.limitCount, 800190);
+          expect(
+            team.slots.map((s) => s.bond),
+            option.calcResults(quest, team.applyTo(formation, option)).take(2).map((r) => r.totalBond),
+          );
+        }
+      }
+    }
+  });
+
+  test('a mandatory team source survives top-F even with a lower personal score', () {
+    final quest = QuestPhase(
+      bond: 1000,
+      phaseIndividuality: [94000081],
+      closedAt: 1893423600,
+      extraDetail: QuestPhaseExtraDetail.fromJson({
+        'overwriteSvtLimitCounts': [
+          {'svtId': 800100, 'limitCount': 17},
+        ],
+      }),
+    );
+    final formation = BattleTeamSetup();
+    final option = FormationBondOption(
+      maxServants: 2,
+      maxCost: 32,
+      frontlineBonus: false,
+      favoriteSvtOnly: false,
+      excludedSvts: db.gameData.servantsById.keys.toSet().difference({800100, 100100, 100600, 100900}),
+      excludedCes: excludeOtherCes({}),
+    );
+    final mash = db.gameData.servantsById[800100]!;
+    final original = mash.extraPassive;
+    addTearDown(() => mash.extraPassive = original);
+    for (final penalty in [100, 400, 500]) {
+      mash.extraPassive = [
+        ...original,
+        NiceSkill(
+          id: 9999999,
+          extraPassive: [ExtraPassive(num: 99, priority: 1, startedAt: 0, endedAt: 1893423600)],
+          functions: [
+            NiceFunction(
+              funcId: 9999999,
+              funcType: FuncType.servantFriendshipUp,
+              funcTargetType: FuncTargetType.self,
+              svals: [
+                DataVals({'RateCount': -penalty}),
+              ],
+            ),
+          ],
+        ),
+      ];
+      for (final (fast, stream) in [(false, false), (true, false), (true, true)]) {
+        final result = FormationBondSolver.solve(
+          option: option,
+          quest: quest,
+          formation: formation,
+          useCeFirst: fast,
+          useStreamingCeFirst: stream,
+        );
+        expect(result.isCeFirst, fast);
+        expect(result.best!.totalBond, penalty == 100 ? 2300 : 2000);
+        for (final team in [result.best!, ...result.ties, ...result.candidates]) {
+          final manual = option.calcResults(quest, team.applyTo(formation, option));
+          expect(team.slots.map((s) => s.bond), manual.take(2).map((r) => r.totalBond));
+        }
+      }
+    }
+  });
+
+  test('event 80558 grants 5 percent to the party and two free sources use general search', () {
+    final quest = _CountingLogicalEventQuest(80558);
+    final formation = BattleTeamSetup();
+    final option = FormationBondOption(
+      maxServants: 2,
+      maxCost: 60,
+      frontlineBonus: false,
+      favoriteSvtOnly: false,
+      excludedSvts: db.gameData.servantsById.keys.toSet().difference({800100, 100100}),
+      excludedCes: excludeOtherCes({}),
+    );
+    BondSolverResult solve() => FormationBondSolver.solve(option: option, quest: quest, formation: formation);
+    final result = solve();
+    expect(result.isCeFirst, isTrue);
+    expect(result.best!.totalBond, 2100);
+    final other = db.gameData.servantsById[100100]!;
+    final previous = other.extraPassive;
+    addTearDown(() => other.extraPassive = previous);
+    other.extraPassive = db.gameData.servantsById[800100]!.extraPassive;
+    final multiple = solve();
+    expect(multiple.isCeFirst, isFalse);
+    expect(multiple.best!.totalBond, 2200);
+    option.enableEvent = false;
+    expect(solve().best!.totalBond, 2000);
+  });
+
   const dominanceCes = {9403990, 9406010, 9401970, 9403520};
 
   test('CE extraction reuses the logical event ID including zero without substituting war binding', () {
@@ -111,7 +762,10 @@ void main() {
   test('quest-wide and servant campaigns agree with the score and recipient details', () {
     final first = db.gameData.servantsById[100100]!;
     final second = db.gameData.servantsById[200100]!;
-    final quest = QuestPhase(id: 9900001, bond: 1000, openedAt: 100, closedAt: 200);
+    final quest = _CountingLogicalEventQuest(9900002)
+      ..id = 9900001
+      ..openedAt = 100
+      ..closedAt = 200;
     final event = Event(
       id: 9900002,
       name: 'Test campaign',
@@ -143,7 +797,7 @@ void main() {
     final skill = NiceSkill(
       id: 9900003,
       name: 'Test bond passive',
-      extraPassive: [ExtraPassive(num: 1, priority: 1, startedAt: 50, endedAt: 250)],
+      extraPassive: [ExtraPassive(num: 1, priority: 1, eventId: event.id, startedAt: 50, endedAt: 250)],
       functions: [
         NiceFunction(
           funcId: 9900004,

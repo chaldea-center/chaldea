@@ -23,18 +23,34 @@ Iterable<void> bondAssignmentSteps<T extends BondAssignmentChoice>({
   required int positions,
   required int budget,
   required Map<int, List<T>> byId,
+  int? requiredId,
   required void Function(List<BondAssignmentState<T>?>) onComplete,
 }) sync* {
   // Batch cheap transitions; the caller still controls wall-clock slicing.
   var ticks = 0;
   final masks = 1 << positions, width = budget + 1;
   var states = List<BondAssignmentState<T>?>.filled(masks * width, null);
-  states[0] = BondAssignmentState<T>(0, null);
   // JS bitwise words are signed. Use 31 bits to keep isolated bits positive.
   const wordBits = 31;
   final wordsPerMask = (width + wordBits - 1) ~/ wordBits;
-  final reachable = List<int>.filled(masks * wordsPerMask, 0)..[0] = 1;
-  for (final choices in byId.values) {
+  final reachable = List<int>.filled(masks * wordsPerMask, 0);
+  if (requiredId == null) {
+    states[0] = BondAssignmentState<T>(0, null);
+    reachable[0] = 1;
+  } else {
+    // An empty seed would let another servant displace the required source.
+    for (final choice in byId[requiredId] ?? <T>[]) {
+      if (choice.cost > budget) continue;
+      final mask = 1 << choice.position;
+      final index = mask * width + choice.cost;
+      if (states[index] != null && states[index]!.score >= choice.score) continue;
+      states[index] = BondAssignmentState(choice.score, BondAssignmentPath(null, choice));
+      reachable[mask * wordsPerMask + choice.cost ~/ wordBits] |= 1 << (choice.cost % wordBits);
+    }
+  }
+  for (final entry in byId.entries) {
+    if (entry.key == requiredId) continue;
+    final choices = entry.value;
     if (++ticks % 128 == 0) yield null;
     final next = List<BondAssignmentState<T>?>.of(states);
     // New states must not feed this ID again, including zero-COST placements.

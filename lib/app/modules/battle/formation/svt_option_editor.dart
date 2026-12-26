@@ -192,13 +192,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
       return const Center(child: Text('None'));
     }
     const divider = Divider(height: 8, thickness: 1);
-    final extraPassives = NiceSkill.getSvtEventSkills(
-      eventSkills: playerSvtData.extraPassives,
-      eventId: questPhase?.war?.eventId ?? 0,
-      svtId: playerSvtData.svt?.id,
-      includeZero: true,
-      bondCheck: playerSvtData.bondLv,
-    );
+    final extraPassives = playerSvtData.activeExtraPassives(questPhase);
     final saveTransformSvtId = _baseSvt.script?.transformInfo?.saveTransform ?? 0;
     final transformSvt =
         playerSvtData.transformSvt ??
@@ -246,6 +240,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
             try {
               playerSvtData.transformVal = v;
               await playerSvtData.loadTransformSvt(raiseIfNotFound: true);
+              playerSvtData.extraPassives = dispSvt.extraPassive.toList();
               playerSvtData.updateRankUps(region: widget.playerRegion, jpTime: questPhase?.jpOpenAt);
             } catch (e) {
               if (mounted) {
@@ -1029,7 +1024,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
                   showCancel: false,
                 ).showDialog(context);
               } else {
-                playerSvtData.addCustomPassive(skill, skill.maxLv);
+                playerSvtData.selectHiddenPassive(skill, eventId);
               }
               if (mounted) setState(() {});
             },
