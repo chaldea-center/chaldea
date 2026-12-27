@@ -1,6 +1,7 @@
 #if canImport(BUAdSDK)
 import BUAdSDK
 import Flutter
+import ObjectiveC
 import UIKit
 
 public final class GroMoreSplash: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate, BUMSplashAdDelegate {
@@ -28,6 +29,37 @@ public final class GroMoreSplash: NSObject, FlutterPlugin, FlutterSceneLifeCycle
         let plugin = GroMoreSplash(channel: channel)
         registrar.addMethodCallDelegate(plugin, channel: channel)
         registrar.addSceneDelegate(plugin)
+    }
+
+    /// iOS has no vibration permission like Android, so block the SDK's internal
+    /// haptic player at runtime. Every lookup validates the class, selector and
+    /// type encoding; a future SDK that renames or changes them is skipped
+    /// instead of being called with an incompatible signature.
+    static func disableHaptics() {
+        guard let playerClass = NSClassFromString("CSJHapticPlayer") else { return }
+        disableHapticSupport(on: playerClass)
+        disableHapticPlayback(on: playerClass)
+    }
+
+    private static func disableHapticSupport(on cls: AnyClass) {
+        let selector = NSSelectorFromString("supportHaptic")
+        guard let method = class_getClassMethod(cls, selector),
+              let types = method_getTypeEncoding(method),
+              String(cString: types) == "B16@0:8" else { return }
+        let block: @convention(block) (AnyObject) -> Bool = { _ in false }
+        method_setImplementation(method, imp_implementationWithBlock(block))
+    }
+
+    private static func disableHapticPlayback(on cls: AnyClass) {
+        // Blocks the playback entry points used by UGen and content views.
+        for name in ["playWithObject:", "playPattern:", "p_playWithParams:", "p_playWithJSonString:"] {
+            let selector = NSSelectorFromString(name)
+            guard let method = class_getInstanceMethod(cls, selector),
+                  let types = method_getTypeEncoding(method),
+                  String(cString: types) == "v24@0:8@16" else { continue }
+            let block: @convention(block) (AnyObject, AnyObject?) -> Void = { _, _ in }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
     }
 
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {

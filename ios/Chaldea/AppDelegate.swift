@@ -17,7 +17,11 @@ import alarm
     
     // Restore with the alarm background modes and permitted task identifier in Info.plist.
     // SwiftAlarmPlugin.registerBackgroundTasks()
-    
+
+    #if canImport(BUAdSDK)
+    GroMoreSplash.disableHaptics()
+    #endif
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
