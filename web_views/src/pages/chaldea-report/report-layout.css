@@ -2,6 +2,15 @@
   box-sizing: border-box;
 }
 
+/* Keep WebView font sizes tied to the CSS viewport when a tablet layout width
+   is shown on a narrower screen, instead of letting text autosizing inflate them. */
+html,
+body {
+  /* stylelint-disable-next-line property-no-vendor-prefix -- WebKit still needs the prefixed form */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 main.report-root {
   margin: 0;
   background: var(--paper);
@@ -2259,8 +2268,7 @@ header .masthead-type span {
   letter-spacing: 0.25em;
 }
 
-/* 徽记按高度定尺寸：图案可见高度对齐字标块，留白由 padding 给。
-   素材是紧裁切底板（210×255），所以「标注尺寸 = 看到尺寸」。 */
+/* 徽记按高度定尺寸：图案可见高度对齐字标块，留白由 padding 给。 */
 header .masthead-mark {
   height: var(--mark-h);
   padding: var(--mark-pad);
@@ -2268,10 +2276,12 @@ header .masthead-mark {
   line-height: 0;
 }
 
+/* Reserve the emblem's width before its intrinsic dimensions are available. */
 header .masthead-mark .org-seal {
   display: block;
   width: auto;
   height: 100%;
+  aspect-ratio: 210 / 255;
   filter: var(--mark-filter);
 }
 
@@ -3332,18 +3342,12 @@ header.has-preview-controls time {
   margin-block-end: var(--space-1);
   overflow: hidden;
   color: var(--ink);
-  font-size: var(--text-xs);
+  font-size: var(--report-type-9);
   line-height: 1.2;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-@media (max-width: 374px) {
-  .grand-battle-count {
-    font-size: var(--report-type-9);
-  }
 }
 
 .summon-overview {

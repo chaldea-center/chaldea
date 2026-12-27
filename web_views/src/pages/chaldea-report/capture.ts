@@ -16,6 +16,122 @@ interface CaptureSource {
   images: ReportImages;
 }
 
+// Scales #app visually when a wider preset layout is shown in a narrower
+// WebView. Kept top-level by explicit user approval; callers are
+// ReportCapture.install (window.chaldeaReportSetPreviewScale) and ReportCapture.render.
+class ReportPreviewScale {
+  private static readonly unitScale = 0.9999;
+  private static zoom = 1;
+  private static applied = false;
+  private static suspended = false;
+  private static pendingZoom?: number;
+  private static app?: HTMLElement;
+  private static clip?: HTMLDivElement;
+  private static observer?: ResizeObserver;
+
+  private static readonly resetClipScroll = () => {
+    const clip = ReportPreviewScale.clip;
+    if (!clip) return;
+    if (clip.scrollTop !== 0) clip.scrollTop = 0;
+    if (clip.scrollLeft !== 0) clip.scrollLeft = 0;
+  };
+
+  static appRoot(): HTMLElement | null {
+    return document.getElementById('app');
+  }
+
+  static set(zoom: number): boolean {
+    const value = Number.isFinite(zoom) && zoom > 0 ? Math.min(zoom, 1) : 1;
+    if (this.suspended) {
+      this.pendingZoom = value;
+      return true;
+    }
+    return this.apply(value);
+  }
+
+  static suspend(): number | undefined {
+    this.pendingZoom = undefined;
+    this.suspended = true;
+    if (!this.app || !this.clip) return undefined;
+    const scrollY = window.scrollY;
+    this.observer?.disconnect();
+    this.observer = undefined;
+    this.app.style.removeProperty('transform');
+    this.app.style.removeProperty('transform-origin');
+    this.clip.style.height = '';
+    return scrollY;
+  }
+
+  static resume(scrollY?: number) {
+    const value = this.pendingZoom ?? this.zoom;
+    this.pendingZoom = undefined;
+    this.suspended = false;
+    this.apply(value);
+    if (scrollY !== undefined) window.scrollTo(0, scrollY);
+  }
+
+  // Returns false when #app is not mounted so Dart can retry instead of caching the scale.
+  private static apply(value: number): boolean {
+    const app = ReportPreviewScale.appRoot();
+    if (!app) return false;
+    this.zoom = value;
+    if (value >= ReportPreviewScale.unitScale) {
+      this.clear();
+      return true;
+    }
+    // CSS zoom cannot shrink text below WebKit's minimum logical font size, so
+    // use transform: scale() for uniform visual scaling instead.
+    if (!this.clip || this.app !== app || !this.clip.contains(app)) {
+      this.observer?.disconnect();
+      this.observer = undefined;
+      const clip = document.createElement('div');
+      clip.id = 'chaldea-preview-clip';
+      // overflow: clip is not a scroll container; hidden + scroll reset is the
+      // fallback for older WebKit versions without overflow: clip.
+      clip.style.cssText = 'width:100%;overflow:hidden;overflow:clip;';
+      app.parentNode?.insertBefore(clip, app);
+      clip.appendChild(app);
+      clip.addEventListener('scroll', ReportPreviewScale.resetClipScroll, { passive: true });
+      this.clip = clip;
+      this.app = app;
+    }
+    app.style.setProperty('transform-origin', 'top left');
+    app.style.setProperty('transform', `scale(${value})`);
+    if (!this.observer) {
+      this.observer = new ResizeObserver(() => ReportPreviewScale.updateHeight());
+      this.observer.observe(app);
+    }
+    this.updateHeight();
+    this.applied = true;
+    return true;
+  }
+
+  private static clear() {
+    this.observer?.disconnect();
+    this.observer = undefined;
+    if (this.app && this.clip) {
+      this.app.style.removeProperty('transform');
+      this.app.style.removeProperty('transform-origin');
+      this.clip.removeEventListener('scroll', ReportPreviewScale.resetClipScroll);
+      const parent = this.clip.parentNode;
+      if (parent) {
+        parent.insertBefore(this.app, this.clip);
+        this.clip.remove();
+      }
+    }
+    this.app = undefined;
+    this.clip = undefined;
+    this.applied = false;
+  }
+
+  private static updateHeight() {
+    const app = this.app;
+    const clip = this.clip;
+    if (!app || !clip || this.zoom >= ReportPreviewScale.unitScale) return;
+    clip.style.height = `${Math.ceil(app.scrollHeight * this.zoom)}px`;
+  }
+}
+
 export class ReportCapture {
   // SnapDOM guards Safari canvases at 16384px per side; the area budget matches
   // the documented iOS canvas limit instead of the 4096px legacy WebKit edge.
@@ -33,6 +149,7 @@ export class ReportCapture {
 
   static install(currentReport: () => ReportApp | null) {
     const capture = new ReportCapture(currentReport);
+    Object.assign(window, { chaldeaReportSetPreviewScale: (zoom: number) => ReportPreviewScale.set(zoom) });
     if (ReportShare.injectedPayload(document)) {
       Object.assign(window, { chaldeaReportCapture: capture });
       return undefined;
@@ -41,7 +158,7 @@ export class ReportCapture {
   }
 
   private source(): CaptureSource | undefined {
-    const target = document.getElementById('app');
+    const target = ReportPreviewScale.appRoot();
     const report = this.currentReport();
     const images = report?.images;
     if (report && images && target?.querySelector('main.report-root > footer')) return { target, report, images };
@@ -151,6 +268,7 @@ export class ReportCapture {
     request?: CaptureRequest,
   ) {
     this.rendering = true;
+    const scrollY = ReportPreviewScale.suspend();
     try {
       flushSync(() => report.setCaptureLocked(true));
       await images.waitUntilReady(ReportCapture.imageWaitMs);
@@ -161,6 +279,7 @@ export class ReportCapture {
       return await ReportCapture.rasterize(target, pixelRatio, useFlatSvg, useVectorSvg, encode);
     } finally {
       images.resume();
+      ReportPreviewScale.resume(scrollY);
       if (this.currentReport() === report) report.setCaptureLocked(false);
       this.rendering = false;
     }

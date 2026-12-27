@@ -37,12 +37,11 @@ class MainFlutterWindow: NSWindow {
               result(true);
             }
             break
-          case "setWebViewPageZoom":
+          case "setWebViewMagnification":
             guard let arguments = call.arguments as? [String: Any],
                   let identifier = arguments["id"] as? Int64,
-                  let zoom = arguments["zoom"] as? Double,
-                  zoom.isFinite, zoom > 0, zoom <= 1 else {
-              result(FlutterError(code: "invalid_page_zoom", message: "Invalid WebView identifier or zoom", details: nil))
+                  let enabled = arguments["enabled"] as? Bool else {
+              result(FlutterError(code: "invalid_magnification", message: "Invalid WebView identifier or state", details: nil))
               return
             }
             guard let webView = FWFWebViewFlutterWKWebViewExternalAPI.webView(
@@ -51,7 +50,10 @@ class MainFlutterWindow: NSWindow {
               result(FlutterError(code: "web_view_unavailable", message: "WKWebView was not found", details: nil))
               return
             }
-            webView.pageZoom = CGFloat(zoom)
+            webView.allowsMagnification = enabled
+            if arguments["reset"] as? Bool == true {
+              webView.magnification = 1
+            }
             result(nil)
           default:
             result(FlutterMethodNotImplemented)

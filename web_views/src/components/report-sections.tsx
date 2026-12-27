@@ -524,11 +524,6 @@ export class ReportSections {
     const notes = (
       <>
         <ReportNote text={text.copy.report_summon_note} />
-        {summon.estimatedStoryPulls ? (
-          <ReportNote
-            text={text.message('report_summon_story_estimate', { pulls: text.count(summon.estimatedStoryPulls) })}
-          />
-        ) : null}
         {data.warnings?.some((warning) => warning.type === 'gacha') ? (
           <ReportNote warning text={text.copy.report_warning_gacha_short} />
         ) : null}

@@ -56,6 +56,8 @@ class WebViewPage extends StatefulWidget {
 }
 
 class _WebViewPageState extends State<WebViewPage> {
+  static const double _previewUnitScale = 0.9999;
+
   WebViewController? _controller;
   String? _htmlTitle;
   int _htmlNavigation = 0;
@@ -63,7 +65,9 @@ class _WebViewPageState extends State<WebViewPage> {
   bool _htmlError = false;
   bool _htmlFinished = false;
   bool _wideViewportEnabled = false;
-  double? _macOSPageZoom = 1.0;
+  double? _macOSPreviewScale = 1.0;
+  bool _macOSPreviewReady = false;
+  bool _macOSPreviewFallback = false;
 
   @override
   void initState() {
@@ -108,11 +112,29 @@ class _WebViewPageState extends State<WebViewPage> {
           onPageStarted: (_) {
             _htmlFinished = false;
             _htmlNavigation++;
+            if (PlatformU.isMacOS && widget.viewportWidth != null) {
+              _macOSPreviewScale = null;
+              if (_macOSPreviewReady || _macOSPreviewFallback) {
+                _macOSPreviewReady = false;
+                _macOSPreviewFallback = false;
+                if (mounted) setState(() {});
+              }
+            }
             _setHtmlTitle(null);
           },
           onPageFinished: (_) {
             _htmlFinished = true;
-            if (widget.viewportWidth != null) _onViewportWidthChanged();
+            if (widget.viewportWidth != null) {
+              if (PlatformU.isMacOS) {
+                _macOSPreviewScale = null;
+                _macOSPreviewReady = false;
+                _macOSPreviewFallback = false;
+                if (mounted) setState(() {});
+                unawaited(_enableMacOSMagnification(controller));
+              } else {
+                _onViewportWidthChanged();
+              }
+            }
             unawaited(_updateHtmlTitle(controller));
           },
           onNavigationRequest: _navigateHtml,
@@ -126,6 +148,16 @@ class _WebViewPageState extends State<WebViewPage> {
       await controller.loadHtmlString(html);
     } catch (_) {
       _showHtmlError();
+    }
+  }
+
+  Future<void> _enableMacOSMagnification(WebViewController controller) async {
+    final platform = controller.platform;
+    if (platform is! WebKitWebViewController) return;
+    try {
+      await MethodChannelChaldea.setMacOSWebViewMagnification(platform.webViewIdentifier, true, reset: true);
+    } catch (error) {
+      logger.w('Could not enable macOS WebView magnification: $error');
     }
   }
 
@@ -216,16 +248,39 @@ class _WebViewPageState extends State<WebViewPage> {
     return NavigationDecision.prevent;
   }
 
-  void _updateMacOSPageZoom(WebKitWebViewController controller, double zoom) {
-    if (_macOSPageZoom == zoom) return;
-    _macOSPageZoom = zoom;
+  void _updateMacOSPreviewScale(WebViewController controller, double scale) {
+    if (_macOSPreviewScale == scale) return;
+    final navigation = _htmlNavigation;
+    _macOSPreviewScale = scale;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || _macOSPageZoom != zoom) return;
+      if (!mounted || !_htmlFinished || navigation != _htmlNavigation || _macOSPreviewScale != scale) return;
       try {
-        await MethodChannelChaldea.setMacOSWebViewPageZoom(controller.webViewIdentifier, zoom);
+        final result = await controller.runJavaScriptReturningResult(
+          'window.chaldeaReportSetPreviewScale?.($scale) === true',
+        );
+        if (!mounted || !_htmlFinished || navigation != _htmlNavigation || _macOSPreviewScale != scale) return;
+        final text = result.toString();
+        final applied = result == true || result == 1 || text == 'true' || text == '1';
+        if (applied) {
+          if (!_macOSPreviewReady) setState(() => _macOSPreviewReady = true);
+        } else {
+          // Never cache an unavailable preview hook; fall back to the native view
+          // width so stale web assets still render a readable narrow layout.
+          logger.w('macOS WebView preview scale is unavailable');
+          _macOSPreviewScale = null;
+          setState(() {
+            _macOSPreviewFallback = true;
+            _macOSPreviewReady = true;
+          });
+        }
       } catch (error, stack) {
-        if (_macOSPageZoom == zoom) _macOSPageZoom = null;
-        logger.e('Could not set macOS WebView page zoom', error, stack);
+        if (!mounted || navigation != _htmlNavigation) return;
+        if (_macOSPreviewScale == scale) _macOSPreviewScale = null;
+        setState(() {
+          _macOSPreviewFallback = true;
+          _macOSPreviewReady = true;
+        });
+        logger.e('Could not set macOS WebView preview scale', error, stack);
       }
     });
   }
@@ -264,12 +319,33 @@ class _WebViewPageState extends State<WebViewPage> {
           builder: (context, width, child) {
             final layoutWidth = width == null ? constraints.maxWidth : math.max(1, width).toDouble();
             final viewWidth = math.min(layoutWidth, constraints.maxWidth);
-            // Scaling the AppKit view's layer leaves mouse coordinates unscaled.
-            // WebKit page zoom keeps hit testing and the CSS viewport in sync.
-            _updateMacOSPageZoom(platform, viewWidth / layoutWidth);
+            final scale = viewWidth / layoutWidth;
+            if (_htmlFinished && !_macOSPreviewFallback) _updateMacOSPreviewScale(controller, scale);
+            // The native view lays out at layoutWidth so the page sees the preset wide
+            // viewport; Flutter only crops it to viewWidth and leaves scaling to CSS zoom
+            // on #app via window.chaldeaReportSetPreviewScale (ReportCapture.render
+            // suspends that zoom while exporting). Scales within 0.01% of 1 count as
+            // unscaled to avoid clipping for sub-pixel width differences.
+            final Widget preview;
+            if (_macOSPreviewFallback || scale >= _previewUnitScale) {
+              preview = child!;
+            } else if (!_macOSPreviewReady) {
+              preview = const SizedBox.expand();
+            } else {
+              preview = ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topLeft,
+                  minWidth: layoutWidth,
+                  maxWidth: layoutWidth,
+                  minHeight: constraints.maxHeight,
+                  maxHeight: constraints.maxHeight,
+                  child: child,
+                ),
+              );
+            }
             return Align(
               alignment: Alignment.topCenter,
-              child: SizedBox(width: viewWidth, height: constraints.maxHeight, child: child),
+              child: SizedBox(width: viewWidth, height: constraints.maxHeight, child: preview),
             );
           },
         );

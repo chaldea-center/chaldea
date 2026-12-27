@@ -1,4 +1,4 @@
-import { Component, createRef } from 'react';
+import { Component } from 'react';
 import type { ReportGrandSupport } from '../types/chaldea-report';
 import type { Region, Url } from '../types/common';
 import type { ReportText } from '../report/report-text';
@@ -16,53 +16,54 @@ interface GrandSupportProps {
 
 export class GrandSupport extends Component<GrandSupportProps, { wide: boolean }> {
   private static readonly firstGraphId = 10001;
+  private static readonly baseSlotCount = 9;
+  private static readonly extendedSlotCount = 11;
+  private static readonly sideInset = 18;
   private static readonly pitch = 110;
   private static readonly cardWidth = 118;
   private static readonly cardHeight = 444;
   private static readonly backgroundInset = 15;
   private static readonly backgroundBevel = 12;
-  private readonly board = createRef<HTMLDivElement>();
-  private resize?: ResizeObserver;
-  state = { wide: false };
+  private static readonly wideBreakpoint = 701;
+  private static readonly wideQuery = `(min-width: ${GrandSupport.wideBreakpoint}px)`;
+  private media?: MediaQueryList;
+  state = { wide: GrandSupport.matchesWide() };
 
   componentDidMount() {
-    this.observeBoard();
-  }
-
-  componentDidUpdate(previous: Readonly<GrandSupportProps>) {
-    if (Boolean(previous.slots?.length) !== Boolean(this.props.slots?.length)) this.observeBoard();
+    this.media = window.matchMedia?.(GrandSupport.wideQuery);
+    this.media?.addEventListener('change', this.handleMediaChange);
   }
 
   componentWillUnmount() {
-    this.resize?.disconnect();
+    this.media?.removeEventListener('change', this.handleMediaChange);
   }
 
-  private observeBoard() {
-    this.resize?.disconnect();
-    const board = this.board.current;
-    if (!board) return;
-    const update = (width: number) => {
-      const wide = width >= 890;
-      if (this.state.wide !== wide) this.setState({ wide });
-    };
-    update(board.clientWidth);
-    this.resize = new ResizeObserver(([entry]) => {
-      if (entry) update(entry.contentRect.width);
-    });
-    this.resize.observe(board);
+  private static matchesWide() {
+    return window.matchMedia?.(GrandSupport.wideQuery)?.matches ?? window.innerWidth >= GrandSupport.wideBreakpoint;
   }
+
+  private handleMediaChange = (event: MediaQueryListEvent) => {
+    this.setState({ wide: event.matches });
+  };
 
   render() {
     const { slots, text } = this.props;
     if (!slots?.length) return null;
     const byId = new Map(slots.map((slot) => [slot.grandGraphId, slot]));
     const { wide } = this.state;
-    const width = wide ? 1254 : 704;
-    const height = wide ? 572 : 1114;
+    const extended =
+      byId.has(GrandSupport.firstGraphId + GrandSupport.baseSlotCount) ||
+      byId.has(GrandSupport.firstGraphId + GrandSupport.baseSlotCount + 1);
+    const visibleSlotCount = extended ? GrandSupport.extendedSlotCount : GrandSupport.baseSlotCount;
+    const singleRow = wide || !extended;
+    const perRow = singleRow ? visibleSlotCount : 6;
+    const width =
+      perRow * GrandSupport.pitch - (GrandSupport.pitch - GrandSupport.cardWidth) + GrandSupport.sideInset * 2;
+    const height = singleRow ? 572 : 1114;
     const innerEdge = this.beveledOutline(width, height, GrandSupport.backgroundInset, GrandSupport.backgroundBevel);
     return (
       <Section title={text.copy.chaldea_report_grand_graph} scope="GRAND GRAPH" motif="grand">
-        <div ref={this.board} className={styles.board} data-grand-support data-wide={wide}>
+        <div className={styles.board} data-grand-support>
           <svg
             viewBox={`0 0 ${width} ${height}`}
             width={width}
@@ -90,15 +91,15 @@ export class GrandSupport extends Component<GrandSupportProps, { wide: boolean }
               vectorEffect="non-scaling-stroke"
               aria-hidden="true"
             />
-            <g clipPath="url(#report-grand-inner-frame)">{this.backdrop(width, height, wide)}</g>
+            <g clipPath="url(#report-grand-inner-frame)">{this.backdrop(width, height, singleRow)}</g>
             <path
               d={innerEdge}
               className={styles['frame-inner-line']}
               vectorEffect="non-scaling-stroke"
               aria-hidden="true"
             />
-            {Array.from({ length: 11 }, (_, index) =>
-              this.slot(index, width, byId.get(GrandSupport.firstGraphId + index)),
+            {Array.from({ length: visibleSlotCount }, (_, index) =>
+              this.slot(index, width, singleRow, visibleSlotCount, byId.get(GrandSupport.firstGraphId + index)),
             )}
           </svg>
         </div>
@@ -114,10 +115,9 @@ export class GrandSupport extends Component<GrandSupportProps, { wide: boolean }
       L${edge} ${bottom - bevel} V${edge + bevel} Z`;
   }
 
-  private slot(index: number, width: number, slot?: ReportGrandSupport) {
-    const { wide } = this.state;
-    const second = !wide && index >= 6;
-    const count = wide ? 11 : second ? 5 : 6;
+  private slot(index: number, width: number, singleRow: boolean, visibleSlotCount: number, slot?: ReportGrandSupport) {
+    const second = !singleRow && index >= 6;
+    const count = singleRow ? visibleSlotCount : second ? 5 : 6;
     const x =
       (width - GrandSupport.cardWidth - (count - 1) * GrandSupport.pitch) / 2 +
       (second ? index - 6 : index) * GrandSupport.pitch;
@@ -237,7 +237,7 @@ export class GrandSupport extends Component<GrandSupportProps, { wide: boolean }
     );
   }
 
-  private backdrop(width: number, height: number, wide: boolean) {
+  private backdrop(width: number, height: number, singleRow: boolean) {
     // The source sprite includes transparent side bearings. Keep the visible
     // corners and central ornament at native scale, and extend edge strips.
     const center = Math.min(745, width - 80);
@@ -250,11 +250,11 @@ export class GrandSupport extends Component<GrandSupportProps, { wide: boolean }
       [891, 40, width - 40, 40],
     ];
     const growth = height - 492;
-    const first = wide ? growth : 270;
+    const first = singleRow ? growth : 270;
     const rows = [
       [0, 232, 0, 232],
       [231, 2, 232, first],
-      ...(wide
+      ...(singleRow
         ? [[232, 260, 232 + first, 260]]
         : [
             [232, 160, 232 + first, 160],
