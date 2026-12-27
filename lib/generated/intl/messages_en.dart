@@ -1509,6 +1509,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "userdata_download_backup": MessageLookupByLibrary.simpleMessage("Download Backup"),
     "userdata_download_choose_backup": MessageLookupByLibrary.simpleMessage("Choose one backup"),
     "userdata_local": MessageLookupByLibrary.simpleMessage("Userdata (Local)"),
+    "userdata_new_account": MessageLookupByLibrary.simpleMessage("Use New Account"),
+    "userdata_new_account_confirm": MessageLookupByLibrary.simpleMessage(
+      "A new blank account will be saved. The original data files and backup history will be kept. Continue?",
+    ),
+    "userdata_recovery_message": MessageLookupByLibrary.simpleMessage(
+      "Local user data may be corrupted, missing, or temporarily unreadable. A temporary blank account is active and your original data has not been overwritten. Restore from backup history or another source, or close the app and try again.",
+    ),
+    "userdata_recovery_other": MessageLookupByLibrary.simpleMessage("Other Recovery Options"),
+    "userdata_recovery_title": MessageLookupByLibrary.simpleMessage("Unable to Read Local User Data"),
     "userdata_sync_hint": MessageLookupByLibrary.simpleMessage(
       "TEMPORARY! Only account data, not include local settings, up to 3 backups within 1 week!",
     ),

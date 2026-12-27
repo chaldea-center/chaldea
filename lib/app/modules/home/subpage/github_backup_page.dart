@@ -10,6 +10,8 @@ import 'package:chaldea/packages/packages.dart';
 import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
+import 'user_data_page.dart';
+
 class GithubBackupPage extends StatefulWidget {
   const GithubBackupPage({super.key});
 
@@ -27,7 +29,7 @@ class _GithubBackupPageState extends State<GithubBackupPage> {
 
   GithubSetting get config => db.settings.github;
 
-  late GithubBackup backend;
+  late GithubBackup<UserData> backend;
   bool _enableEdit = false;
   String message = '';
 
@@ -59,7 +61,7 @@ class _GithubBackupPageState extends State<GithubBackupPage> {
     if (data['version'] == null) {
       throw const FormatException("Not chaldea data format");
     }
-    return db.userData = UserData.fromJson(Map.from(data));
+    return UserData.fromJson(Map.from(data));
   }
 
   Future<void> backup() async {
@@ -94,9 +96,12 @@ class _GithubBackupPageState extends State<GithubBackupPage> {
 
   Future<void> restore() async {
     try {
-      await showEasyLoading(() => backend.restore());
-      await db.saveAll();
-      EasyLoading.showSuccess(S.current.success);
+      final recovering = db.userDataRecoveryPending;
+      final restored = await showEasyLoading(() => backend.restore(), mask: true);
+      if (restored == null) return;
+      await UserDataPage.applyRestored(restored);
+      await db.saveSettings();
+      if (recovering && mounted) Navigator.pop(context);
     } catch (e, s) {
       EasyLoading.dismiss();
       logger.e('github restore failed', e, s);
@@ -267,17 +272,18 @@ class _GithubBackupPageState extends State<GithubBackupPage> {
             alignment: MainAxisAlignment.center,
             spacing: 6,
             children: [
-              FilledButton(
-                onPressed: () {
-                  final error = validate();
-                  if (error != null) {
-                    EasyLoading.showError(error);
-                    return;
-                  }
-                  backup();
-                },
-                child: Text(S.current.upload),
-              ),
+              if (!db.userDataRecoveryPending)
+                FilledButton(
+                  onPressed: () {
+                    final error = validate();
+                    if (error != null) {
+                      EasyLoading.showError(error);
+                      return;
+                    }
+                    backup();
+                  },
+                  child: Text(S.current.upload),
+                ),
               FilledButton(
                 onPressed: () {
                   final error = validate();

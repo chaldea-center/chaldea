@@ -62,7 +62,7 @@ class _LoginPageState extends State<LoginPage> {
       EasyLoading.showSuccess(S.current.success);
       if (!mounted) return;
       Navigator.of(context).pop();
-      router.push(child: const ProfilePage());
+      if (!db.userDataRecoveryPending) router.push(child: const ProfilePage());
     }
     db.notifySettings();
   }
@@ -113,19 +113,20 @@ class _LoginPageState extends State<LoginPage> {
               PrimaryButton(label: S.current.auth_migrate_account, onPressed: _migrateAccount),
               const SizedBox(height: 16),
             ],
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                TextButton(
-                  onPressed: () => router.push(child: const ForgotPasswordPage()),
-                  child: Text(S.current.auth_forgot_password_link),
-                ),
-                TextButton(
-                  onPressed: () => router.push(child: const RegisterPage()),
-                  child: Text(S.current.auth_register_account),
-                ),
-              ],
-            ),
+            if (!db.userDataRecoveryPending)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: () => router.push(child: const ForgotPasswordPage()),
+                    child: Text(S.current.auth_forgot_password_link),
+                  ),
+                  TextButton(
+                    onPressed: () => router.push(child: const RegisterPage()),
+                    child: Text(S.current.auth_register_account),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -153,7 +154,9 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {});
     if (mounted) {
       Navigator.pop(context);
-      router.showDialog(builder: (context) => SimpleConfirmDialog(title: Text(S.current.success), showCancel: false));
+      if (!db.userDataRecoveryPending) {
+        router.showDialog(builder: (context) => SimpleConfirmDialog(title: Text(S.current.success), showCancel: false));
+      }
     }
     db.notifyAppUpdate();
   }

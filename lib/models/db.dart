@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -25,6 +24,7 @@ import '../packages/packages.dart';
 import '../packages/split_route/split_route.dart';
 import '../utils/task_observer.dart';
 import 'gamedata/gamedata.dart';
+import 'local_data_file.dart';
 import 'paths.dart';
 import 'userdata/local_settings.dart';
 import 'userdata/userdata.dart';
@@ -90,6 +90,13 @@ class _Database {
 
   // late final ValueNotifier<GameData> _gameNotifier;
 
+  late final _accounts = LocalDataFile(paths.userDataPath, 'db.userdata', historyDir: paths.backupDirUser);
+  late final _preferences = LocalDataFile(paths.settingsPath, 'db.settings');
+  bool _storageReady = false;
+  bool _userDataRecoveryPending = false;
+  bool get userDataRecoveryPending => _userDataRecoveryPending;
+  bool get _canSaveUserData => _storageReady && !_userDataRecoveryPending;
+
   // Set by notifyUserdata/notifySettings at mutation entry points; cleared
   // when the corresponding object is saved. The saving loop persists only
   // dirty data, plus a low-frequency full-hash fallback for unmarked changes.
@@ -97,8 +104,9 @@ class _Database {
   bool _settingsDirty = false;
 
   void notifyUserdata() {
-    _userdataDirty = true;
     _userNotifier.sink.add(userData);
+    if (!_canSaveUserData) return;
+    _userdataDirty = true;
     EasyDebounce.debounce('save_userdata', const Duration(seconds: 10), () {
       saveUserData();
       saveSettings();
@@ -122,13 +130,13 @@ class _Database {
     await paths.initRootPath(testAppPath: testAppPath);
     Hive.init(paths.hiveDir);
     await loadSettings();
+    _storageReady = true;
     settings.network.forceOnline = true;
     AppInfo.initiateForTest();
   }
 
   // methods
   Future<void> initiate() async {
-    itemCenter.init();
     appBundleConfig = await AppBundleConfig.load();
 
     // init hive web fs first
@@ -139,15 +147,7 @@ class _Database {
       Hive.init(paths.hiveDir);
     }
 
-    final loadedUserData = await loadUserData();
-    await loadSettings(null, loadedUserData?.users.firstOrNull?.battleSim);
-    if (loadedUserData != null) {
-      userData = loadedUserData;
-      _migrateLegacyEventItemCalc();
-      // Persist collection numbers before removing their legacy persistence source.
-      await saveSettings();
-      await saveUserData();
-    }
+    await loadLocalData();
 
     SplitRoute.enableSplitView = settings.display.enableSplitView;
     if (settings.display.splitMasterRatio != null) {
@@ -171,79 +171,30 @@ class _Database {
     settings.gameplay.legacyEventItemCalc = null;
   }
 
-  /// return the [UserData] instance, don't assign to [userData]
-  Future<UserData?> loadUserData([String? fp]) {
-    return _loadWithBak<UserData?>(
-      fp: fp ?? paths.userDataPath,
-      task: 'db.userdata',
-      fromJson: (data) => UserData.fromJson(data),
-      onError: () => null,
-    );
+  Future<void> loadLocalData() async {
+    _storageReady = false;
+    final loaded = await _accounts.read(UserData.fromJson);
+    _userDataRecoveryPending = loaded == null && await _accounts.hasPreviousData();
+    await loadSettings(null, loaded?.users.firstOrNull?.battleSim);
+    // ItemCenter.init notifies listeners and schedules a save. Only enable
+    // it once missing files have been distinguished from a failed load.
+    _storageReady = true;
+    if (loaded == null) {
+      userData = UserData();
+      return;
+    }
+    userData = loaded;
+    _migrateLegacyEventItemCalc();
+    // Persist collection numbers before removing their legacy persistence source.
+    await saveSettings();
+    await saveUserData();
   }
 
   Future<LocalSettings> loadSettings([String? fp, BattleSimUserData? legacyPins]) async {
-    return settings = await _loadWithBak<LocalSettings>(
-      fp: fp ?? paths.settingsPath,
-      task: 'db.settings',
-      fromJson: (data) => LocalSettings.fromJson(data, legacyPins: legacyPins),
-      onError: () => legacyPins == null ? LocalSettings() : LocalSettings.fromJson({}, legacyPins: legacyPins),
-    );
-  }
-
-  static const _backSuffix = '.bak';
-
-  Future<T> _loadWithBak<T>({
-    required String fp,
-    required String task,
-    required T Function(dynamic) fromJson,
-    T Function()? onError,
-  }) async {
-    Future<T> load(String _fp) async {
-      return TaskObserver.wall(
-        '$task.load',
-        () async {
-          final f = FilePlus(_fp);
-          if (!f.existsSync()) {
-            throw OSError('File not found: $fp');
-          }
-          final text = await TaskObserver.wall('$task.read', f.readAsString);
-          final data = TaskObserver.sync('$task.decode', () => jsonDecode(text));
-          return TaskObserver.sync('$task.objectify', () => fromJson(data));
-        },
-        phase: true,
-        detail: 'backup=${_fp != fp}',
-      );
-    }
-
-    final bakFp = fp + _backSuffix;
-
-    if (!FilePlus(fp).existsSync() && !FilePlus(bakFp).existsSync() && onError != null) {
-      return onError();
-    }
-
-    try {
-      return await load(fp);
-    } catch (e, s) {
-      logger.e('Failed to load $fp', e, s);
-      try {
-        final f = FilePlus(fp);
-        if (f.existsSync()) {
-          final t = DateTime.now();
-          FilePlus('$fp.${t.toSafeFileName()}.back').writeAsBytes(await f.readAsBytes());
-        }
-      } catch (e, s) {
-        logger.e('Failed to dump bak for $fp', e, s);
-      }
-      try {
-        return await load(bakFp);
-      } catch (e, s) {
-        logger.e('Failed to load $bakFp', e, s);
-        if (onError != null) {
-          return onError();
-        }
-        rethrow;
-      }
-    }
+    final file = fp == null ? _preferences : LocalDataFile(fp, 'db.settings');
+    return settings =
+        await file.read((data) => LocalSettings.fromJson(data, legacyPins: legacyPins)) ??
+        (legacyPins == null ? LocalSettings() : LocalSettings.fromJson({}, legacyPins: legacyPins));
   }
 
   Future<void> saveAll() async {
@@ -251,34 +202,64 @@ class _Database {
     await saveSettings();
   }
 
-  Future<void> saveUserData() {
-    _userdataDirty = false;
-    return _saveWithBak(paths.userDataPath, userData, 'db.userdata');
+  Future<void> saveUserData() async {
+    if (!_canSaveUserData) return;
+    await _accounts.serialized(() async {
+      _userdataDirty = false;
+      if (!await _save(_accounts, userData)) _userdataDirty = true;
+    });
   }
 
-  Future<void> saveSettings() {
-    _settingsDirty = false;
-    return _saveWithBak(paths.settingsPath, settings, 'db.settings');
+  Future<void> saveSettings() async {
+    if (!_storageReady) return;
+    await _preferences.serialized(() async {
+      _settingsDirty = false;
+      if (!await _save(_preferences, settings)) _settingsDirty = true;
+    });
   }
 
-  Future<void> _saveWithBak(String fp, Object obj, String task) async {
-    final span = TaskObserver.start('$task.save');
+  Future<bool> _save(LocalDataFile file, Object obj) async {
+    final span = TaskObserver.start('${file.task}.save');
     var failed = true;
     try {
-      String content = TaskObserver.sync('$task.encode', () => jsonEncode(obj));
-      await TaskObserver.wall('$task.write', () async {
-        await FilePlus(fp).writeAsString(content, flush: true);
-        await FilePlus(fp + _backSuffix).writeAsString(content, flush: true);
-      });
+      await file.write(obj);
       failed = false;
+      return true;
     } catch (e, s) {
-      if (kAppKey.currentContext != null) {
-        EasyLoading.showError(e.toString());
-      }
+      if (kAppKey.currentContext != null) EasyLoading.showError(e.toString());
       logger.e('saving file failed', e, s);
+      return false;
     } finally {
       span.finish(failed: failed);
     }
+  }
+
+  Future<void> restoreUserData(UserData replacement) {
+    return _accounts.serialized(() async {
+      if (!_userDataRecoveryPending && (await backupUserdata()).isEmpty) {
+        throw StateError('Failed to back up current user data, restore cancelled');
+      }
+      // Publish only after the primary write. A mirror failure must retry
+      // the new account, never write the previous in-memory account back.
+      var committed = false;
+      try {
+        await _accounts.write(
+          replacement,
+          onCommitted: () {
+            committed = true;
+            _userDataRecoveryPending = false;
+            userData = replacement;
+            notifyAppUpdate();
+          },
+        );
+      } catch (e, s) {
+        if (!committed) rethrow;
+        // The primary file is what loads next launch; treat the restore as
+        // succeeded and let the saving loop rewrite the stale mirror.
+        logger.w('Post-commit write failed after restoring user data', e, s);
+        _userdataDirty = true;
+      }
+    });
   }
 
   void _startSavingLoop() {
@@ -324,15 +305,24 @@ class _Database {
     });
   }
 
+  int _lastBackupMicros = 0;
+
+  String _backupTimestamp() {
+    final now = DateTime.now();
+    final micros = now.microsecondsSinceEpoch;
+    _lastBackupMicros = micros > _lastBackupMicros ? micros : _lastBackupMicros + 1;
+    return "${DateFormat('yyyyMMddTHHmmss').format(now)}-${(_lastBackupMicros % 1000000).toString().padLeft(6, '0')}";
+  }
+
   Future<List<String>> backupUserdata({bool disk = false, bool memory = true}) async {
-    String timeStamp = DateFormat('yyyyMMddTHHmmss').format(DateTime.now());
+    if (!_canSaveUserData) return [];
+    String timeStamp = _backupTimestamp();
 
     List<String> _saved = [];
     Future<void> _saveBytes(List<int> bytes, String fn) async {
       final fp = joinPaths(paths.backupDirUser, fn);
       try {
-        await FilePlus(fp).create(recursive: true);
-        await FilePlus(fp).writeAsBytes(bytes);
+        await LocalDataFile.replace(fp, bytes);
         _saved.add(fp);
       } catch (e, s) {
         logger.e('backup userdata failed', e, s);
@@ -353,24 +343,17 @@ class _Database {
   }
 
   Future<void> backupSettings() async {
-    String timeStamp = DateFormat('yyyyMMddTHHmmss').format(DateTime.now());
-
-    List<String> _saved = [];
-    Future<void> _saveBytes(List<int> bytes, String fn) async {
-      final fp = joinPaths(paths.backupDirSettings, fn);
-      try {
-        await FilePlus(fp).create(recursive: true);
-        await FilePlus(fp).writeAsBytes(bytes);
-        _saved.add(fp);
-      } catch (e, s) {
-        logger.e('backup settings failed', e, s);
+    final timeStamp = _backupTimestamp();
+    try {
+      final memory = joinPaths(paths.backupDirSettings, 'settings-${timeStamp}m-${userData.appVer}.json');
+      await LocalDataFile.replace(memory, utf8.encode(jsonEncode(settings)));
+      final file = FilePlus(paths.settingsPath);
+      if (file.existsSync()) {
+        final disk = joinPaths(paths.backupDirSettings, 'settings-${timeStamp}d.json');
+        await LocalDataFile.replace(disk, await file.readAsBytes());
       }
-    }
-
-    final _lastSavedFile = FilePlus(paths.settingsPath);
-    await _saveBytes(utf8.encode(jsonEncode(settings)), 'settings-${timeStamp}m-${userData.appVer}.json');
-    if (_lastSavedFile.existsSync()) {
-      await _saveBytes(await _lastSavedFile.readAsBytes(), 'settings-${timeStamp}d.json');
+    } catch (e, s) {
+      logger.e('backup settings failed', e, s);
     }
   }
 

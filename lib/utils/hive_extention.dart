@@ -75,6 +75,7 @@ extension HiveRetryOpen on HiveInterface {
     bool crashRecovery = true,
     String? path,
     int retry = 3,
+    bool deleteOnFailure = true,
   }) async {
     LazyBox<E>? box;
     int n = 0;
@@ -93,11 +94,13 @@ extension HiveRetryOpen on HiveInterface {
       } catch (e, s) {
         logger.e('open Box<$E> "$name" failed', e, s);
         await Future.delayed(const Duration(seconds: 1));
-        logger.d('deleting box $name');
-        try {
-          await deleteBoxFromDisk(name, path: path);
-        } catch (e, s) {
-          logger.e('deleting box failed: $name', e, s);
+        if (deleteOnFailure) {
+          logger.d('deleting box $name');
+          try {
+            await deleteBoxFromDisk(name, path: path);
+          } catch (e, s) {
+            logger.e('deleting box failed: $name', e, s);
+          }
         }
         await Future.delayed(const Duration(seconds: 1));
         if (n >= retry) rethrow;

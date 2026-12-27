@@ -31,6 +31,7 @@ import '../packages/platform/platform.dart';
 import 'app.dart';
 import 'modules/auth/change_email_page.dart';
 import 'modules/home/subpage/privacy_center_page.dart';
+import 'modules/home/subpage/user_data_page.dart';
 import 'routes/parser.dart';
 import 'tools/app_window.dart';
 
@@ -188,10 +189,14 @@ class _ChaldeaState extends State<Chaldea> with AfterLayoutMixin, WidgetsBinding
     if (PlatformU.isWindows) {
       MethodChannelChaldea.setWindowPos();
     }
-    if (db.settings.display.privacy.needsConsent || db.settings.tips.starter) {
+    if (db.settings.display.privacy.needsConsent || db.settings.tips.starter || db.userDataRecoveryPending) {
       AppAds.skipSplashForEntry();
     }
     await _ensurePrivacyConsent(context);
+    if (db.userDataRecoveryPending) {
+      await UserDataPage.showRecovery();
+      if (!mounted) return;
+    }
     AppAds.openSplashStartupWindow();
     AppAds.init();
 

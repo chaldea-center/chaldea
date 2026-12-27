@@ -39,7 +39,7 @@ class _WindowManagerState extends State<WindowManager> {
   @override
   Widget build(BuildContext context) {
     if (!root.appState.dataReady) {
-      if (root.appState.consentPending) {
+      if (root.appState.consentPending || db.userDataRecoveryPending) {
         return BlankPage(showIndicator: false);
       }
       return BootstrapPage();

@@ -7734,6 +7734,55 @@ class S {
     return Intl.message('Userdata (Local)', name: 'userdata_local', desc: '', locale: localeName, args: []);
   }
 
+  /// `Use New Account`
+  String get userdata_new_account {
+    return Intl.message('Use New Account', name: 'userdata_new_account', desc: '', locale: localeName, args: []);
+  }
+
+  /// `A new blank account will be saved. The original data files and backup history will be kept. Continue?`
+  String get userdata_new_account_confirm {
+    return Intl.message(
+      'A new blank account will be saved. The original data files and backup history will be kept. Continue?',
+      name: 'userdata_new_account_confirm',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Local user data may be corrupted, missing, or temporarily unreadable. A temporary blank account is active and your original data has not been overwritten. Restore from backup history or another source, or close the app and try again.`
+  String get userdata_recovery_message {
+    return Intl.message(
+      'Local user data may be corrupted, missing, or temporarily unreadable. A temporary blank account is active and your original data has not been overwritten. Restore from backup history or another source, or close the app and try again.',
+      name: 'userdata_recovery_message',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Other Recovery Options`
+  String get userdata_recovery_other {
+    return Intl.message(
+      'Other Recovery Options',
+      name: 'userdata_recovery_other',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
+  /// `Unable to Read Local User Data`
+  String get userdata_recovery_title {
+    return Intl.message(
+      'Unable to Read Local User Data',
+      name: 'userdata_recovery_title',
+      desc: '',
+      locale: localeName,
+      args: [],
+    );
+  }
+
   /// `TEMPORARY! Only account data, not include local settings, up to 3 backups within 1 week!`
   String get userdata_sync_hint {
     return Intl.message(

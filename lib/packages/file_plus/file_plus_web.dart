@@ -24,7 +24,14 @@ class FilePlusWeb implements FilePlus {
 
   static Future<void> initWebFileSystem() async {
     assert(kIsWeb, 'DO NOT init for non-web');
-    FilePlusWeb._defaultBox = await Hive.openLazyBoxRetry(fsName);
+    // The mirror and history share this box with the primary files.
+    try {
+      FilePlusWeb._defaultBox = await Hive.openLazyBoxRetry(fsName, deleteOnFailure: false);
+    } catch (e) {
+      throw StateError(
+        'Failed to open browser local storage. Do not clear site data, or user data and backup history will be lost.\n$e',
+      );
+    }
   }
 
   static Iterable<String> list() => _defaultBox.keys.whereType<String>();

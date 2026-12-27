@@ -23,11 +23,104 @@ import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/custom_dialogs.dart';
 import 'package:chaldea/widgets/tile_items.dart';
 
+import '../../auth/login_page.dart';
 import '../../import_data/home_import_page.dart';
 import 'github_backup_page.dart';
 
+enum _RecoveryAction { history, other, file, server, github, startNew }
+
 class UserDataPage extends StatefulWidget {
   UserDataPage({super.key});
+
+  // Before Bootstrap there is no inner router. Keep all recovery routes on
+  // the root navigator, including login when the local session is missing.
+  static Future<void> showRecovery() async {
+    final navigator = kAppKey.currentState!;
+    Future<void> open(Widget page) => navigator.push<void>(MaterialPageRoute(builder: (_) => page));
+    while (db.userDataRecoveryPending) {
+      if (!navigator.mounted) return;
+      _RecoveryAction? action = await showDialog<_RecoveryAction>(
+        context: navigator.overlay!.context,
+        barrierDismissible: false,
+        builder: (context) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            scrollable: true,
+            title: Text(S.current.userdata_recovery_title),
+            content: Text(S.current.userdata_recovery_message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, _RecoveryAction.startNew),
+                child: Text(S.current.userdata_new_account),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, _RecoveryAction.other),
+                child: Text(S.current.userdata_recovery_other),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, _RecoveryAction.history),
+                child: Text(S.current.backup_history),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (action == _RecoveryAction.other && navigator.mounted) {
+        action = await showDialog<_RecoveryAction>(
+          context: navigator.overlay!.context,
+          builder: (context) => SimpleDialog(
+            title: Text(S.current.restore),
+            children: [
+              for (final entry in {
+                _RecoveryAction.file: S.current.import_backup,
+                _RecoveryAction.server: '${S.current.userdata_download_backup} (Chaldea)',
+                _RecoveryAction.github: 'GitHub',
+              }.entries)
+                SimpleDialogOption(onPressed: () => Navigator.pop(context, entry.key), child: Text(entry.value)),
+              SimpleDialogOption(onPressed: () => Navigator.pop(context), child: Text(S.current.cancel)),
+            ],
+          ),
+        );
+      }
+      if (!navigator.mounted) return;
+      try {
+        switch (action) {
+          case _RecoveryAction.history:
+            await open(_BackupHistoryPage());
+          case _RecoveryAction.file:
+            await _UserDataPageState.importUserData();
+          case _RecoveryAction.server:
+            if (!db.settings.secrets.isLoggedIn) await open(const LoginPage());
+            if (db.settings.secrets.isLoggedIn) {
+              final restored = await ChaldeaServerBackup().restore();
+              if (restored != null) await applyRestored(restored);
+            }
+          case _RecoveryAction.github:
+            await open(const GithubBackupPage());
+          case _RecoveryAction.startNew:
+            final confirmed = await SimpleConfirmDialog(
+              title: Text(S.current.userdata_new_account),
+              content: Text(S.current.userdata_new_account_confirm),
+            ).showDialog(navigator.overlay!.context);
+            if (confirmed == true) await db.restoreUserData(UserData());
+          case _RecoveryAction.other:
+          case null:
+            break;
+        }
+      } catch (e, s) {
+        logger.e('User data recovery failed', e, s);
+        EasyLoading.showError(S.current.import_data_error(e));
+      }
+    }
+  }
+
+  // Commit restored data from any recovery or import entry: loading mask,
+  // write with pre-restore backup, and success toast. Route pop and settings
+  // persistence stay at the call sites.
+  static Future<void> applyRestored(UserData data) async {
+    await showEasyLoading(() => db.restoreUserData(data), mask: true);
+    EasyLoading.showSuccess(S.current.import_data_success);
+  }
 
   @override
   _UserDataPageState createState() => _UserDataPageState();
@@ -90,7 +183,7 @@ class _UserDataPageState extends State<UserDataPage> {
             footer: S.current.userdata_sync_hint,
             children: [
               ListTile(title: Text(S.current.userdata_upload_backup), onTap: () => _serverBackup.backup()),
-              ListTile(title: Text(S.current.userdata_download_backup), onTap: () => _serverBackup.restore()),
+              ListTile(title: Text(S.current.userdata_download_backup), onTap: _restoreFromServer),
               if (PlatformU.isDesktop)
                 SwitchListTile.adaptive(
                   title: Text(S.current.upload_before_close_app),
@@ -154,19 +247,25 @@ class _UserDataPageState extends State<UserDataPage> {
     );
   }
 
-  void importUserData() async {
+  static Future<void> importUserData() async {
     try {
       final file = await FilePickerU.pickFile(type: FileType.custom, allowedExtensions: ['json'], clearCache: true);
       final bytes = await file?.readAsBytes();
       if (bytes == null) return;
       final userdata = UserData.fromJson(jsonDecode(utf8.decode(bytes)));
-      await db.backupUserdata();
-      db.userData = userdata;
-      await db.saveUserData();
-      EasyLoading.showToast(S.current.import_data_success);
-      db.notifyAppUpdate();
+      await UserDataPage.applyRestored(userdata);
     } catch (e, s) {
       logger.e('import user data failed', e, s);
+      EasyLoading.showError(S.current.import_data_error(e));
+    }
+  }
+
+  Future<void> _restoreFromServer() async {
+    try {
+      final restored = await _serverBackup.restore();
+      if (restored != null) await UserDataPage.applyRestored(restored);
+    } catch (e, s) {
+      logger.e('restore server backup failed', e, s);
       EasyLoading.showError(S.current.import_data_error(e));
     }
   }
@@ -322,6 +421,8 @@ class _BackupHistoryPage extends StatefulWidget {
 
 class __BackupHistoryPageState extends State<_BackupHistoryPage> {
   List<MapEntry<String, FileStat?>> validFiles = [];
+  bool loading = true;
+  Object? loadError;
 
   @override
   void initState() {
@@ -330,10 +431,20 @@ class __BackupHistoryPageState extends State<_BackupHistoryPage> {
   }
 
   Future<void> listBackups() async {
+    try {
+      await _readBackups();
+    } catch (e, s) {
+      logger.e('Failed to list local backups', e, s);
+      loadError = e;
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> _readBackups() async {
     final folder = db.paths.backupDirUser;
     if (PlatformU.isWeb) {
       for (final fp in FilePlusWeb.list()) {
-        if (fp.startsWith(folder) && fp.toLowerCase().contains('.json')) {
+        if (fp.startsWith('${FilePlusWeb.normalizePath(folder)}/') && fp.toLowerCase().endsWith('.json')) {
           validFiles.add(MapEntry(fp, null));
         }
       }
@@ -342,7 +453,7 @@ class __BackupHistoryPageState extends State<_BackupHistoryPage> {
       final dir = Directory(folder);
       if (await dir.exists()) {
         await for (var entry in dir.list()) {
-          if (await FileSystemEntity.isFile(entry.path) && entry.path.toLowerCase().contains('.json')) {
+          if (await FileSystemEntity.isFile(entry.path) && entry.path.toLowerCase().endsWith('.json')) {
             validFiles.add(MapEntry(entry.path, await entry.stat()));
           }
         }
@@ -350,8 +461,7 @@ class __BackupHistoryPageState extends State<_BackupHistoryPage> {
       validFiles.sort((a, b) => b.value!.modified.compareTo(a.value!.modified));
     }
 
-    validFiles = validFiles.take(50).toList();
-    if (mounted) setState(() {});
+    if (!db.userDataRecoveryPending) validFiles = validFiles.take(50).toList();
   }
 
   @override
@@ -371,12 +481,17 @@ class __BackupHistoryPageState extends State<_BackupHistoryPage> {
               ),
             );
           }
+          if (index > validFiles.length) {
+            return ListTile(
+              title: Text(loadError == null ? S.current.error_no_data_found : '${S.current.error}: $loadError'),
+            );
+          }
           final entry = validFiles[index - 1];
           return ListTile(
             title: Text(p.basenameWithoutExtension(entry.key)),
-            subtitle: Text(
-              '${entry.value?.modified.toStringShort()}, ${((entry.value?.size ?? 0) ~/ 1000).format()}KB',
-            ),
+            subtitle: entry.value == null
+                ? null
+                : Text('${entry.value!.modified.toStringShort()}, ${(entry.value!.size ~/ 1000).format()}KB'),
             trailing: Wrap(
               children: [
                 IconButton(
@@ -389,16 +504,9 @@ class __BackupHistoryPageState extends State<_BackupHistoryPage> {
                       onTapOk: () async {
                         try {
                           final jsonData = jsonDecode(await FilePlus(entry.key).readAsString());
-                          if (jsonData['users'] == null) {
-                            EasyLoading.showError('Empty Data!');
-                            return;
-                          }
-                          final userdata = UserData.fromJson(jsonData);
-                          await db.backupUserdata();
-                          db.userData = userdata;
-                          await db.saveUserData();
-                          EasyLoading.showToast(S.current.import_data_success);
-                          db.notifyAppUpdate();
+                          final recovering = db.userDataRecoveryPending;
+                          await UserDataPage.applyRestored(UserData.fromJson(jsonData));
+                          if (recovering && context.mounted) Navigator.pop(context);
                         } catch (e) {
                           EasyLoading.showError(S.current.import_data_error(e));
                         }
@@ -423,7 +531,7 @@ class __BackupHistoryPageState extends State<_BackupHistoryPage> {
           );
         },
         separatorBuilder: (_, _) => kDefaultDivider,
-        itemCount: validFiles.length + 1,
+        itemCount: validFiles.length + 1 + (!loading && (validFiles.isEmpty || loadError != null) ? 1 : 0),
       ),
     );
   }

@@ -1351,6 +1351,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "userdata_download_backup": MessageLookupByLibrary.simpleMessage("下載備份"),
     "userdata_download_choose_backup": MessageLookupByLibrary.simpleMessage("選擇一個備份"),
     "userdata_local": MessageLookupByLibrary.simpleMessage("用戶資料(本地)"),
+    "userdata_new_account": MessageLookupByLibrary.simpleMessage("使用新账号"),
+    "userdata_new_account_confirm": MessageLookupByLibrary.simpleMessage("将保存新的空白账号，原有数据文件与历史备份都会保留。确定继续吗？"),
+    "userdata_recovery_message": MessageLookupByLibrary.simpleMessage(
+      "本地用户数据可能已损坏、丢失或暂时无法读取。当前是临时空白账号，尚未覆盖原数据。请从历史备份或其他来源恢复，也可以关闭应用后重试。",
+    ),
+    "userdata_recovery_other": MessageLookupByLibrary.simpleMessage("其他恢复方式"),
+    "userdata_recovery_title": MessageLookupByLibrary.simpleMessage("无法读取本地用户数据"),
     "userdata_sync_hint": MessageLookupByLibrary.simpleMessage("臨時備份！僅包含帳號數據，不包含本地設置，最多儲存1個星期內的3個最新備份"),
     "userdata_sync_server": MessageLookupByLibrary.simpleMessage("同步數據(伺服器)"),
     "userdata_upload_backup": MessageLookupByLibrary.simpleMessage("上傳備份"),

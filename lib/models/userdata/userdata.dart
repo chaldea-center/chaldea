@@ -82,11 +82,17 @@ class UserData {
 
   factory UserData.fromJson(Map<String, dynamic> json) {
     final previousVersion = json['version'];
+    // A missing account list and the unsupported v1.x format used to
+    // synthesize a new account, masking a failed load or import.
+    final accounts = json['users'];
+    if (previousVersion == 2 ||
+        accounts is! List ||
+        accounts.isEmpty ||
+        accounts.any((user) => user is! Map || user.isEmpty)) {
+      throw const FormatException('Invalid or unsupported user data');
+    }
     UserData userData;
-    if (previousVersion == 2) {
-      // v1.x data
-      userData = UserData();
-    } else if (previousVersion == 3) {
+    if (previousVersion == 3) {
       List users = json['users'] ?? [];
       for (final Map user in users) {
         List svtPlans = user['svtPlanGroups'] ?? [];

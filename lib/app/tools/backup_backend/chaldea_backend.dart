@@ -65,12 +65,6 @@ class ChaldeaServerBackup extends BackupBackend<UserData> {
         useRootNavigator: false,
         builder: (context) => _ChooseBackupDialog(backups: backups),
       );
-      if (selected != null) {
-        db.userData = selected;
-        db.notifyUserdata();
-        await db.saveUserData();
-        EasyLoading.showSuccess(S.current.import_data_success);
-      }
       return selected;
     } catch (e, s) {
       logger.e('decode server backup response failed', e, s);
