@@ -99,6 +99,7 @@ Chaldea 受到以下软件启发：
 
 - iOS 软件[Guda](https://bbs.nga.cn/read.php?tid=12082000)
 - 微信小程序[FGO 素材规划](https://github.com/lacus87/fgo)
+- [fgo-calc](https://github.com/pikaball/fgo-calc) 为羁绊求解器提供算法参考
 
 Laplace 受到以下软件启发：
 

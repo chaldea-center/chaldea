@@ -100,6 +100,7 @@ Chaldea is greatly inspired by
 
 - iOS app [Guda](https://bbs.nga.cn/read.php?tid=12082000)
 - WeChat mini program [FGO material programe](https://github.com/lacus87/fgo)
+- [fgo-calc](https://github.com/pikaball/fgo-calc) informed the bond solver's algorithm
 
 Laplace is built with inspiration of
 
