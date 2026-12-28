@@ -48,8 +48,6 @@ class AppAds {
 
   static bool get ignoresRemote => AppInfo.isDebugOn && db.settings.display.ad.ignoreRemote;
 
-  static bool get allowsNormalBannerAndInterstitial => kDebugMode || ignoresRemote;
-
   static Future<void> init({AdRequestMode mode = .normal}) async {
     if (_initiated || !canInitialize(mode: mode)) return;
 
@@ -90,7 +88,6 @@ class AppAds {
 
   static bool isAdsEnabled({AdRequestMode mode = .normal}) {
     if (mode.isTest) return canTestAds;
-    if (!allowsNormalBannerAndInterstitial) return false;
     return AdFeatureDecision.shouldEnable(
       remoteEnabled,
       db.settings.display.ad.enabled,
@@ -238,6 +235,25 @@ class BannerAdWidget extends StatelessWidget {
   final WidgetBuilder? placeholder;
 
   BannerAdWidget({super.key, required this.options, this.placeholder});
+
+  /// Fills bounded constraints; falls back to [options.size] when unbounded.
+  static Widget fill(AdOptions options, {WidgetBuilder? placeholder}) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        if (!constraints.hasBoundedWidth ||
+            !constraints.hasBoundedHeight ||
+            constraints.maxWidth < 1 ||
+            constraints.maxHeight < 1) {
+          return BannerAdWidget(options: options, placeholder: placeholder);
+        }
+        final size = AppAdSize(constraints.maxWidth.round(), constraints.maxHeight.round());
+        return BannerAdWidget(
+          options: options.copyWith(size: size),
+          placeholder: placeholder,
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

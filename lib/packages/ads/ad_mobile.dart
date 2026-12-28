@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ffi';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 
 import 'package:flutter_unionad/flutter_unionad.dart';
@@ -85,14 +86,24 @@ class AppAdImpl with WidgetsBindingObserver implements AppAdInterface {
       }
       if (!AppAds.canInitialize(mode: mode)) return;
 
-      final debug = AppInfo.isDebugOn;
+      if (PlatformU.isIOS) {
+        // Unionad exposes the sensor privacy config on Android only.
+        try {
+          await _splashChannel.invokeMethod<void>('disableMotionInteractions').timeout(_fullScreenTimeout);
+        } catch (error) {
+          debugPrint('[GroMore] disableMotionInteractions failed: $error');
+        }
+        if (!AppAds.canInitialize(mode: mode)) return;
+      }
+
+      final debug = kDebugMode;
       if (debug) debugPrint('[GroMore] initializing App ID $appId');
       initialized = await FlutterUnionad.register(
         appId: appId,
         appName: 'Chaldea',
         useMediation: true,
         debug: debug,
-        androidPrivacy: AndroidPrivacy(isLimitPersonalAds: !personalize),
+        androidPrivacy: AndroidPrivacy(isLimitPersonalAds: !personalize, userPrivacyConfig: const {'motion_info': '0'}),
         iosPrivacy: IOSPrivacy(limitPersonalAds: !personalize || settings.attAuthorized != true),
       ).timeout(_fullScreenTimeout);
       if (debug) debugPrint('[GroMore] App ID $appId initialized=$initialized');

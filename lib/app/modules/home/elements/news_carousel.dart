@@ -487,9 +487,7 @@ class _AppNewsCarouselState extends State<AppNewsCarousel> {
       _scrolling = false;
       _pendingAdUpdate = false;
     }
-    final banner = pages.any((page) => identical(page.child, _bannerPage))
-        ? _buildBanner(limitOption.viewportFraction)
-        : null;
+    final banner = pages.any((page) => identical(page.child, _bannerPage)) ? _buildBanner() : null;
 
     final options = CarouselOptions(
       height: limitOption.height,
@@ -530,7 +528,6 @@ class _AppNewsCarouselState extends State<AppNewsCarousel> {
           children: [
             if (banner != null && _visitedBannerPage)
               Positioned.fill(
-                bottom: pages.length > 1 ? _dotSize : 0,
                 child: Offstage(offstage: !showBanner, child: banner),
               ),
             IgnorePointer(ignoring: showBanner, child: carousel),
@@ -557,24 +554,14 @@ class _AppNewsCarouselState extends State<AppNewsCarousel> {
     );
   }
 
-  Widget _buildBanner(double viewportFraction) {
+  Widget _buildBanner() {
     const options = AdOptions.homeCarousel;
-    final size = options.size!;
-    return FractionallySizedBox(
-      widthFactor: viewportFraction,
-      child: FittedBox(
-        fit: BoxFit.contain,
-        child: BannerAdWidget(
-          options: options,
-          placeholder: (_) => SizedBox(
-            width: size.width.toDouble(),
-            height: size.height.toDouble(),
-            child: const CachedImage(
-              imageUrl: 'https://docs.chaldea.center/images/banner.jpg',
-              cachedOption: CachedImageOption(fit: BoxFit.cover),
-            ),
-          ),
-        ),
+    return BannerAdWidget.fill(
+      options,
+      placeholder: (_) => const CachedImage(
+        imageUrl: 'https://docs.chaldea.center/images/banner.jpg',
+        aspectRatio: 8 / 3,
+        cachedOption: CachedImageOption(fit: BoxFit.cover),
       ),
     );
   }

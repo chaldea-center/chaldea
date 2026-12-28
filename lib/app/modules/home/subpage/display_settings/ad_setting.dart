@@ -51,12 +51,13 @@ class _AdSettingPageState extends State<AdSettingPage> {
     required AdFeatureState remote,
     required AdFeatureState local,
     required ValueChanged<AdFeatureState> onChanged,
+    bool enabled = true,
     bool fallback = true,
   }) {
     return SwitchListTile.adaptive(
       value: AdFeatureDecision.shouldEnable(remote, local, fallback: fallback, ignoreRemote: AppAds.ignoresRemote),
       title: Text(title),
-      onChanged: _locked(remote) ? null : (v) => _updateSettings(() => onChanged(v ? .on : .off)),
+      onChanged: enabled && !_locked(remote) ? (v) => _updateSettings(() => onChanged(v ? .on : .off)) : null,
     );
   }
 
@@ -113,9 +114,6 @@ class _AdSettingPageState extends State<AdSettingPage> {
   Widget _buildSettings() {
     final remoteEnabled = AppAds.remoteEnabled;
     final showDebugOverride = AppInfo.isDebugOn;
-    final showBanner = AppAds.instance.supportBannerAd && AppAds.allowsNormalBannerAndInterstitial;
-    final showSplash = AppAds.instance.supportSplashAd;
-    final showInterstitial = AppAds.instance.supportInterstitialAd && AppAds.allowsNormalBannerAndInterstitial;
 
     return Scaffold(
       appBar: AppBar(title: Text(S.current.ad)),
@@ -128,6 +126,7 @@ class _AdSettingPageState extends State<AdSettingPage> {
                 title: S.current.ad,
                 remote: remoteEnabled,
                 local: setting.enabled,
+                enabled: AppAds.instance.supported,
                 fallback: false,
                 onChanged: (v) => setting.enabled = v,
               ),
@@ -147,33 +146,32 @@ class _AdSettingPageState extends State<AdSettingPage> {
                 ),
             ],
           ),
-          if (showBanner || showSplash || showInterstitial)
-            TileGroup(
-              header: S.current.ad_types,
-              children: [
-                if (showBanner)
-                  _switchTile(
-                    title: S.current.ad_type_banner,
-                    remote: remoteAd.banner.enabled,
-                    local: setting.banner,
-                    onChanged: (v) => setting.banner = v,
-                  ),
-                if (showSplash)
-                  _switchTile(
-                    title: S.current.ad_type_app_open,
-                    remote: remoteAd.splash.enabled,
-                    local: setting.splash,
-                    onChanged: (v) => setting.splash = v,
-                  ),
-                if (showInterstitial)
-                  _switchTile(
-                    title: S.current.ad_type_interstitial,
-                    remote: remoteAd.interstitial.enabled,
-                    local: setting.interstitial,
-                    onChanged: (v) => setting.interstitial = v,
-                  ),
-              ],
-            ),
+          TileGroup(
+            header: S.current.ad_types,
+            children: [
+              _switchTile(
+                title: S.current.ad_type_banner,
+                remote: remoteAd.banner.enabled,
+                local: setting.banner,
+                enabled: AppAds.instance.supportBannerAd,
+                onChanged: (v) => setting.banner = v,
+              ),
+              _switchTile(
+                title: S.current.ad_type_app_open,
+                remote: remoteAd.splash.enabled,
+                local: setting.splash,
+                enabled: AppAds.instance.supportSplashAd,
+                onChanged: (v) => setting.splash = v,
+              ),
+              _switchTile(
+                title: S.current.ad_type_interstitial,
+                remote: remoteAd.interstitial.enabled,
+                local: setting.interstitial,
+                enabled: AppAds.instance.supportInterstitialAd,
+                onChanged: (v) => setting.interstitial = v,
+              ),
+            ],
+          ),
           TileGroup(
             header: S.current.privacy_and_feedback,
             children: [

@@ -5,6 +5,12 @@ import ObjectiveC
 import UIKit
 
 public final class GroMoreSplash: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate, BUMSplashAdDelegate {
+    private final class MotionPrivacyProvider: NSObject, BUAdSDKPrivacyProvider {
+        func privacyConfig() -> [AnyHashable: Any]? {
+            return ["motion_info": "0"]
+        }
+    }
+
     private let channel: FlutterMethodChannel
     private weak var scene: UIWindowScene?
     private var pending: FlutterResult?
@@ -66,6 +72,10 @@ public final class GroMoreSplash: NSObject, FlutterPlugin, FlutterSceneLifeCycle
         let args = call.arguments as? [String: Any]
         let id = args?["id"] as? String
         switch call.method {
+        case "disableMotionInteractions":
+            // Unionad uses this shared configuration when it starts the SDK.
+            BUAdSDKConfiguration.configuration().privacyProvider = MotionPrivacyProvider()
+            result(nil)
         case "isReady": result(isReady)
         case "prepare":
             prepare(args: args, result: result)
