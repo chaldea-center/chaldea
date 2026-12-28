@@ -14,7 +14,7 @@ const int kMaxRandomMissionCount = 20;
 class FakerRuntimeEvent extends FakerRuntimeBase {
   FakerRuntimeEvent(super.runtime);
 
-  // random mission
+  // ===================== Random mission =====================
   late final randomMissionStat = runtime.agentData.randomMissionStat;
   late final _randomMissionOption = agent.user.randomMission;
 
@@ -36,12 +36,12 @@ class FakerRuntimeEvent extends FakerRuntimeBase {
     for (final _ in range(_randomMissionOption.maxFreeCount)) {
       for (final i in range(max(1, _randomMissionOption.discardLoopCount))) {
         if (i > 0) {
-          await _discardMission(2);
+          await _cancelRandomMissions(2);
         }
         while (mstData.randomMissionProgress.length <= kMaxRandomMissionCount - 2) {
-          await _procQuest(cq, true);
+          await _runRandomMissionQuest(cq, true);
           if (mstData.randomMissionProgress.length == kMaxRandomMissionCount - 1) {
-            await _discardMission(1);
+            await _cancelRandomMissions(1);
           }
         }
         // if (discardNum == 0) break;
@@ -51,12 +51,12 @@ class FakerRuntimeEvent extends FakerRuntimeBase {
         if (openRate > 0.6) break;
         await Future.delayed(Duration(seconds: 2));
       }
-      final nextQuest = _findNextFreeQuest(fqs);
-      await _procQuest(nextQuest, false);
+      final nextQuest = _selectNextRandomMissionQuest(fqs);
+      await _runRandomMissionQuest(nextQuest, false);
     }
   }
 
-  Future<int> _discardMission(int maxCount) async {
+  Future<int> _cancelRandomMissions(int maxCount) async {
     final randomMissionProgress = mstData.randomMissionProgress;
     final removeItemIds = _randomMissionOption.itemWeights.entries
         .where((e) => e.value <= 0)
@@ -86,7 +86,7 @@ class FakerRuntimeEvent extends FakerRuntimeBase {
     return removeItemIds.length;
   }
 
-  Future<void> _procQuest(Quest quest, bool isCQ) async {
+  Future<void> _runRandomMissionQuest(Quest quest, bool isCQ) async {
     if (quest.flags.contains(QuestFlag.dropFirstTimeOnly) != isCQ || (quest.consume == 5) != isCQ) {
       throw SilentException('Quest ${quest.id}(${quest.lName.l}), isCQ=$isCQ.');
     }
@@ -98,6 +98,9 @@ class FakerRuntimeEvent extends FakerRuntimeBase {
     final battleOption = agent.user.curBattleOption;
     if (battleOption.useCampaignItem) {
       throw SilentException('Don not use Teapot for random mission.');
+    }
+    if (battleOption.useStormPod) {
+      throw SilentException('Do not use Storm Pod for random mission.');
     }
     battleOption
       ..questId = quest.id
@@ -157,7 +160,7 @@ class FakerRuntimeEvent extends FakerRuntimeBase {
     }
   }
 
-  QuestPhase _findNextFreeQuest(List<QuestPhase> quests) {
+  QuestPhase _selectNextRandomMissionQuest(List<QuestPhase> quests) {
     quests = _randomMissionOption.enabledQuests.isEmpty
         ? quests.where((e) => e.recommendLevel >= QuestLevel.k90pp).toList()
         : quests.where((e) => _randomMissionOption.enabledQuests.contains(e.id)).toList();
@@ -204,7 +207,7 @@ class FakerRuntimeEvent extends FakerRuntimeBase {
     return stats.first.quest;
   }
 
-  // box gacha
+  // ===================== Box gacha =====================
   Future<void> boxGachaDraw({
     required EventLottery lottery,
     required int drawNumOnce,

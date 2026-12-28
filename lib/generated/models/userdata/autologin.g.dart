@@ -287,6 +287,7 @@ AutoBattleOptions _$AutoBattleOptionsFromJson(Map json) => $checkedCreate('AutoB
     npcSupportId: $checkedConvert('npcSupportId', (v) => (v as num?)?.toInt() ?? 0),
     useCampaignItem: $checkedConvert('useCampaignItem', (v) => v as bool? ?? false),
     campaignItemId: $checkedConvert('campaignItemId', (v) => (v as num?)?.toInt() ?? 0),
+    useStormPod: $checkedConvert('useStormPod', (v) => v as bool? ?? false),
     questCondDefault: $checkedConvert('questCondDefault', (v) => v as bool?),
     stopIfBondLimit: $checkedConvert('stopIfBondLimit', (v) => v as bool? ?? true),
     resultType: $checkedConvert(
@@ -346,6 +347,7 @@ Map<String, dynamic> _$AutoBattleOptionsToJson(AutoBattleOptions instance) => <S
   'npcSupportId': instance.npcSupportId,
   'useCampaignItem': instance.useCampaignItem,
   'campaignItemId': instance.campaignItemId,
+  'useStormPod': instance.useStormPod,
   'questCondDefault': instance.questCondDefault,
   'stopIfBondLimit': instance.stopIfBondLimit,
   'resultType': _$BattleResultTypeEnumMap[instance.resultType]!,

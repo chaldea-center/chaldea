@@ -566,6 +566,11 @@ class FakerRuntimeBattle extends FakerRuntimeBase {
       followerGrandGraphId = followerSvt.grandGraphId;
     }
 
+    // Campaign 71514 allows an extra Storm Pod, but never alongside one already in consumeItem.
+    final useRewardAddItemIds = options.useStormPod && !questPhaseEntity.hasStormPodConsume
+        ? [Items.stormPodId]
+        : const <int>[];
+
     final resp = await agent.battleSetup(
       questId: options.questId,
       questPhase: options.questPhase,
@@ -578,6 +583,7 @@ class FakerRuntimeBattle extends FakerRuntimeBase {
       enemySelect: questSelect,
       questSelect: questSelect,
       campaignItemId: campaignItemId,
+      useRewardAddItemIds: useRewardAddItemIds,
       userEquipId: userEquipId,
     );
     // reset npcSupportId if not using support npc

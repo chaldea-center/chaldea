@@ -338,6 +338,7 @@ class AutoBattleOptions {
   int npcSupportId = 0;
   bool useCampaignItem;
   int campaignItemId = 0;
+  bool useStormPod = false;
   bool? questCondDefault;
   // result
   bool stopIfBondLimit;
@@ -376,6 +377,7 @@ class AutoBattleOptions {
     this.npcSupportId = 0,
     this.useCampaignItem = false,
     this.campaignItemId = 0,
+    this.useStormPod = false,
     this.questCondDefault,
     this.stopIfBondLimit = true,
     this.resultType = BattleResultType.win,

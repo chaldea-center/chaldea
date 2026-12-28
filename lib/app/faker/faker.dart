@@ -57,6 +57,12 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
 
   AutoBattleOptions get battleOption => agent.user.curBattleOption;
 
+  QuestPhase? get _curQuestPhase =>
+      AtlasApi.questPhaseCache(battleOption.questId, battleOption.questPhase, null, runtime.region) ??
+      AtlasApi.questPhaseCache(battleOption.questId, battleOption.questPhase);
+
+  bool get _useExtraStormPod => battleOption.useStormPod && !(_curQuestPhase?.hasStormPodConsume ?? false);
+
   /// Collapse progress of the pinned status header (0 expanded, 1 collapsed),
   /// published to the app bar crossfade. The delegate reports progress during
   /// its own build, so the value is written from a post-frame hook; listeners
@@ -1216,9 +1222,7 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
     final quest = db.gameData.quests[battleOption.questId];
     final previousQuest = db.gameData.quests[battleOption.questId - 1];
     final nextQuest = db.gameData.quests[battleOption.questId + 1];
-    final questPhase =
-        AtlasApi.questPhaseCache(battleOption.questId, battleOption.questPhase, null, runtime.region) ??
-        AtlasApi.questPhaseCache(battleOption.questId, battleOption.questPhase);
+    final questPhase = _curQuestPhase;
 
     final userQuest = mstData.userQuest[battleOption.questId];
     final now = DateTime.now().timestamp;
@@ -1561,7 +1565,7 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
       battleOption.campaignItemId = 0;
     }
 
-    children.add(DividerWithTitle(title: Transl.itemNames('星見のティーポット').l));
+    children.add(const DividerWithTitle(title: 'Campaign Items'));
     children.add(
       SwitchListTile.adaptive(
         dense: true,
@@ -1635,6 +1639,25 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
       );
     }
 
+    final stormPodInConsume = questPhase?.hasStormPodConsume ?? false;
+    children.add(
+      SwitchListTile.adaptive(
+        dense: true,
+        value: _useExtraStormPod,
+        secondary: Item.iconBuilder(context: context, item: null, itemId: Items.stormPodId, jumpToDetail: false),
+        title: const Text('Use Storm Pod'),
+        onChanged: stormPodInConsume
+            ? null
+            : (v) {
+                runtime.lockTask(() {
+                  setState(() {
+                    battleOption.useStormPod = v;
+                  });
+                });
+              },
+      ),
+    );
+
     // AP Half
     children.add(const Divider());
     children.add(
@@ -1658,6 +1681,8 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
           children: [
             if (battleOption.useCampaignItem)
               CenterWidgetSpan(child: db.getIconImage(AssetURL.i.items(Items.teapotId), width: 24, height: 24)),
+            if (_useExtraStormPod)
+              CenterWidgetSpan(child: db.getIconImage(AssetURL.i.items(Items.stormPodId), width: 24, height: 24)),
           ],
         ),
       ),
@@ -2269,7 +2294,17 @@ class _FakeGrandOrderState extends State<FakeGrandOrder> with FakerRuntimeStateM
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: const EdgeInsets.symmetric(horizontal: 16),
         ),
-        child: Text([if (battleOption.useCampaignItem) '🫖', 'Loop ×${battleOption.loopCount}'].join('')),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              if (battleOption.useCampaignItem)
+                CenterWidgetSpan(child: db.getIconImage(AssetURL.i.items(Items.teapotId), width: 20, height: 20)),
+              if (_useExtraStormPod)
+                CenterWidgetSpan(child: db.getIconImage(AssetURL.i.items(Items.stormPodId), width: 20, height: 20)),
+              TextSpan(text: 'Loop ×${battleOption.loopCount}'),
+            ],
+          ),
+        ),
       ),
       PopupMenuButton(
         itemBuilder: (context) => <PopupMenuEntry>[

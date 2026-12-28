@@ -543,6 +543,8 @@ class QuestPhase extends Quest {
   @override
   bool get isNoBattle => stages.isEmpty;
 
+  bool get hasStormPodConsume => consumeItem.any((e) => e.itemId == Items.stormPodId);
+
   List<QuestEnemy> get allEnemies => [for (final stage in stages) ...stage.enemies];
 
   String? get enemyHashOrTotal {
