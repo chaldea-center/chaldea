@@ -825,6 +825,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "grand_board": MessageLookupByLibrary.simpleMessage("Grand Class Board"),
     "grand_board_war": MessageLookupByLibrary.simpleMessage("Grand Duel"),
     "grand_servant": MessageLookupByLibrary.simpleMessage("Grand Servant"),
+    "grand_substitute_war": MessageLookupByLibrary.simpleMessage("Grand Substitute"),
     "growth_curve": MessageLookupByLibrary.simpleMessage("Growth Curve"),
     "guda_female": MessageLookupByLibrary.simpleMessage("Gudako"),
     "guda_male": MessageLookupByLibrary.simpleMessage("Gudao"),

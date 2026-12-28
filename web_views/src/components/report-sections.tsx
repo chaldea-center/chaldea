@@ -36,12 +36,7 @@ export class ReportSections {
               : ReportSections.fullSummonSection(text, summons)}
           </div>
         ) : null}
-        {splitCounts && summons ? (
-          <div className="observatory-summon-counts">
-            {summons.counts}
-            {summons.notes}
-          </div>
-        ) : null}
+        {splitCounts && summons ? <div className="observatory-summon-counts">{summons.counts}</div> : null}
       </div>
     );
   }
@@ -175,7 +170,7 @@ export class ReportSections {
             {ReportSections.enhancementSpend('crystal', crystalSpent, text)}
           </div>
         </div>
-        {text.language === 'zh' ? <ReportNote text="各项统计中，重复从者只计一次。" /> : null}
+        <ReportNote text={text.copy.report_enhancement_note} />
       </Section>
     );
   }
@@ -269,14 +264,14 @@ export class ReportSections {
 
   static Quests({ data, text }: SectionProps) {
     const quests = [
-      [data.quests.free[0], text.copy.chaldea_report_most_free, false],
-      [data.quests.eventFree[0], text.copy.chaldea_report_most_event_free, false],
-      [data.quests.raid[0], text.copy.chaldea_report_most_raid, false],
-      [data.quests.challengeFail[0], text.copy.chaldea_report_most_fail, true],
+      [data.quests.free[0], text.copy.report_quest_free, false],
+      [data.quests.eventFree[0], text.copy.report_quest_event_free, false],
+      [data.quests.raid[0], text.copy.report_quest_raid, false],
+      [data.quests.challengeFail[0], text.copy.report_quest_fail, true],
     ] as const;
     const battles = data.quests.grandBattles ?? [];
-    const { finalChapterClears = 0 } = data.quests;
-    const hasBattles = finalChapterClears > 0 || battles.some((battle) => battle.clearNum > 0);
+    const raids = data.quests.part2FinalChapterRaids ?? [];
+    const hasBattles = battles.some((battle) => battle.clearNum > 0) || raids.some((raid) => raid.clearNum > 0);
     return (
       <Section title={text.copy.chaldea_report_quests_stat} scope="BATTLES" motif="quest">
         {quests.some(([quest]) => quest) ? (
@@ -286,7 +281,8 @@ export class ReportSections {
         ) : hasBattles ? null : (
           <p className="caption">{text.copy.empty_hint}</p>
         )}
-        <Chart.GrandBattles battles={battles} finalChapterClears={finalChapterClears} text={text} />
+        <Chart.GrandBattles battles={battles} text={text} />
+        <Chart.Part2FinalChapter raids={raids} text={text} />
       </Section>
     );
   }
@@ -414,13 +410,10 @@ export class ReportSections {
   ) {
     return ReportSections.summonSection(
       text,
-      <>
-        <div className={wide && parts.ratePanel ? 'report-columns' : 'summon-panels'}>
-          {parts.ratePanel}
-          {parts.counts}
-        </div>
-        {parts.notes}
-      </>,
+      <div className={wide && parts.ratePanel ? 'report-columns' : 'summon-panels'}>
+        {parts.ratePanel}
+        {parts.counts}
+      </div>,
     );
   }
 
@@ -519,17 +512,13 @@ export class ReportSections {
             {text.count(summon.friendPulls)} <small>{text.copy.summon_pull_unit}</small>
           </dd>
         </dl>
-      </div>
-    );
-    const notes = (
-      <>
         <ReportNote text={text.copy.report_summon_note} />
         {data.warnings?.some((warning) => warning.type === 'gacha') ? (
           <ReportNote warning text={text.copy.report_warning_gacha_short} />
         ) : null}
-      </>
+      </div>
     );
-    return { ratePanel, counts, notes };
+    return { ratePanel, counts };
   }
 
   static SummonRankings({ data, text, background }: SectionProps & { background?: boolean }) {

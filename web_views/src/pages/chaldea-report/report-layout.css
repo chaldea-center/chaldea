@@ -229,16 +229,12 @@ section.block {
 }
 
 .by-rarity {
-  margin-block: var(--space-2);
-}
-
-.rarity {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) minmax(0, min(35%, 3.75rem));
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
   gap: var(--space-1);
+  margin-block: var(--space-2);
   font-size: var(--text-sm);
-  margin-block: var(--space-1);
 }
 
 .track {
@@ -311,8 +307,11 @@ section.block {
 
 .quest,
 .item {
-  padding: 9px 0;
   font-size: var(--text-label);
+}
+
+.item {
+  padding: 9px 0;
 }
 
 .item:not(:last-child) {
@@ -320,17 +319,18 @@ section.block {
 }
 
 .quest {
-  --quest-thumb-width: 62px;
+  --quest-thumb-width: 32px;
 
   position: relative;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  padding-block: calc(var(--space-1) / 2);
 }
 
 .quest + .quest::before {
   content: '';
   position: absolute;
   inset-block-start: 0;
-  inset-inline: calc(var(--quest-thumb-width) + var(--space-3)) 0;
+  inset-inline: calc(var(--quest-thumb-width) + var(--space-2)) 0;
   border-block-start: var(--rule);
 }
 
@@ -345,6 +345,21 @@ section.block {
   overflow-wrap: anywhere;
 }
 
+.quest > div:nth-child(2) {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.quest > div:nth-child(2) .roles {
+  flex: none;
+  white-space: nowrap;
+}
+
+.quest > div:nth-child(2) .record-title {
+  flex: 1;
+}
+
 .quest .count,
 .item .count {
   flex: none;
@@ -355,7 +370,7 @@ section.block {
   place-items: center;
   flex: none;
   width: var(--quest-thumb-width);
-  height: 48px;
+  height: 24px;
   background: transparent;
   overflow: hidden;
 }
@@ -1156,11 +1171,11 @@ footer {
 }
 
 .rarity-count {
-  display: block;
-  width: 100%;
-  height: var(--space-4);
-  fill: var(--ink);
-  font: var(--text-xs) var(--digits);
+  color: var(--ink);
+  font-family: var(--digits);
+  font-size: var(--text-xs);
+  text-align: end;
+  white-space: nowrap;
 }
 
 .summon-rankings {
@@ -3072,12 +3087,12 @@ header.has-preview-controls time {
 
 .enhancement-groups {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
 .enhancement-groups > div + div {
   border-top: var(--rule);
-  padding-block-start: var(--space-4);
+  padding-block-start: var(--space-6);
 }
 
 .enhancement-groups .data-subhead,
@@ -3089,7 +3104,7 @@ header.has-preview-controls time {
 .enhancement-milestones {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-block-end: 0;
+  margin-block: var(--space-3) 0;
 }
 
 .enhancement-skill-head {
@@ -3100,7 +3115,7 @@ header.has-preview-controls time {
 }
 
 .enhancement-skill + .enhancement-skill {
-  margin-block-start: var(--space-4);
+  margin-block-start: var(--space-5);
 }
 
 .enhancement-skill h4 {
@@ -3111,7 +3126,7 @@ header.has-preview-controls time {
 .enhancement-skill .enhancement-milestones {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
   gap: var(--space-2);
-  margin-block-start: var(--space-1);
+  margin-block-start: var(--space-2);
 }
 
 .enhancement-sum {
@@ -3132,7 +3147,7 @@ header.has-preview-controls time {
   display: block;
   inline-size: 100%;
   block-size: var(--space-2);
-  margin-block-start: var(--space-2);
+  margin-block-start: var(--space-3);
 }
 
 .skill-share-full {
@@ -3171,7 +3186,7 @@ header.has-preview-controls time {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  margin: var(--space-2) 0 0;
+  margin: var(--space-4) 0 0;
   font-size: var(--text-sm);
 }
 
@@ -3264,13 +3279,6 @@ header.has-preview-controls time {
   margin-inline-end: var(--space-1);
   border-radius: var(--radius-full);
   background: var(--grand-battle-color);
-}
-
-/* 戴冠战图例：左半实底（戴冠战）、右半斜纹（名代战），两类同色合并计数。 */
-.grand-battles-summary > div[data-battle-kind='grand-duel'] .battle-swatch {
-  background:
-    linear-gradient(to right, var(--grand-battle-color) 50%, transparent 50%),
-    repeating-linear-gradient(45deg, var(--grand-battle-color) 0 2px, transparent 2px 3px);
 }
 
 .grand-battles-summary > div {

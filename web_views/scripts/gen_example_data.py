@@ -109,6 +109,7 @@ def copy_source(logintop: str, gamedata: str) -> tuple[str, str]:
         "servants.*.json",
         "mstGacha.*.json",
         "questPhases.*.json",
+        "questPhaseDetails.*.json",
         "wars.*.json",
         "mappingData.*.json",
         "mappingPatch.json",
@@ -187,6 +188,7 @@ def main() -> None:
     servants = merge_lists(os.path.join(gamedata_dir, "servants.*.json"))
     gachas = merge_lists(os.path.join(gamedata_dir, "mstGacha.*.json"))
     quests = merge_lists(os.path.join(gamedata_dir, "questPhases.*.json"))
+    quest_phase_details = merge_lists(os.path.join(gamedata_dir, "questPhaseDetails.*.json"))
     wars = merge_lists(os.path.join(gamedata_dir, "wars.*.json"))
     mystic_codes = merge_lists(os.path.join(gamedata_dir, "mysticCodes.json"))
     const_data = load_json(os.path.join(gamedata_dir, "constData.json"))
@@ -218,6 +220,11 @@ def main() -> None:
         if qid not in quest_by_id or q.get("phase", 0) < quest_by_id[qid].get("phase", 0):
             quest_by_id[qid] = q
     quest_by_id.update(war_quests)
+    quest_phase_class_ids = {}
+    for detail in quest_phase_details:
+        classes = detail.get("classIds") or []
+        if classes:
+            quest_phase_class_ids[(int(detail["questId"]), int(detail["phase"]))] = int(classes[0])
 
     user_game = table(cache, "userGame")[0]
     user_login = table(cache, "userLogin")[0]
@@ -611,14 +618,31 @@ def main() -> None:
     remap = const_data.get("sameQuestRemap") or {}
     clear_counts = {int(q["questId"]): int(q.get("clearNum") or 0) for q in user_quests}
     grand_battle_groups = {war_id: {} for war_id in grand_battle_wars}
-    final_chapter_clears = 0
+    final_chapter_war_id = (const_data.get("constants") or {}).get("chapter2LastWarId", 407)
+    final_chapter_groups = {}
     for quest_id, quest in war_quests.items():
         war_id = quest.get("warId")
         if quest.get("afterClear") not in {"repeatFirst", "repeatLast"}:
             continue
         flags = quest.get("flags") or []
-        if war_id == 407 and "raid" in flags:
-            final_chapter_clears += clear_counts.get(quest_id, 0)
+        if war_id == final_chapter_war_id and "raid" in flags:
+            raid_days = [
+                cond.get("value", 0)
+                for cond in quest.get("releaseConditions") or []
+                if cond.get("type") == "raidAlive"
+            ]
+            if len(raid_days) != 1:
+                continue
+            raid_day = raid_days[0]
+            phase = (quest.get("phases") or [1])[0]
+            class_id = quest_phase_class_ids.get((quest_id, phase))
+            group = final_chapter_groups.setdefault(
+                raid_day,
+                {"raidDay": raid_day, "clearNum": 0, "classId": class_id},
+            )
+            group["clearNum"] += clear_counts.get(quest_id, 0)
+            if group["classId"] is None:
+                group["classId"] = class_id
         if war_id not in grand_battle_groups:
             continue
         no_battle_phases = set(quest.get("phasesNoBattle") or [])
@@ -638,7 +662,19 @@ def main() -> None:
             count = 108
         grand_battles.append({"warId": war_id, "clearNum": count, "classId": class_id, "kind": kind})
     quests_payload["grandBattles"] = grand_battles
-    quests_payload["finalChapterClears"] = 360 if final_chapter_clears <= 100 else final_chapter_clears
+    final_chapter_total = sum(group["clearNum"] for group in final_chapter_groups.values())
+    if final_chapter_total <= 100:
+        demo_counts = {1: 40, 2: 52, 3: 36, 4: 44, 5: 28, 6: 50, 7: 62, 28: 48}
+        for group in final_chapter_groups.values():
+            if group["classId"] in demo_counts:
+                group["clearNum"] = demo_counts[group["classId"]]
+    if any(group["clearNum"] > 0 for group in final_chapter_groups.values()):
+        for group in final_chapter_groups.values():
+            if group["classId"] is None:
+                group["classId"] = 97  # SvtClass.unknown
+        quests_payload["part2FinalChapterRaids"] = sorted(
+            final_chapter_groups.values(), key=lambda group: (group["classId"], group["raidDay"])
+        )
 
     servant_jp_names = {}
     for entry in svts:

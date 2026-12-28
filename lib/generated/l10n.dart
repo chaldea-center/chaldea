@@ -4039,6 +4039,11 @@ class S {
     return Intl.message('Grand Servant', name: 'grand_servant', desc: '', locale: localeName, args: []);
   }
 
+  /// `Grand Substitute`
+  String get grand_substitute_war {
+    return Intl.message('Grand Substitute', name: 'grand_substitute_war', desc: '', locale: localeName, args: []);
+  }
+
   /// `Growth Curve`
   String get growth_curve {
     return Intl.message('Growth Curve', name: 'growth_curve', desc: '', locale: localeName, args: []);

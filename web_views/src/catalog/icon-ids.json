@@ -10,6 +10,7 @@
     "caster": 5,
     "assassin": 6,
     "berserker": 7,
+    "pretender": 28,
     "ALL": 1001,
     "EXTRA": 1002,
     "EXTRA1": 1004,

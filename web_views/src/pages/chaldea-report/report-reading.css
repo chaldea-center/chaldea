@@ -18,6 +18,10 @@
   margin-block-start: 0;
 }
 
+.report-root .enhancement-groups .data-subhead {
+  margin-block-end: var(--space-3);
+}
+
 .report-root .pool-group .data-subhead {
   margin-block: 0 var(--space-2);
   padding: 0;
@@ -59,6 +63,11 @@
 .report-root .resource-totals thead th {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+.report-root .quest .roles {
+  font-size: var(--text-xs);
+  font-weight: 400;
 }
 
 .report-root .report-milestones .report-value {
@@ -105,11 +114,7 @@
   white-space: nowrap;
 }
 
-.report-root .rarity {
-  gap: var(--space-2);
-}
-
-.report-root .rarity .track {
+.report-root .by-rarity .track {
   height: var(--space-1);
   border-radius: 0;
 }
@@ -187,8 +192,7 @@
     flex-direction: column;
   }
 
-  .report-pair .years,
-  .report-pair .quest {
+  .report-pair .years {
     flex-grow: 1;
   }
 }

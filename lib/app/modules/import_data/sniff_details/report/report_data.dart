@@ -156,7 +156,7 @@ class FgoAnnualReportData {
     8413: (cls: SvtClass.EXTRA, kind: grandSubstituteKind),
   };
   final Map<int, int> grandBattleClearCounts;
-  final int finalChapterClears;
+  final List<({int raidDay, int clearNum, int classId})> part2FinalChapterRaids;
   List<UserQuestStat> mostClearFreeQuests = [];
   List<UserQuestStat> mostClearEventFreeQuests = [];
   List<UserQuestStat> mostClearRaidQuests = [];
@@ -185,7 +185,7 @@ class FgoAnnualReportData {
       companions = _readCompanions(mstData, userGame),
       grand = ReportGrandData.read(mstData),
       grandBattleClearCounts = _readGrandBattleClearCounts(mstData),
-      finalChapterClears = _readFinalChapterClears(mstData),
+      part2FinalChapterRaids = _readPart2FinalChapterRaids(mstData),
       _ownedItemCounts = {
         for (final id in [Items.lanternId, Items.greatLanternId, Items.grailId, Items.crystalId, Items.svtAnonymousId])
           id: mstData.getItemOrSvtNum(id),
@@ -218,15 +218,31 @@ class FgoAnnualReportData {
     return battles;
   }
 
-  static int _readFinalChapterClears(MasterDataManager data) {
+  static List<({int raidDay, int clearNum, int classId})> _readPart2FinalChapterRaids(MasterDataManager data) {
     final war = db.gameData.wars[db.gameData.constData.constants.chapter2LastWarId];
-    var total = 0;
-    for (final quest in war?.quests ?? const <Quest>[]) {
-      if (quest.isAnyRaid && quest.afterClear.isRepeat) {
-        total += data.userQuest[quest.id]?.clearNum ?? 0;
-      }
+    if (war == null) return [];
+    final groups = <int, ({int clearNum, int? classId})>{};
+    for (final quest in war.quests) {
+      if (!quest.isAnyRaid || !quest.afterClear.isRepeat) continue;
+      // A raidAlive condition can reference an event different from the war's event.
+      final raid = quest.releaseConditions.where((cond) => cond.type == .raidAlive).singleOrNull;
+      if (raid == null) continue;
+      final raidDay = raid.value;
+      final previous = groups[raidDay];
+      final phaseKey = quest.id * 100 + (quest.phases.firstOrNull ?? 1);
+      final classId = db.gameData.questPhaseDetails[phaseKey]?.classIds.firstOrNull;
+      groups[raidDay] = (
+        clearNum: (previous?.clearNum ?? 0) + (data.userQuest[quest.id]?.clearNum ?? 0),
+        classId: previous?.classId ?? classId,
+      );
     }
-    return total;
+    return [
+      for (final MapEntry(key: raidDay, value: (:clearNum, :classId)) in groups.entries)
+        (raidDay: raidDay, clearNum: clearNum, classId: classId ?? SvtClass.unknown.value),
+    ]..sort((a, b) {
+      final byClass = a.classId.compareTo(b.classId);
+      return byClass == 0 ? a.raidDay.compareTo(b.raidDay) : byClass;
+    });
   }
 
   static SvtClass _classGroupOf(SvtClass svtClass) =>

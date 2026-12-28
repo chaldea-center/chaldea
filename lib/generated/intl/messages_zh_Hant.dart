@@ -735,6 +735,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "grand_board": MessageLookupByLibrary.simpleMessage("冠位职阶星图"),
     "grand_board_war": MessageLookupByLibrary.simpleMessage("冠位戴冠战"),
     "grand_servant": MessageLookupByLibrary.simpleMessage("冠位从者"),
+    "grand_substitute_war": MessageLookupByLibrary.simpleMessage("冠位名代战"),
     "growth_curve": MessageLookupByLibrary.simpleMessage("成長曲線"),
     "guda_female": MessageLookupByLibrary.simpleMessage("咕噠子"),
     "guda_male": MessageLookupByLibrary.simpleMessage("咕噠夫"),

@@ -78,19 +78,49 @@ class ReportShareTests {
       );
     });
 
-    test('accepts Final Chapter clears independently of Crown battles and validates the count', () => {
-      const { grandBattles, ...ranks } = payload.quests;
+    test('accepts Part 2 Final Chapter pillar raids independently and validates unique rows', () => {
+      const { grandBattles } = payload.quests;
+      const ranks = { ...payload.quests };
+      delete ranks.grandBattles;
+      delete ranks.part2FinalChapterRaids;
+      assert.deepEqual(ReportData.parse({ ...payload, quests: ranks }).quests, ranks);
+      const raids = [
+        { raidDay: 6, clearNum: 5, classId: 1 },
+        { raidDay: 1, clearNum: 0, classId: 7 },
+      ];
       for (const quests of [ranks, { ...ranks, grandBattles }]) {
-        for (const finalChapterClears of [0, 1234]) {
-          const report = ReportData.parse({ ...payload, quests: { ...quests, finalChapterClears } });
-          assert.equal(report.quests.finalChapterClears, finalChapterClears);
-        }
-        for (const finalChapterClears of [-1, 1.5, '1', null, 100_000_001]) {
-          assert.throws(
-            () => ReportData.parse({ ...payload, quests: { ...quests, finalChapterClears } }),
-            /Invalid chaldea-report/,
-          );
-        }
+        const report = ReportData.parse({ ...payload, quests: { ...quests, part2FinalChapterRaids: raids } });
+        assert.deepEqual(report.quests.part2FinalChapterRaids, raids);
+      }
+      const [raid] = raids;
+      const unknownClassRaids = raids.map((row) => ({ ...row, classId: 97 }));
+      assert.deepEqual(
+        ReportData.parse({ ...payload, quests: { ...ranks, part2FinalChapterRaids: unknownClassRaids } }).quests
+          .part2FinalChapterRaids,
+        unknownClassRaids,
+      );
+      for (const invalid of [
+        [raid, { ...raid }],
+        [raid, { ...raid, classId: 28 }],
+        [{ ...raid, clearNum: -1 }],
+        [{ ...raid, clearNum: 1.5 }],
+        [{ ...raid, clearNum: '1' }],
+        [{ ...raid, raidDay: '6' }],
+        [{ ...raid, classId: null }],
+        Array.from({ length: 9 }, (_, index) => ({ raidDay: index + 1, clearNum: 0, classId: index + 1 })),
+      ]) {
+        assert.throws(
+          () => ReportData.parse({ ...payload, quests: { ...ranks, part2FinalChapterRaids: invalid } }),
+          /Invalid chaldea-report/,
+        );
+      }
+      for (const key of ['raidDay', 'clearNum', 'classId']) {
+        const incomplete = { ...raid };
+        delete incomplete[key];
+        assert.throws(
+          () => ReportData.parse({ ...payload, quests: { ...ranks, part2FinalChapterRaids: [incomplete] } }),
+          /Invalid chaldea-report/,
+        );
       }
     });
 

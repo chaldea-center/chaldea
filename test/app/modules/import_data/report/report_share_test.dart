@@ -193,29 +193,99 @@ class ReportShareTests {
       expect(mstData.getSvtAppendSkillLvs(servant), [10, 6, 7, 8, 9]);
     });
 
-    test('projects repeatable crown battles and counts Final Chapter raids separately', () {
+    test('projects repeatable crown battles and part 2 Final Chapter pillar raids', () {
+      const finalChapterEventId = 80593;
+      QuestRelease raidAlive(int day, {int eventId = finalChapterEventId}) =>
+          QuestRelease(type: .raidAlive, targetId: eventId, value: day);
+
       final game = db.gameData;
       final originalWars = game.wars;
       final originalConstants = game.constData;
+      final originalQuestPhaseDetails = game.questPhaseDetails;
       addTearDown(() {
         game.wars = originalWars;
         game.constData = originalConstants;
+        game.questPhaseDetails = originalQuestPhaseDetails;
       });
       game.constData = ConstGameData(sameQuestRemap: {101: 103, 102: 103});
+      game.questPhaseDetails = {
+        30201: BasicQuestPhaseDetail(questId: 302, phase: 1, classIds: [7, 2]),
+        40101: BasicQuestPhaseDetail(questId: 401, phase: 1, classIds: [1]),
+        50101: BasicQuestPhaseDetail(questId: 501, phase: 1, classIds: [2]),
+        50102: BasicQuestPhaseDetail(questId: 501, phase: 2, classIds: [28]),
+      };
       game.wars = {
         407: NiceWar(
           id: 407,
+          eventId: finalChapterEventId,
           spots: [
             NiceSpot(
-              id: 3,
+              id: 40712,
               mapId: 0,
               name: '',
               quests: [
-                Quest(id: 301, afterClear: .repeatLast, flags: [.raid], closedAt: 1),
-                Quest(id: 302, afterClear: .repeatFirst, flags: [.raid, .dropFirstTimeOnly]),
-                Quest(id: 303, flags: [.raid]),
-                Quest(id: 304, afterClear: .repeatLast),
-                Quest(id: 305, afterClear: .repeatLast, flags: [.raid]),
+                Quest(
+                  id: 301,
+                  spotId: 40712,
+                  afterClear: .repeatLast,
+                  flags: [.raid],
+                  releaseConditions: [raidAlive(1)],
+                  closedAt: 1,
+                ),
+                Quest(id: 303, spotId: 40712, flags: [.raid], releaseConditions: [raidAlive(1)]),
+                Quest(id: 304, spotId: 40712, afterClear: .repeatLast, releaseConditions: [raidAlive(1)]),
+                Quest(id: 305, spotId: 40712, afterClear: .repeatLast, flags: [.raid]),
+                Quest(
+                  id: 306,
+                  spotId: 40712,
+                  afterClear: .repeatLast,
+                  flags: [.raid],
+                  releaseConditions: [
+                    raidAlive(1),
+                    raidAlive(2, eventId: finalChapterEventId + 1),
+                  ],
+                ),
+              ],
+            ),
+            NiceSpot(
+              id: 40713,
+              mapId: 0,
+              name: '',
+              quests: [
+                Quest(
+                  id: 302,
+                  spotId: 40713,
+                  afterClear: .repeatFirst,
+                  flags: [.raid, .dropFirstTimeOnly],
+                  releaseConditions: [raidAlive(1, eventId: finalChapterEventId + 1)],
+                ),
+                Quest(
+                  id: 401,
+                  spotId: 40713,
+                  afterClear: .repeatLast,
+                  flags: [.raid],
+                  releaseConditions: [
+                    QuestRelease(type: .date, targetId: 0, value: 2),
+                    raidAlive(6),
+                  ],
+                  closedAt: 1,
+                ),
+              ],
+            ),
+            NiceSpot(
+              id: 40714,
+              mapId: 0,
+              name: '',
+              quests: [
+                Quest(
+                  id: 501,
+                  spotId: 40714,
+                  afterClear: .repeatLast,
+                  phases: [2],
+                  flags: [.raid],
+                  releaseConditions: [raidAlive(8)],
+                  closedAt: 1,
+                ),
               ],
             ),
           ],
@@ -267,13 +337,15 @@ class ReportShareTests {
       });
 
       expect(quests(snapshot()), isNot(contains('grandBattles')));
-      expect(quests(snapshot()), isNot(contains('finalChapterClears')));
-      addClears({301: 12, 302: 7, 303: 500, 304: 500});
+      expect(quests(snapshot()), isNot(contains('part2FinalChapterRaids')));
+      addClears({301: 12, 302: 7, 303: 500, 304: 500, 305: 500, 306: 500, 401: 6});
       final finalOnly = quests(snapshot());
-      expect(finalOnly['finalChapterClears'], 19);
-      final zeroDuels = finalOnly['grandBattles'] as List;
-      expect(zeroDuels, hasLength(9));
-      expect(zeroDuels.every((row) => row['kind'] == 'grand-duel' && row['clearNum'] == 0), isTrue);
+      expect(finalOnly, isNot(contains('grandBattles')));
+      expect(finalOnly['part2FinalChapterRaids'], [
+        {'raidDay': 6, 'clearNum': 6, 'classId': 1},
+        {'raidDay': 1, 'clearNum': 19, 'classId': 7},
+        {'raidDay': 8, 'clearNum': 0, 'classId': 28},
+      ]);
       addClears({101: 19, 102: 18, 104: 4, 105: 500, 106: 500});
       final standard = quests(snapshot())['grandBattles'] as List;
       expect(standard.map((row) => row['warId']), [8396, 8406, 8399, 8404, 8407, 8405, 8398, 8402, 8403]);
@@ -283,7 +355,7 @@ class ReportShareTests {
       final report = snapshot();
       expect(report.grandBattleClearCounts[8413], 9);
       mstData.userQuest.clear();
-      expect(quests(report)['finalChapterClears'], 19);
+      expect(quests(report)['part2FinalChapterRaids'], hasLength(3));
       final withSubstitute = quests(report)['grandBattles'] as List;
       expect(withSubstitute.last, {'warId': 8413, 'clearNum': 9, 'classId': 1002, 'kind': 'grand-substitute'});
     });

@@ -143,13 +143,18 @@ body {
   --grand-battle-color: var(--accent);
 }
 
-/* 名代战与戴冠战同色（主色），样式区分：条形用斜纹填充，图例用「半实底 + 半斜纹」色块。 */
+/* Grand Duel, Grand Substitute, and the Part 2 Final Chapter use distinct hues. */
 .grand-battles-summary > div[data-battle-kind='grand-duel'] {
   --grand-battle-color: var(--accent);
 }
 
-.grand-battle-bar[data-battle-kind='final-chapter'],
-.grand-battles-summary > div[data-battle-kind='final-chapter'] {
+.grand-battle-bar[data-battle-kind='grand-substitute'],
+.grand-battles-summary > div[data-battle-kind='grand-substitute'] {
+  --grand-battle-color: #2f8577;
+}
+
+.grand-battle-bar[data-battle-kind='part2-final-chapter'],
+.grand-battles-summary > div[data-battle-kind='part2-final-chapter'] {
   --grand-battle-color: #986221;
 }
 

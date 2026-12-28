@@ -70,6 +70,10 @@ export class ReportData {
     ) {
       throw new Error('Invalid chaldea-report');
     }
+    const raids = report.quests.part2FinalChapterRaids;
+    if (raids && new Set(raids.map(({ raidDay }) => raidDay)).size !== raids.length) {
+      throw new Error('Invalid chaldea-report');
+    }
     return report;
   }
 
@@ -96,6 +100,8 @@ export class ReportData {
     }
   }
 
+  // Update v1 in place until report links are made public. Each app version
+  // bundles the report HTML with its matching Dart projector.
   private static schema(): Rule {
     const url = { optional: 'url' } as const;
     const stock = { record: { owned: 'count', used: 'count' } } as const;
@@ -273,7 +279,18 @@ export class ReportData {
             eventFree: quest,
             raid: quest,
             challengeFail: quest,
-            finalChapterClears: { optional: 'count' },
+            part2FinalChapterRaids: {
+              optional: {
+                list: {
+                  record: {
+                    raidDay: 'id',
+                    clearNum: 'count',
+                    classId: 'id',
+                  },
+                },
+                limit: 8,
+              },
+            },
             grandBattles: {
               optional: {
                 list: {

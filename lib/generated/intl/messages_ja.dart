@@ -389,6 +389,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "grail_up": MessageLookupByLibrary.simpleMessage("聖杯転臨"),
     "grand_board_war": MessageLookupByLibrary.simpleMessage("冠位戴冠戦"),
     "grand_servant": MessageLookupByLibrary.simpleMessage("グランドサーヴァント"),
+    "grand_substitute_war": MessageLookupByLibrary.simpleMessage("冠位名代戦"),
     "growth_curve": MessageLookupByLibrary.simpleMessage("成長曲線"),
     "guda_female": MessageLookupByLibrary.simpleMessage("ぐだ子"),
     "guda_male": MessageLookupByLibrary.simpleMessage("ぐだ男"),

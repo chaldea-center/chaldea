@@ -84,6 +84,12 @@ export interface GrandBattleCount {
   kind: 'grand-duel' | 'grand-substitute';
 }
 
+export interface Part2FinalChapterRaid {
+  raidDay: number;
+  clearNum: number;
+  classId: number;
+}
+
 export interface RarityCount {
   rarity: number;
   owned: number;
@@ -160,7 +166,7 @@ export interface ChaldeaReport {
   };
   quests: Record<'free' | 'eventFree' | 'raid' | 'challengeFail', ReportQuest[]> & {
     grandBattles?: GrandBattleCount[];
-    finalChapterClears?: number;
+    part2FinalChapterRaids?: Part2FinalChapterRaid[];
   };
   items: {
     byId: Record<number, ItemStock>;

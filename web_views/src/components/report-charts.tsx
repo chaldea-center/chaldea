@@ -1,8 +1,7 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import type { ClassCount, GrandBattleCount, RarityCount } from '../types/chaldea-report';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import type { ClassCount, GrandBattleCount, Part2FinalChapterRaid, RarityCount } from '../types/chaldea-report';
 import type { ReportLayout } from '../report/report-layout';
 import { ClassIcons } from '../catalog/class-icons';
-import iconIds from '../catalog/icon-ids.json';
 import type { ReportText } from '../report/report-text';
 import { BondYearStems } from './report-bond-year-stems';
 import { ReportAsset, ReportImage } from './report-image';
@@ -18,98 +17,119 @@ interface Sector {
   color: string;
 }
 
+type BattleKind = GrandBattleCount['kind'] | 'part2-final-chapter';
+
+interface BattleRow {
+  key: string;
+  kind: BattleKind;
+  classId: number;
+  clearNum: number;
+}
+
 export class Chart {
-  static GrandBattles({
-    battles,
-    finalChapterClears = 0,
+  static GrandBattles({ battles, text }: { battles: GrandBattleCount[]; text: ReportText }) {
+    const total = battles.reduce((sum, battle) => sum + battle.clearNum, 0);
+    if (total <= 0) return null;
+    const sumKind = (kind: GrandBattleCount['kind']) =>
+      battles.filter((battle) => battle.kind === kind).reduce((sum, battle) => sum + battle.clearNum, 0);
+    const summary = [
+      { kind: 'grand-duel' as const, name: text.copy.grand_board_war, count: sumKind('grand-duel') },
+      ...(battles.some(({ kind }) => kind === 'grand-substitute')
+        ? [
+            {
+              kind: 'grand-substitute' as const,
+              name: text.copy.grand_substitute_war,
+              count: sumKind('grand-substitute'),
+            },
+          ]
+        : []),
+    ];
+    return (
+      <Chart.BattleBars
+        rows={battles.map(({ warId, kind, classId, clearNum }) => ({
+          key: String(warId),
+          kind,
+          classId,
+          clearNum,
+        }))}
+        summary={summary}
+        text={text}
+      />
+    );
+  }
+
+  static Part2FinalChapter({ raids, text }: { raids: Part2FinalChapterRaid[]; text: ReportText }) {
+    const total = raids.reduce((sum, raid) => sum + raid.clearNum, 0);
+    if (total <= 0) return null;
+    return (
+      <Chart.BattleBars
+        rows={raids.map(({ raidDay, classId, clearNum }) => ({
+          key: String(raidDay),
+          kind: 'part2-final-chapter',
+          classId,
+          clearNum,
+        }))}
+        summary={[{ kind: 'part2-final-chapter', name: text.copy.report_final_chapter, count: total }]}
+        text={text}
+      />
+    );
+  }
+
+  private static BattleBars({
+    rows,
+    summary,
     text,
   }: {
-    battles: GrandBattleCount[];
-    finalChapterClears?: number;
+    rows: BattleRow[];
+    summary: { kind: BattleKind; name: string; count: number }[];
     text: ReportText;
   }) {
     const gradientId = useId();
-    const total = battles.reduce((sum, battle) => sum + battle.clearNum, 0);
-    const hasBattles = total > 0 || finalChapterClears > 0;
-    // 戴冠战与名代战共用主色、以样式区分（实底 / 斜纹），图例合并计入「冠位戴冠战」。
     const plot = useRef<SVGSVGElement>(null);
     const [plotHeight, setPlotHeight] = useState(0);
     useLayoutEffect(() => {
       const element = plot.current;
-      if (!hasBattles || !element) return;
+      if (!element) return;
       setPlotHeight(element.clientHeight);
       const observer = new ResizeObserver(([{ contentRect }]) => setPlotHeight(contentRect.height));
       observer.observe(element);
       return () => observer.disconnect();
-    }, [hasBattles]);
-
-    if (!hasBattles) return null;
-    const rows: (GrandBattleCount | { kind: 'final-chapter'; classId: number; clearNum: number })[] = [...battles];
-    if (finalChapterClears > 0) {
-      rows.push({ kind: 'final-chapter', classId: iconIds.classes.ALL, clearNum: finalChapterClears });
-    }
-    const max = Math.max(...rows.map((battle) => battle.clearNum));
+    }, []);
+    const max = Math.max(1, ...rows.map((row) => row.clearNum));
     const cornerRadius = 2;
     const barCount = new Intl.NumberFormat(text.locale, { useGrouping: false });
-    const summary = (name: string, count: number, kind: 'grand-duel' | 'final-chapter') => (
-      <div data-battle-kind={kind}>
-        <span>
-          <i className="battle-swatch" aria-hidden="true" />
-          {name}
-        </span>
-        <b className="report-value">
-          {text.count(count)}
-          <small className="report-unit">{text.copy.chaldea_report_times}</small>
-        </b>
-      </div>
-    );
     return (
       <figure className="grand-battles">
         <figcaption className="grand-battles-summary">
-          {total > 0 && summary(text.copy.grand_board_war, total, 'grand-duel')}
-          {finalChapterClears > 0 && summary(text.copy.report_final_chapter, finalChapterClears, 'final-chapter')}
+          {summary.map(({ kind, name, count }) => (
+            <div key={kind} data-battle-kind={kind}>
+              <span>
+                <i className="battle-swatch" aria-hidden="true" />
+                {name}
+              </span>
+              <b className="report-value">
+                {text.count(count)}
+                <small className="report-unit">{text.copy.chaldea_report_times}</small>
+              </b>
+            </div>
+          ))}
         </figcaption>
         <ul className="grand-battle-bars" role="list">
-          {rows.map((row, index) => {
-            const { kind, clearNum, classId } = row;
+          {rows.map(({ key, kind, classId, clearNum }, index) => {
             const share = clearNum / max;
             const height = plotHeight * share;
             const label = text.count(clearNum);
             const barGradientId = `${gradientId}-${index}`;
             const fill = `url(#${barGradientId})`;
             return (
-              <li
-                key={kind === 'final-chapter' ? kind : row.warId}
-                className="grand-battle-bar"
-                data-battle-kind={kind}
-              >
+              <li key={key} className="grand-battle-bar" data-battle-kind={kind}>
                 <div className="grand-battle-plot">
                   <svg ref={index === 0 ? plot : undefined} aria-hidden="true">
                     <defs>
-                      {/* 戴冠战/终章：实底渐变；名代战：同色斜纹，与实底区分。 */}
-                      {kind === 'grand-substitute' ? (
-                        <pattern
-                          id={barGradientId}
-                          width="3"
-                          height="3"
-                          patternUnits="userSpaceOnUse"
-                          patternTransform="rotate(45)"
-                        >
-                          <line x1="0" y1="0" x2="0" y2="3" stroke="var(--grand-battle-color)" strokeWidth="1.8" />
-                        </pattern>
-                      ) : (
-                        <linearGradient
-                          id={barGradientId}
-                          gradientUnits="userSpaceOnUse"
-                          x1="0"
-                          x2="0"
-                          y1="100%"
-                          y2="0%"
-                        >
-                          <stop offset="0%" stopColor="var(--grand-battle-color)" stopOpacity={0.54} />
-                          <stop offset="100%" stopColor="var(--grand-battle-color)" />
-                        </linearGradient>
-                      )}
+                      <linearGradient id={barGradientId} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="100%" y2="0%">
+                        <stop offset="0%" stopColor="var(--grand-battle-color)" stopOpacity={0.54} />
+                        <stop offset="100%" stopColor="var(--grand-battle-color)" />
+                      </linearGradient>
                     </defs>
                     {clearNum > 0 && plotHeight > 0 ? (
                       height < 1 ? (
@@ -191,11 +211,9 @@ export class Chart {
     return (
       <div className="by-rarity">
         {groups.map(({ rarity, owned, released }) => {
-          const count = `${text.count(owned)}/${text.count(released)}`;
-          const width = Math.max(32, count.length * 8);
           const strength = 0.4 + 0.12 * Math.min(5, Math.max(0, rarity));
           return (
-            <div className="rarity" key={rarity}>
+            <Fragment key={rarity}>
               <span className="rarity-label" aria-label={`${text.copy.rarity} ${rarity}`}>
                 {rarity}
                 <span aria-hidden="true">★</span>
@@ -205,18 +223,8 @@ export class Chart {
                   style={{ width: `${released ? Math.min(100, (100 * owned) / released) : 0}%`, opacity: strength }}
                 />
               </div>
-              <svg
-                className="rarity-count"
-                viewBox={`0 0 ${width} 16`}
-                preserveAspectRatio="xMaxYMid meet"
-                role="img"
-                aria-label={count}
-              >
-                <text x={width} y={12} textAnchor="end">
-                  {count}
-                </text>
-              </svg>
-            </div>
+              <span className="rarity-count">{`${text.count(owned)}/${text.count(released)}`}</span>
+            </Fragment>
           );
         })}
       </div>

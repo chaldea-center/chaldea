@@ -77,8 +77,12 @@ class _ReportProjector {
         'eventFree': report.mostClearEventFreeQuests.take(1).map(_quest).toList(),
         'raid': report.mostClearRaidQuests.take(1).map(_quest).toList(),
         'challengeFail': report.mostChallengeFailQuests.take(1).map(_quest).toList(),
-        if (report.finalChapterClears > 0) 'finalChapterClears': report.finalChapterClears,
-        if (report.finalChapterClears > 0 || grandBattleClearCounts.values.any((count) => count > 0))
+        if (report.part2FinalChapterRaids.any((raid) => raid.clearNum > 0))
+          'part2FinalChapterRaids': [
+            for (final raid in report.part2FinalChapterRaids)
+              {'raidDay': raid.raidDay, 'clearNum': raid.clearNum, 'classId': raid.classId},
+          ],
+        if (grandBattleClearCounts.values.any((count) => count > 0))
           'grandBattles': [
             for (final MapEntry(key: warId, value: (:cls, :kind)) in FgoAnnualReportData.grandBattleWars.entries)
               if (grandBattleClearCounts[warId] case final clearNum?

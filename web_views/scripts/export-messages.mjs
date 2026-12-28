@@ -22,10 +22,9 @@ export class ReportMessageExport {
       'chaldea_report_luck_very_unlucky', 'chaldea_report_luck_very_unlucky_desc',
       'chaldea_report_cur_year', 'chaldea_report_pull_stat_all', 'chaldea_report_pull_stat_cur_year',
       'chaldea_report_pull_stat_top_title',
-      'chaldea_report_quests_stat', 'chaldea_report_most_free', 'chaldea_report_most_event_free',
-      'chaldea_report_most_raid', 'chaldea_report_most_fail', 'chaldea_report_times',
+      'chaldea_report_quests_stat', 'chaldea_report_times',
       'consumed', 'date', 'details', 'download', 'downloading', 'empty_hint', 'enhance', 'error_no_data_found', 'failed', 'gacha',
-      'grand_board_war', 'import_data', 'invalid_input', 'item', 'item_own', 'level', 'link', 'lucky_bag', 'normal', 'open_in_browser',
+      'grand_board_war', 'grand_substitute_war', 'import_data', 'invalid_input', 'item', 'item_own', 'level', 'link', 'lucky_bag', 'normal', 'open_in_browser',
       'passive_skill_short', 'preview', 'progress', 'rarity', 'refresh', 'screenshots', 'servant',
       'settings_language', 'skill', 'summon_pull_unit', 'summon_show_banner', 'svt_class', 'total', 'update_app_hint',
     ];
