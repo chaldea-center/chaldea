@@ -524,6 +524,7 @@ const _$BattleBranchSkillCondBranchTypeEnumMap = {
   BattleBranchSkillCondBranchType.none: 'none',
   BattleBranchSkillCondBranchType.isSelfTarget: 'isSelfTarget',
   BattleBranchSkillCondBranchType.individuality: 'individuality',
+  BattleBranchSkillCondBranchType.condType3: 'condType3',
 };
 
 SkillAdd _$SkillAddFromJson(Map json) => SkillAdd(

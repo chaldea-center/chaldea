@@ -514,6 +514,7 @@ class SkillScriptDescriptor extends StatelessWidget {
             text: '${transl(branch.condType.name).l}: ',
             children: SharedBuilder.traitSpans(context: context, traits: branch.condValue),
           ),
+          BattleBranchSkillCondBranchType.condType3 => TextSpan(text: _describeNpBranch(branch)),
         };
         children.add(
           Container(
@@ -576,6 +577,16 @@ class SkillScriptDescriptor extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: children),
       ),
     );
+  }
+
+  String _describeNpBranch(CondBranchSkillInfo branch) {
+    final value = branch.condValue.firstOrNull;
+    if (value == null) return branch.condType.name;
+    final isAttack = value == 1;
+    final label = Transl.miscScope('condBranchSkillInfo')('condType3.${isAttack ? 1 : 0}').maybeL;
+    if (label != null) return label;
+    final npType = isAttack ? S.current.battle_attack : Transl.enums(TdEffectFlag.support, (e) => e.tdEffectFlag).l;
+    return '${S.current.effect_target} · ${S.current.np_short} ($npType)';
   }
 
   Widget _keyLv<T>(BuildContext context, String key, List<T> vals, String Function(T v) builder) {
@@ -1623,6 +1634,20 @@ class FuncDescriptor extends StatelessWidget {
     if (vals?.CheckBattlePointPhaseRange?.isNotEmpty == true) {
       final ranges = DataVals.beautifyRangeTexts(vals!.CheckBattlePointPhaseRange!.first.range);
       _condSpans.add([TextSpan(text: '${Transl.miscFunction('CheckBattlePointPhaseRange')}: ${ranges.join(" & ")}')]);
+    }
+    final rangeVals = func.svalsList.getOrNull((oc ?? 1) - 1)?.getOrNull((level ?? 1) - 1) ?? vals;
+    final labelSeparator = Transl.isEN ? ': ' : '：';
+    final clauseSeparator = Transl.isEN ? ' & ' : '＆';
+    for (final (key, range, unit) in [
+      ('TriggeredTargetNpRange', rangeVals?.TriggeredTargetNpRange, '%'),
+      ('TriggeredStarRange', rangeVals?.TriggeredStarRange, ''),
+      ('CheckSelectedNpRange', rangeVals?.CheckSelectedNpRange, '%'),
+      ('TriggeredTargetNpTurnRange', rangeVals?.TriggeredTargetNpTurnRange, ''),
+      ('CheckSelectedNpTurnRange', rangeVals?.CheckSelectedNpTurnRange, ''),
+    ]) {
+      if (range == null || range.isEmpty) continue;
+      final clauses = range.split('/').map((s) => '${DataVals.beautifyRangeTexts([s.trim()]).single}$unit');
+      _condSpans.add([TextSpan(text: '${Transl.miscFunction(key)}$labelSeparator${clauses.join(clauseSeparator)}')]);
     }
     if (vals?.TriggeredFieldCountTarget != null) {
       final target = {

@@ -179,7 +179,7 @@ class CombatAction {
 
   bool isValid(BattleData battleData) {
     if (cardData.isTD) {
-      return battleData.delegate?.whetherTd?.call(actor) ?? actor.canNP();
+      return battleData.delegate?.whetherTd?.call(actor) ?? actor.canNP(useSelectedNp: true);
     } else {
       return actor.canCommandCard(cardData);
     }

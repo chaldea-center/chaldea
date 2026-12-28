@@ -389,7 +389,9 @@ class ValDsc extends StatelessWidget {
 
     bool isPercentK = (vals.CondParamRangeMaxValue ?? 0) != 0;
 
-    if (base != null) {
+    if (buff.type == BuffType.bufftype252) {
+      parts.add('');
+    } else if (base != null) {
       if (k != null) {
         parts.add(
           [if (b != null) "${_toPercent(b, base)}%", "${_toPercent(k, base)}%×${isPercentK ? 'p' : 'N'}"].join('+'),

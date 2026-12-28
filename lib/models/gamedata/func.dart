@@ -656,7 +656,9 @@ enum FuncType {
   subBattlePoint(166),
   setBattleMissionValueAsMax(168),
   addStateUserEquipSkillAvailable(169),
-  addStateShortUserEquipSkillAvailable(170);
+  addStateShortUserEquipSkillAvailable(170),
+  setNp(171),
+  setNpturn(172);
 
   final int value;
   const FuncType(this.value);

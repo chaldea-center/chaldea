@@ -173,6 +173,15 @@ class BattleSkillInfoData {
       return false;
     }
 
+    final branchSkills = skillScript?.condBranchSkillInfo ?? [];
+    // The client selects the branch before running the skill and its before-skill triggers.
+    final branchTargetHasAttackNp = branchSkills.any((branch) => branch.condType == .condType3)
+        ? _branchTargetHasAttackNp(
+            battleData.getTargetedAlly(activator, defaultToPlayer: defaultToPlayer),
+            battleData.niceQuest,
+          )
+        : null;
+
     if (curSkill.type == SkillType.active) {
       await activator?.activateBuff(battleData, BuffAction.functionSkillBefore);
     }
@@ -183,7 +192,6 @@ class BattleSkillInfoData {
     List<NiceFunction> resultFunctions = curSkill.functions;
 
     // not check branch skill's script
-    final branchSkills = skillScript?.condBranchSkillInfo ?? [];
     if (branchSkills.isNotEmpty) {
       for (final branch in branchSkills) {
         if (branch.skillId <= 0) continue;
@@ -202,6 +210,12 @@ class BattleSkillInfoData {
               self: activator?.getTraits(),
               signedTarget: branch.condValue,
             )) {
+              continue;
+            }
+            break;
+          case BattleBranchSkillCondBranchType.condType3:
+            final condition = branch.condValue.firstOrNull;
+            if (condition == null || branchTargetHasAttackNp == null || branchTargetHasAttackNp != (condition == 1)) {
               continue;
             }
             break;
@@ -308,6 +322,19 @@ class BattleSkillInfoData {
       );
     }
     return true;
+  }
+
+  static bool? _branchTargetHasAttackNp(BattleServantData? target, QuestPhase? quest) {
+    if (target == null) return null;
+    final td = target.getCurrentNP();
+    if (td == null || !td.hasFunctionsAtLevel(target.tdLv)) return null;
+
+    if (target.playerSvtData?.supportType == SupportSvtType.npc) {
+      final support = quest?.supportServants.firstWhereOrNull((support) => support.svt.id == target.svtId);
+      if (support?.flags.contains(NpcServantFollowerFlag.hideTreasureDeviceDetail) == true) return null;
+    }
+
+    return td.effectFlags.contains(TdEffectFlag.attackEnemyOne) || td.effectFlags.contains(TdEffectFlag.attackEnemyAll);
   }
 
   BattleSkillInfoData copy() {

@@ -282,7 +282,10 @@ class FunctionExecutor {
       }
 
       // not in updateTargets because these end execution immediately
-      if (!triggeredPositionCheck(battleData, dataVals) ||
+      if (!_matchesRange(dataVals.CheckSelectedNpRange, activator?.selectedTDNpVal) ||
+          !_matchesRange(dataVals.CheckSelectedNpTurnRange, activator?.selectedTDNpTurn) ||
+          !_matchesRange(dataVals.TriggeredStarRange, battleData.criticalStars.floor()) ||
+          !triggeredPositionCheck(battleData, dataVals) ||
           !triggeredPositionAllCheck(battleData, dataVals) ||
           !triggeredFieldCountCheck(battleData, dataVals, activator?.isPlayer ?? defaultToPlayer)) {
         battleData.updateLastFuncResults(function.funcId, funcIndex);
@@ -316,6 +319,10 @@ class FunctionExecutor {
       }
 
       updateTargets(battleData, function, funcIndex, dataVals, targets);
+      if (targets.isEmpty && (dataVals.TriggeredTargetNpRange != null || dataVals.TriggeredTargetNpTurnRange != null)) {
+        battleData.updateLastFuncResults(function.funcId, funcIndex);
+        return true;
+      }
 
       battleData.curFunc = function;
 
@@ -386,10 +393,16 @@ class FunctionExecutor {
         case FuncType.gainNpCriticalstarSum:
           GainNp.gainNpCriticalStarSum(battleData, dataVals, targets);
           break;
+        case FuncType.setNp:
+          await GainNp.setNp(battleData, dataVals, targets);
+          break;
         case FuncType.hastenNpturn:
         case FuncType.delayNpturn:
           final isNegative = function.funcType == FuncType.delayNpturn;
           await HastenNpturn.hastenNpturn(battleData, dataVals, activator, targets, isNegative: isNegative);
+          break;
+        case FuncType.setNpturn:
+          await HastenNpturn.setNpturn(battleData, dataVals, targets);
           break;
         case FuncType.gainStar:
         case FuncType.lossStar:
@@ -1113,6 +1126,10 @@ class FunctionExecutor {
     );
   }
 
+  // A missing condition passes, but a required gauge or snapshot must exist even for a zero threshold.
+  static bool _matchesRange(String? range, int? value) =>
+      range == null || (value != null && DataVals.isSatisfyRangeText(value, rangeText: range));
+
   static void updateTargets(
     BattleData battleData,
     NiceFunction function,
@@ -1191,6 +1208,12 @@ class FunctionExecutor {
       });
     }
 
+    if (dataVals.TriggeredTargetNpRange != null) {
+      targets.retainWhere((svt) => svt.isPlayer && _matchesRange(dataVals.TriggeredTargetNpRange, svt.npPercent));
+    }
+    if (dataVals.TriggeredTargetNpTurnRange != null) {
+      targets.retainWhere((svt) => svt.isEnemy && _matchesRange(dataVals.TriggeredTargetNpTurnRange, svt.npLineCount));
+    }
     targets.retainWhere((target) => triggeredPositionTargetCheck(battleData, dataVals, target));
 
     targets.retainWhere((target) => battlePointCheck(dataVals, target));

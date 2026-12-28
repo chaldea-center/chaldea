@@ -1537,6 +1537,10 @@ enum BuffAction {
   limitMinNp(173),
   maxBattlePoint(174),
   functionSelfturnprogress(175),
+
+  /// Enables Noble Phantasm use with no NP or enemy charge.
+  bufftype252(176),
+  functionEnemyTurnEnd(177),
   // custom
   functionClassboardCommandSpellAfter(301);
 
@@ -1612,6 +1616,7 @@ const kBuffTypePercentType = <BuffType, int>{
 const kFuncValPercentType = <FuncType, int>{
   FuncType.gainNpFromTargets: 100,
   FuncType.gainNp: 100,
+  FuncType.setNp: 100,
   FuncType.gainNpBuffIndividualSum: 100,
   FuncType.gainNpIndividualSum: 100,
   FuncType.gainNpTargetSum: 100,

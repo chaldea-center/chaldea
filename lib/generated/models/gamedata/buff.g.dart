@@ -407,6 +407,8 @@ const _$BuffTypeEnumMap = {
   BuffType.addMaxBattlePoint: 'addMaxBattlePoint',
   BuffType.subMaxBattlePoint: 'subMaxBattlePoint',
   BuffType.selfturnprogressFunction: 'selfturnprogressFunction',
+  BuffType.bufftype252: 'bufftype252',
+  BuffType.enemyTurnEndFunction: 'enemyTurnEndFunction',
   BuffType.toFieldChangeField: 'toFieldChangeField',
   BuffType.toFieldAvoidBuff: 'toFieldAvoidBuff',
   BuffType.toFieldSubIndividualityField: 'toFieldSubIndividualityField',

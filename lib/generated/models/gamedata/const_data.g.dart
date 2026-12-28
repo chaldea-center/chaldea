@@ -1353,5 +1353,7 @@ const _$BuffActionEnumMap = {
   BuffAction.limitMinNp: 'limitMinNp',
   BuffAction.maxBattlePoint: 'maxBattlePoint',
   BuffAction.functionSelfturnprogress: 'functionSelfturnprogress',
+  BuffAction.bufftype252: 'bufftype252',
+  BuffAction.functionEnemyTurnEnd: 'functionEnemyTurnEnd',
   BuffAction.functionClassboardCommandSpellAfter: 'functionClassboardCommandSpellAfter',
 };

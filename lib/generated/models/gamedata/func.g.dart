@@ -341,6 +341,8 @@ const _$FuncTypeEnumMap = {
   FuncType.setBattleMissionValueAsMax: 'setBattleMissionValueAsMax',
   FuncType.addStateUserEquipSkillAvailable: 'addStateUserEquipSkillAvailable',
   FuncType.addStateShortUserEquipSkillAvailable: 'addStateShortUserEquipSkillAvailable',
+  FuncType.setNp: 'setNp',
+  FuncType.setNpturn: 'setNpturn',
 };
 
 const _$FuncApplyTargetEnumMap = {

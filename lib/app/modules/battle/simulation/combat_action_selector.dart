@@ -310,7 +310,7 @@ class _CombatActionSelectorState extends State<CombatActionSelector> {
       behavior: HitTestBehavior.opaque,
       onTap: () async {
         final canCharge = svt.playerSvtData?.td != null && !(svt.isEnemy && svt.niceEnemy!.chargeTurn == 0);
-        if (canCharge && !svt.isNpFull()) {
+        if (canCharge && !svt.hasEnoughNp()) {
           int dispCount;
           if (svt.isPlayer) {
             dispCount = ConstData.constants.fullTdPoint ~/ 100;
@@ -339,9 +339,6 @@ class _CombatActionSelectorState extends State<CombatActionSelector> {
               if (mounted) setState(() {});
             },
           ).showDialog(context);
-        }
-        if (!svt.isNpFull()) {
-          return;
         }
         if (!svt.canSelectNP(battleData)) {
           return;
@@ -579,7 +576,7 @@ class _EnemyCombatActionSelectorState extends State<EnemyCombatActionSelector> {
           );
 
           final chargeTurn = enemy.niceEnemy?.chargeTurn ?? 0;
-          if (enemy.npLineCount < chargeTurn) {
+          if (chargeTurn > 0 && !enemy.hasEnoughNp()) {
             tile = GestureDetector(
               onTap: () {
                 showDialog(

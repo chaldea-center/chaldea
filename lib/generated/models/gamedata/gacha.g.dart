@@ -40,6 +40,11 @@ NiceGacha _$NiceGachaFromJson(Map json) => NiceGacha(
   closedAt: (json['closedAt'] as num?)?.toInt() ?? 0,
   detailUrl: json['detailUrl'] as String? ?? "",
   userAdded: json['userAdded'] as bool? ?? false,
+  flags:
+      (json['flags'] as List<dynamic>?)
+          ?.map((e) => $enumDecode(_$GachaFlagEnumMap, e, unknownValue: GachaFlag.none))
+          .toList() ??
+      const [],
   storyAdjusts:
       (json['storyAdjusts'] as List<dynamic>?)
           ?.map((e) => GachaStoryAdjust.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -68,10 +73,19 @@ Map<String, dynamic> _$NiceGachaToJson(NiceGacha instance) => <String, dynamic>{
   'closedAt': instance.closedAt,
   'detailUrl': instance.detailUrl,
   'userAdded': instance.userAdded,
+  'flags': instance.flags.map((e) => _$GachaFlagEnumMap[e]!).toList(),
   'storyAdjusts': instance.storyAdjusts.map((e) => e.toJson()).toList(),
   'gachaSubs': instance.gachaSubs.map((e) => e.toJson()).toList(),
   'featuredSvtIds': instance.featuredSvtIds,
   'releaseConditions': instance.releaseConditions.map((e) => e.toJson()).toList(),
+};
+
+const _$GachaFlagEnumMap = {
+  GachaFlag.none: 'none',
+  GachaFlag.pcMessage: 'pcMessage',
+  GachaFlag.bonusSelect: 'bonusSelect',
+  GachaFlag.displayFeaturedSvt: 'displayFeaturedSvt',
+  GachaFlag.flag6: 'flag6',
 };
 
 GachaStoryAdjust _$GachaStoryAdjustFromJson(Map json) => GachaStoryAdjust(

@@ -11,6 +11,7 @@ import 'package:chaldea/app/battle/functions/gain_np.dart';
 import 'package:chaldea/app/battle/functions/gain_star.dart';
 import 'package:chaldea/app/battle/models/command_card.dart';
 import 'package:chaldea/app/battle/utils/battle_logger.dart';
+import 'package:chaldea/app/battle/utils/buff_utils.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/models.dart';
 import 'package:chaldea/packages/app_info.dart';
@@ -479,6 +480,10 @@ class BattleData {
   }
 
   Future<void> _nextTurn() async {
+    for (final svt in nonnullAllActors) {
+      svt.selectedTDNpVal = null;
+      svt.selectedTDNpTurn = null;
+    }
     await fieldAi.actTurnStart(this);
     await _replenishActors();
     bool addTurn = true;
@@ -897,10 +902,12 @@ class BattleData {
     if (curSkill == null) return;
 
     final targetFunc = curSkill.functions.firstWhereOrNull((func) => func.funcTargetType.needNormalOneTarget);
-    if (targetFunc != null) {
+    final selectsBranchTarget =
+        curSkill.script?.condBranchSkillInfo?.any((branch) => branch.condType == .condType3) == true;
+    if (targetFunc != null || selectsBranchTarget) {
       final selectedTargets = await ChooseTargetsDialog.show(
         this,
-        targetType: targetFunc.funcTargetType,
+        targetType: targetFunc?.funcTargetType ?? FuncTargetType.ptOne,
         targets: nonnullPlayers,
         minCount: 1,
         maxCount: 1,
@@ -1044,9 +1051,11 @@ class BattleData {
         recorder.initiateAttacks(this, actions);
         criticalStars = 0;
 
-        // this would take out cards after they are played
+        // Snapshot before Arts chains, confirm-command buffs and earlier attacks can change NP.
         for (final action in actions) {
-          if (!action.cardData.isTD) {
+          if (action.cardData.isTD) {
+            action.actor.selectedTDNpVal = action.actor.npPercent;
+          } else {
             remainingCards.remove(cardDeckIndex(action.actor, action.cardData));
           }
         }
@@ -1426,8 +1435,72 @@ class BattleData {
       }
       fieldBuffs.removeWhere((buff) => buff.checkBuffClear(this));
     });
+    await _enemyTurnEndSkills();
     isFirstSkillInTurn = true;
     isPlayerTurn = true;
+  }
+
+  Future<void> _enemyTurnEndSkills() async {
+    // JP schedules this after ENEMY_ENDTURN and FIELDAI_END_ENEMYTURN. Collect both sides before executing any skill
+    // so a newly granted trigger cannot fire in the same phase.
+    const action = BuffAction.functionEnemyTurnEnd;
+    final tasks = <(BattleServantData, BuffData, BaseSkill, BattleServantData?)>[];
+    for (final owner in nonnullActors) {
+      final buffs = collectBuffsPerAction(owner.battleBuff.validBuffsActiveFirst, action);
+      if (buffs.isEmpty || !owner.isAlive(this)) continue;
+      final opponents = (owner.isPlayer ? nonnullEnemies : nonnullPlayers).where((svt) => svt.isAlive(this)).toList();
+      for (final buff in buffs) {
+        if (!await buff.shouldActivateBuff(
+          this,
+          BattleServantData.fetchSelfTraits(action, buff, owner),
+          opponentTraits: const [],
+          triggeredSkillIds: owner.triggeredSkillIds,
+        )) {
+          continue;
+        }
+        final skill = await loadSkill(buff.param);
+        if (skill == null || skill.maxLv == 0) continue;
+        if (opponents.isEmpty && !skill.functions.any((func) => func.funcTargetType.isAlly)) continue;
+        BattleServantData? enemy;
+        // Only these target modes use the selected opponent to build their target list.
+        if (skill.functions.any(
+          (func) => const <FuncTargetType>[.enemy, .enemyOther, .enemyOtherFull].contains(func.funcTargetType),
+        )) {
+          enemy = await _turnEndOpponent(opponents);
+        }
+        tasks.add((owner, buff, skill, enemy));
+        owner.triggeredSkillIds.add(skill.id);
+      }
+    }
+    if (tasks.isEmpty) return;
+    await withAction(() async {
+      for (final (owner, buff, skill, enemy) in tasks) {
+        battleLogger.function('${owner.lBattleName} - ${buff.buff.lName.l} ${S.current.skill} [${skill.id}]');
+        await FunctionExecutor.executeFunctions(
+          this,
+          skill.functions,
+          buff.additionalParam.clamp(1, skill.maxLv),
+          script: skill.script,
+          activator: owner,
+          skillOrTd: skill,
+          targetedAlly: owner,
+          targetedEnemy: enemy,
+          skillType: skill.type,
+        );
+        buff.setUsed(owner, this);
+      }
+      await _removeDeadActors();
+    });
+  }
+
+  Future<BattleServantData?> _turnEndOpponent(List<BattleServantData> opponents) async {
+    if (opponents.length <= 1) return opponents.firstOrNull;
+    // Target 13 picks one opponent for the whole skill. Replay the choice like ptRandom.
+    if (delegate?.ptRandom != null) return delegate!.ptRandom!(opponents);
+    final targets = await ChooseTargetsDialog.show(this, targetType: FuncTargetType.enemyRandom, targets: opponents);
+    final selected = targets?.firstOrNull ?? (opponents.toList()..shuffle()).first;
+    replayDataRecord.ptRandomIndexes.add(opponents.indexOf(selected));
+    return selected;
   }
 
   Future<void> _executeCommandCard({

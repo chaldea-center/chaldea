@@ -178,8 +178,8 @@ class MstGacha with RouteInfo {
 
 @JsonSerializable()
 class NiceGacha extends MstGacha {
-  // @JsonKey(unknownEnumValue: GachaFlag.none)
-  // List<GachaFlag> flags;
+  @JsonKey(unknownEnumValue: GachaFlag.none)
+  List<GachaFlag> flags;
   List<GachaStoryAdjust> storyAdjusts;
   List<GachaSub> gachaSubs;
   List<int> featuredSvtIds; // only GSSR gacha has data during open and with displayFeaturedSvt flag
@@ -196,7 +196,7 @@ class NiceGacha extends MstGacha {
     super.closedAt,
     super.detailUrl,
     super.userAdded,
-    // this.flags = const [],
+    this.flags = const [],
     this.storyAdjusts = const [],
     this.gachaSubs = const [],
     this.featuredSvtIds = const [],
@@ -353,6 +353,8 @@ enum GachaFlag {
   pcMessage, // 2
   bonusSelect, // 8
   displayFeaturedSvt, // 16
+  /// Enables pickup confirmation and servant possession details for paid summons (bit 64).
+  flag6,
 }
 
 @JsonSerializable()

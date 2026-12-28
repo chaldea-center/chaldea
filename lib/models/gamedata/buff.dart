@@ -65,7 +65,13 @@ class Buff with RouteInfo {
     );
   }
 
-  Transl<String, String> get lName => Transl.buffNames(name.isEmpty ? type.name : name);
+  Transl<String, String> get lName {
+    if (name.isNotEmpty) return Transl.buffNames(name);
+    // Some enum keys have a dedicated name template, e.g. addIndividuality.
+    if (Transl.md.buffNames.containsKey(type.name)) return Transl.buffNames(type.name);
+    return Transl.buffType(type);
+  }
+
   Transl<String, String> get lDetail => Transl.buffDetail(detail);
 
   List<BuffAction> get buffActions => type.buffActions;
@@ -587,6 +593,10 @@ enum BuffType {
   subMaxBattlePoint(250),
   selfturnprogressFunction(251),
 
+  /// Allows Noble Phantasm use at 0% NP or zero enemy charge.
+  bufftype252(252),
+  enemyTurnEndFunction(253),
+
   toFieldChangeField(10001),
   toFieldAvoidBuff(10002),
   toFieldSubIndividualityField(10003),
@@ -672,6 +682,7 @@ final Map<BuffType, List<BuffValueTriggerType Function(DataVals)>> kBuffValueTri
     BuffType.multiGutsBeforeFunction,
     BuffType.lastSelfturnprogressFunction,
     BuffType.selfturnprogressFunction,
+    BuffType.enemyTurnEndFunction,
     BuffType.classboardCommandSpellAfterFunction,
   };
 

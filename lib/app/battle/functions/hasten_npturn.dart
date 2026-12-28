@@ -58,4 +58,15 @@ class HastenNpturn {
       }
     }
   }
+
+  static Future<void> setNpturn(BattleData battleData, DataVals dataVals, Iterable<BattleServantData> targets) async {
+    if ((dataVals.Rate ?? 1000) < battleData.options.threshold) return;
+    for (final target in targets) {
+      if (!target.isEnemy || target.getCurrentNP()?.hasFunctionsAtLevel(target.tdLv) != true) continue;
+      final charge = (dataVals.Value ?? 0).clamp(0, target.niceEnemy!.chargeTurn);
+      if (charge > target.npLineCount && await target.hasBuff(battleData, BuffAction.donotGainnp)) continue;
+      target.changeNPLineCount(charge - target.npLineCount);
+      battleData.setFuncResult(target.uniqueId, target.npLineCount == charge);
+    }
+  }
 }
