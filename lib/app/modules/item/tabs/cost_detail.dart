@@ -24,7 +24,7 @@ class _ItemCostSvtDetailTabState extends State<ItemCostSvtDetailTab> {
 
   @override
   Widget build(BuildContext context) {
-    String num2str(int? n) => (n ?? 0).format(minVal: 10000);
+    String num2str(int? n) => (n ?? 0).format(minVal: 100000);
 
     final stat = db.itemCenter;
     final details = stat.getItemCostDetail(itemId, matType);
@@ -43,6 +43,7 @@ class _ItemCostSvtDetailTabState extends State<ItemCostSvtDetailTab> {
     final int classBoardDemand = Maths.sum(classBoardDemands.values);
 
     final int allDemand = svtDemands.all + classBoardDemand;
+    final headerText = matType == SvtMatCostDetailType.consumed ? S.current.consumed : S.current.demands;
 
     final header = Column(
       mainAxisSize: MainAxisSize.min,
@@ -60,7 +61,7 @@ class _ItemCostSvtDetailTabState extends State<ItemCostSvtDetailTab> {
                     : null,
               ),
             ),
-            Expanded(child: Text('  ${S.current.demands} ${num2str(allDemand)}', textAlign: TextAlign.end)),
+            Expanded(child: Text('  $headerText ${num2str(allDemand)}', textAlign: TextAlign.end)),
           ],
         ),
         Row(
