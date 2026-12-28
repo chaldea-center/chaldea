@@ -128,7 +128,7 @@ class _SelectUserSvtPageState extends State<SelectUserSvtPage> {
                 .any((appendLv) => appendLv == 0 && coinNum >= 120 || (appendLv > 0 && appendLv < 9));
           case UserSvtCombineType.bondLimit:
             final collection = mstData.userSvtCollection[userSvt.svtId];
-            return collection?.bondLimitUpgradeItemId != null;
+            return collection != null && collection.isReachBondLimit && collection.bondLimitUpgradeItemId != null;
           case UserSvtCombineType.bondLessThan10:
             final collection = mstData.userSvtCollection[userSvt.svtId];
             return collection != null && collection.friendshipRank < kBondLvDefaultMax;

@@ -375,7 +375,10 @@ class BondSolverResultsTab extends StatelessWidget {
                       svtInfoBuilder: (_) => null,
                       ceInfoBuilder: (_, _) => null,
                     ),
-                    Padding(padding: const EdgeInsets.only(bottom: 4), child: _bondValues(context, team, quest)),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: _bondValues(context, team, quest, preview),
+                    ),
                   ],
                 ),
               ),
@@ -442,7 +445,7 @@ class BondSolverResultsTab extends StatelessWidget {
     return svt is Servant ? svt : null;
   }
 
-  Widget _bondValues(BuildContext context, BondSolvedTeam team, QuestPhase quest) {
+  Widget _bondValues(BuildContext context, BondSolvedTeam team, QuestPhase quest, BattleTeamFormation preview) {
     final byPosition = {for (final slot in team.slots) slot.position: slot};
     final base = quest.bond * teapotTimes;
     final levelGroup = AutoSizeGroup();
@@ -482,7 +485,7 @@ class BondSolverResultsTab extends StatelessWidget {
                     final total = slot.bond * teapotTimes;
                     final delta = total == 0 ? 0 : total - base;
                     return InkWell(
-                      onTap: () => _showBondDetails(context, team, slot),
+                      onTap: () => _showBondDetails(context, team, slot, preview.svts[p]),
                       borderRadius: BorderRadius.circular(4),
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -594,7 +597,12 @@ class BondSolverResultsTab extends StatelessWidget {
     );
   }
 
-  Future<void> _showBondDetails(BuildContext context, BondSolvedTeam team, BondSolvedSlot target) async {
+  Future<void> _showBondDetails(
+    BuildContext context,
+    BondSolvedTeam team,
+    BondSolvedSlot target,
+    SvtSaveData? previewSlot,
+  ) async {
     final quest = this.quest;
     if (quest == null) return;
     final totalBond = target.bond * teapotTimes;
@@ -608,17 +616,36 @@ class BondSolverResultsTab extends StatelessWidget {
     );
     final requirement = _ascensionRequirement(team, target);
     final targetSvt = db.gameData.servantsById[target.servantId] ?? db.gameData.entities[target.servantId];
+    String? previewIcon;
+    if (previewSlot != null) {
+      final baseSvt = db.gameData.servantsById[previewSlot.svtId];
+      final transformSvt = previewSlot.transformVal > 0 ? baseSvt?.script?.transformInfo?.saveTransformSvt : null;
+      previewIcon =
+          (transformSvt ?? baseSvt)?.ascendIcon(previewSlot.limitCount) ??
+          db.gameData.entities[previewSlot.svtId]?.icon ??
+          Atlas.common.emptySvtIcon;
+    }
     final ownSvt = _ownServant(target);
     final status = ownSvt?.status;
     final favoriteStatus = status?.favorite == true ? status : null;
     final nextBond = ownSvt == null || favoriteStatus == null ? null : favoriteStatus.bondNext(ownSvt);
     final formSvt = (target.fixedServant ? formation.svts[target.position].dispSvt : null) ?? targetSvt;
-    String limitName(int limit) {
-      final name = formSvt is Servant ? formSvt.getLimitName(limit) : '$limit';
-      if (limit < 0 || limit > 4) return name;
-      final stage = Servant.limitCountToDispLimitCount(limit);
-      return '$name (${S.current.ascension_stage_short} $stage)';
+    String limitName(int limit) => formSvt is Servant ? formSvt.getLimitName(limit) : '$limit';
+    final limitsByStage = <int, List<int>>{};
+    final otherLimitNames = <String>[];
+    for (final limit in requirement.allowed) {
+      if (limit >= 0 && limit <= 4) {
+        final stage = Servant.limitCountToDispLimitCount(limit);
+        limitsByStage.putIfAbsent(stage, () => []).add(limit);
+      } else {
+        otherLimitNames.add(limitName(limit));
+      }
     }
+    final allowedFormNames = [
+      for (final MapEntry(key: stage, value: limits) in limitsByStage.entries)
+        '${S.current.ascension_stage_short} $stage (${S.current.ascension} ${limits.join('/')})',
+      ...otherLimitNames,
+    ];
 
     await router.showDialog<void>(
       context: context,
@@ -630,7 +657,9 @@ class BondSolverResultsTab extends StatelessWidget {
           TextSpan(
             children: [
               if (targetSvt != null) ...[
-                CenterWidgetSpan(child: targetSvt.iconBuilder(context: context, width: 28)),
+                CenterWidgetSpan(
+                  child: targetSvt.iconBuilder(context: context, width: 28, overrideIcon: previewIcon),
+                ),
                 const TextSpan(text: ' '),
               ],
               TextSpan(text: targetSvt?.lName.l ?? 'SVT ${target.servantId}'),
@@ -664,7 +693,7 @@ class BondSolverResultsTab extends StatelessWidget {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(S.current.ascension),
-                  subtitle: Text(requirement.allowed.map(limitName).join(' / ')),
+                  subtitle: Text(allowedFormNames.join(' / ')),
                 ),
               if (requirement.unreleasedCostumes.isNotEmpty)
                 ListTile(

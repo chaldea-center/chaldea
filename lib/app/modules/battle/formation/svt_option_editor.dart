@@ -476,9 +476,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
 
   Widget _header(BuildContext context) {
     final growCurve = dispSvt.growCurveForLimit(playerSvtData.limitCount);
-    final ascensionText =
-        dispSvt.getCostume(playerSvtData.limitCount)?.lName.l ??
-        '${S.current.ascension_stage_short} ${playerSvtData.limitCount}';
+    final ascensionText = dispSvt.getLimitName(playerSvtData.limitCount);
     final atk = (growCurve.atk.getOrNull(playerSvtData.lv - 1) ?? 0) + playerSvtData.atkFou,
         hp = (growCurve.hp.getOrNull(playerSvtData.lv - 1) ?? 0) + playerSvtData.hpFou;
     return CustomTile(
@@ -519,7 +517,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
             useRootNavigator: false,
             builder: (context) {
               final List<Widget> children = [];
-              void _addOne(int limitCount, String name, String? icon) {
+              void _addOne(int limitCount, String? icon) {
                 if (icon == null) return;
                 final borderedIcon = displaySvt.shouldBordered ? displaySvt.bordered(icon) : icon;
                 children.add(
@@ -531,7 +529,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       errorWidget: (context, url, error) => CachedImage(imageUrl: Atlas.common.unknownEnemyIcon),
                     ),
-                    title: Text(name, textScaler: const TextScaler.linear(0.9)),
+                    title: Text(displaySvt.getLimitName(limitCount), textScaler: const TextScaler.linear(0.9)),
                     onTap: () => Navigator.pop<int>(context, limitCount),
                   ),
                 );
@@ -539,16 +537,12 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
 
               final List<int> limitCounts = {0, ...?displaySvt.extraAssets.faces.ascension?.keys}.toList();
               for (final limitCount in limitCounts) {
-                _addOne(limitCount, '${S.current.ascension_stage} $limitCount', displaySvt.ascendIcon(limitCount));
+                _addOne(limitCount, displaySvt.ascendIcon(limitCount));
               }
 
               final costumeCharaIds = displaySvt.extraAssets.faces.costume?.keys.toList() ?? [];
               for (final charaId in costumeCharaIds) {
-                _addOne(
-                  charaId,
-                  displaySvt.costume[charaId]?.lName.l ?? '${S.current.costume} $charaId',
-                  displaySvt.ascendIcon(charaId),
-                );
+                _addOne(charaId, displaySvt.ascendIcon(charaId));
               }
 
               return SimpleDialog(

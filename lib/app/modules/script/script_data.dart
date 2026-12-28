@@ -95,6 +95,12 @@ class ScriptParsedData {
         if (cmd.command == 'enableFullScreen') {
           state.fullscreen = true;
         }
+        // Control flow tags always form their own block-level line.
+        if (const {'ifClear', 'else', 'endIf'}.contains(cmd.command)) {
+          lastDialog = null;
+          children.add(cmd);
+          continue;
+        }
         (lastDialog?.contents ?? children).add(cmd);
         continue;
       }
@@ -609,6 +615,25 @@ class ScriptCommand extends ScriptComponent {
           state.textSpan(text: 'Revival Branch: ', style: boldStyle),
           for (final arg in args) state.textSpan(text: '$arg  ', style: codeStyle),
         ];
+      case 'ifClear':
+        final releaseId = int.tryParse(args.getOrNull(0) ?? '');
+        return [
+          state.textSpan(text: 'Condition: ', style: boldStyle),
+          state.textSpan(text: 'If '),
+          SharedBuilder.textButtonSpan(
+            context: context,
+            text: releaseId == null ? src : 'Common Release $releaseId',
+            onTap: releaseId == null
+                ? null
+                : () {
+                    router.push(url: Routes.commonReleaseI(releaseId), region: state.region);
+                  },
+          ),
+        ];
+      case 'else':
+        return [state.textSpan(text: 'Condition: Else', style: boldStyle)];
+      case 'endIf':
+        return [state.textSpan(text: 'Condition: End If', style: boldStyle)];
       case 'branchQuestClear':
       case 'branchQuestNotClear':
         final label = args.getOrNull(0);
@@ -872,10 +897,10 @@ List<String> _kSkipCommands000 = [
   "charaRollAxis", "charaRollAxisLoopStop", "charaRollMove", "charaRollMoveEx", "charaScale", "charaShadow",
   "charaShake", "charaShakeStop", "charaSpecialEffect", "charaSpecialEffectStop", "charaTalk", "clear",
   "communicationCharaClear", "communicationCharaFace", "communicationCharaStop", "delay", "delayStop",
-  "distortionstart", "distortionstop", "else", "enableFullScreen", "enableWaitLoadAssetWhenResume", "end",
-  "endFade", "endIf", "faceTalkScreen", "fadeMove", "fadein", "fadeout", "fadeout～", "flashOff", "flashin",
+  "distortionstart", "distortionstop", "enableFullScreen", "enableWaitLoadAssetWhenResume", "end",
+  "endFade", "faceTalkScreen", "fadeMove", "fadein", "fadeout", "fadeout～", "flashOff", "flashin",
   "flashin～", "flashout", "fowardEffect～", "fsmObjDestroy", "fsmObjLayer", "fsmObjSet", "fsmObjSetFloat",
-  "fsmObjSetState", "fsmObjSetString", "ifClear", "insertionAnimationEnd", "insertionAnimationSet",
+  "fsmObjSetState", "fsmObjSetString", "insertionAnimationEnd", "insertionAnimationSet",
   "insertionAnimationSetFSSideL", "insertionAnimationSetFSSideR", "insertionAnimationStart", "interruption",
   "jump", "k", "maskin", "maskout", "masterNameWidth", "messageAlign", "messageChange", "messageOff", "messageOn",
   "messageShake", "messageShakeStop", "messageSpeedForcedNormal", "notification", "overlayFadein", "overwrite",

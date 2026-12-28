@@ -553,6 +553,7 @@ class QuestPhase extends Quest {
   bool get isUseGrandBoard => extraDetail?.isUseGrandBoard == 1;
 
   int getSupportInitDeckIndex() {
+    if (flags.contains(QuestFlag.noSupportList)) return -1;
     final supportInitDeckIndex = extraDetail?.eventDeckIndex;
     if (supportInitDeckIndex != null) return supportInitDeckIndex;
     if (flags.contains(QuestFlag.eventDeckNoSupport)) return -1;

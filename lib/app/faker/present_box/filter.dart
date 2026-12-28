@@ -37,6 +37,7 @@ class _ShopFilterState extends FilterPageState<PresentBoxFilterData, UserPresent
         children: [
           FilterGroup<int>(
             title: Text(S.current.general_type),
+            showInvert: true,
             options: {for (final v in PresentFromType.values) v.value, ...widget.presentFromTypes}.toList(),
             values: FilterGroupData(options: filterData.presentFromType.toSet()),
             optionBuilder: (v) => Text(
@@ -50,6 +51,7 @@ class _ShopFilterState extends FilterPageState<PresentBoxFilterData, UserPresent
           ),
           FilterGroup<PresentType>(
             title: Text(S.current.general_type),
+            showInvert: true,
             options: PresentType.values,
             values: FilterGroupData(options: filterData.presentTypes.toSet()),
             optionBuilder: (v) => Text(v.shownName),

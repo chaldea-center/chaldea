@@ -55,6 +55,7 @@ jobs:
           fi
           flutter build web --release -v --source-maps
           dart ./scripts/patch_web_build.dart
+          rm build/web/main.dart.js.map
 
       - name: Prepare report share pages and stage English version
         run: |

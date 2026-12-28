@@ -421,7 +421,7 @@ class _SvtCombinePageState extends State<SvtCombinePage> with FakerRuntimeStateM
           title: Text('羁绊等级上限提升'),
           subtitle: bondLimitItemId == null ? null : Wrap(children: [_item(bondLimitItemId, 1)]),
           trailing: FilledButton(
-            onPressed: bondLimitItemId != null
+            onPressed: bondLimitItemId != null && collection?.isReachBondLimit == true
                 ? () {
                     final itemName = db.gameData.items[bondLimitItemId]?.lName.l ?? bondLimitItemId.toString();
                     final lanternNum = mstData.getItemOrSvtNum(bondLimitItemId);

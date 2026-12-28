@@ -781,9 +781,9 @@ class UserServantCollectionEntity with DataEntityBase<_IntStr> {
   int get usedGreatLanternCount => max(0, usedAllLanternCount - usedLanternCount);
 
   int? get bondLimitUpgradeItemId {
-    final level = friendshipRank;
-    if (level < kBondLvDefaultMax || level >= kBondLvMax || level != maxFriendshipRank) return null;
-    return level < kNormalLanternBondLvMax ? Items.lanternId : Items.greatLanternId;
+    final limit = maxFriendshipRank;
+    if (limit < kBondLvDefaultMax || limit >= kBondLvMax) return null;
+    return limit < kNormalLanternBondLvMax ? Items.lanternId : Items.greatLanternId;
   }
 
   Map<int, int> costumeIdsTo01() {

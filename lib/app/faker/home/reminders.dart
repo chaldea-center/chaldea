@@ -226,6 +226,7 @@ class FakerReminders extends StatelessWidget {
       final userShop = mstData.userShop[shop.id];
       if (userShop != null && userShop.num >= shop.limitNum) continue;
       final targetIds = shop.getItemAndCardIds().where((targetId) {
+        if (targetId == Items.lanternId) return true;
         if (runtime.agent.user.shopTargetIds.contains(targetId)) return true;
         final item = runtime.gameData.teapots[targetId] ?? db.gameData.items[targetId];
         if (item != null) {
