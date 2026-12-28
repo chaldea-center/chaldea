@@ -716,6 +716,24 @@ class Servant extends BasicServant {
     return '${S.current.costume} $limit';
   }
 
+  /// Display stages 2 and 3 cover two ascensions each; costumes keep their own names.
+  static List<String> groupLimitNames(Servant? svt, Iterable<int> limitCounts) {
+    final limitsByStage = <int, List<int>>{};
+    final otherNames = <String>[];
+    for (final limit in limitCounts.toList()..sort()) {
+      if (limit >= 0 && limit <= 4) {
+        limitsByStage.putIfAbsent(limitCountToDispLimitCount(limit), () => []).add(limit);
+      } else {
+        otherNames.add(svt?.getLimitName(limit) ?? '$limit');
+      }
+    }
+    return [
+      for (final entry in limitsByStage.entries)
+        '${S.current.ascension_stage_short} ${entry.key} (${S.current.ascension} ${entry.value.join('/')})',
+      ...otherNames,
+    ];
+  }
+
   T? getAscended<T>(
     int ascOrCostumeId,
     AscensionAddEntry<T> Function(AscensionAdd v) attri, {

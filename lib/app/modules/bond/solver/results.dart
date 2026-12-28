@@ -633,21 +633,7 @@ class BondSolverResultsTab extends StatelessWidget {
     final nextBond = ownSvt == null || favoriteStatus == null ? null : favoriteStatus.bondNext(ownSvt);
     final formSvt = (target.fixedServant ? formation.svts[target.position].dispSvt : null) ?? targetSvt;
     String limitName(int limit) => formSvt is Servant ? formSvt.getLimitName(limit) : '$limit';
-    final limitsByStage = <int, List<int>>{};
-    final otherLimitNames = <String>[];
-    for (final limit in requirement.allowed) {
-      if (limit >= 0 && limit <= 4) {
-        final stage = Servant.limitCountToDispLimitCount(limit);
-        limitsByStage.putIfAbsent(stage, () => []).add(limit);
-      } else {
-        otherLimitNames.add(limitName(limit));
-      }
-    }
-    final allowedFormNames = [
-      for (final MapEntry(key: stage, value: limits) in limitsByStage.entries)
-        '${S.current.ascension_stage_short} $stage (${S.current.ascension} ${limits.join('/')})',
-      ...otherLimitNames,
-    ];
+    final allowedFormNames = Servant.groupLimitNames(formSvt is Servant ? formSvt : null, requirement.allowed);
 
     await router.showDialog<void>(
       context: context,

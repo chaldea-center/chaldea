@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:data_table_2/data_table_2.dart';
 
 import 'package:chaldea/app/app.dart';
-import 'package:chaldea/app/battle/utils/battle_utils.dart';
 import 'package:chaldea/app/modules/servant/servant_list.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/models.dart';
@@ -449,20 +448,10 @@ class _ServantBondCETableTabState extends State<ServantBondCETableTab> with Auto
     if (isAllMatch || isAllDismatch) {
       msg = '';
     } else {
-      msg = matches.keys
-          .where((limitCount) => matches[limitCount] == true)
-          .map((limitCount) {
-            String name;
-            if (limitCount < 10) {
-              int stage = BattleUtils.limitCountToStage(limitCount);
-              name = '${S.current.ascension_short} $limitCount (${S.current.ascension_stage_short} $stage)';
-            } else {
-              final costume = svtWrap.svt?.costume[limitCount];
-              name = costume?.lName.l ?? '${S.current.costume} $limitCount';
-            }
-            return '- $name';
-          })
-          .join('\n');
+      msg = Servant.groupLimitNames(
+        svtWrap.svt,
+        matches.keys.where((limitCount) => matches[limitCount] == true),
+      ).map((name) => '- $name').join('\n');
       msg = '${svtWrap.svt?.lName.l}\n$msg';
     }
 

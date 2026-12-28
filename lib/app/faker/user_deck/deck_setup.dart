@@ -938,18 +938,13 @@ class _UserDeckSetupPageState extends State<UserDeckSetupPage> with FakerRuntime
             ? null
             : BondReleaseRules.limitForDisplayStage(currentForm, stage, userSvt.limitCount);
         final currentStage = stage > 0 ? stage : Servant.limitCountToDispLimitCount(userSvt.limitCount);
-        String stageName(Servant? form, int stage, int? limit) {
-          if (stage >= 10) return form?.getLimitName(stage) ?? '$stage';
-          final stageLabel = '${S.current.ascension_stage_short} $stage';
-          return limit == null ? stageLabel : '$stageLabel (${S.current.ascension_short} $limit)';
-        }
-
-        final allowedNames = allowedAscensions
-            .map((limit) => stageName(form, Servant.limitCountToDispLimitCount(limit), limit))
-            .join(' / ');
+        final currentName = currentLimit == null
+            ? '${S.current.ascension_stage_short} $currentStage'
+            : Servant.groupLimitNames(currentForm, [currentLimit]).single;
+        final allowedNames = Servant.groupLimitNames(form, allowedAscensions).join(' / ');
         warnings.add(
           '#$pos · $name\n'
-          '${S.current.current_} ${stageName(currentForm, currentStage, currentLimit)} → '
+          '${S.current.current_} $currentName → '
           '${S.current.battle_change_ascension} $allowedNames',
         );
       }

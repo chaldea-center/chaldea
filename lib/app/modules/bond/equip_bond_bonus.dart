@@ -471,9 +471,9 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
               return Tooltip(
                 message: [
                   svt.lName.l,
-                  if (conditional)
-                    for (final limit in limitCounts) '- ${_limitName(svt, limit)}'
-                  else if (limitCounts.isNotEmpty)
+                  if (conditional) ...[
+                    for (final name in Servant.groupLimitNames(svt, limitCounts)) '- $name',
+                  ] else if (limitCounts.isNotEmpty)
                     S.current.bond_all_ascensions_eligible,
                   if (unreleasedCostumes.isNotEmpty) ...[
                     S.current.bond_excluded_unreleased_costumes,
@@ -692,12 +692,5 @@ class _EquipBondBonusTabState extends State<EquipBondBonusTab> {
 
   String _describeTraits(List<List<int>> traitsList) {
     return traitsList.map((ee) => ee.map((e) => Transl.traitName(e)).join('&')).join('/');
-  }
-
-  String _limitName(Servant svt, int limit) {
-    final name = svt.getLimitName(limit);
-    if (limit < 0 || limit > 4) return name;
-    final stage = Servant.limitCountToDispLimitCount(limit);
-    return '$name (${S.current.ascension_stage_short} $stage)';
   }
 }
