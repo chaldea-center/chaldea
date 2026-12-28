@@ -14,7 +14,7 @@ import '../../utils/extension.dart';
 import '../db.dart';
 import '_helper.dart';
 import 'filter_data.dart';
-import 'userdata.dart' show ClassBoardPlan;
+import 'userdata.dart' show ClassBoardPlan, User;
 
 part '../../generated/models/userdata/battle.g.dart';
 
@@ -1235,13 +1235,23 @@ enum PreferClassBoardDataSource {
     };
   }
 
-  ClassBoardPlan getPlan(ClassBoard board) {
-    return switch (this) {
-      none => ClassBoardPlan(),
-      current => board.status,
-      target => board.plan_,
-      full => ClassBoardPlan.full(board),
-    };
+  ClassBoardPlan getPlan(ClassBoard board, {User? user}) {
+    switch (this) {
+      case none:
+        return ClassBoardPlan();
+      case current:
+        return user == null ? board.status : user.classBoards[board.id] ?? ClassBoardPlan();
+      case target:
+        if (user == null) return board.plan_;
+        final currentPlan = user.classBoards[board.id];
+        final targetPlan = user.curPlan_.classBoards[board.id];
+        return ClassBoardPlan(
+          unlockedSquares: {...?targetPlan?.unlockedSquares, ...?currentPlan?.unlockedSquares},
+          enhancedSquares: {...?targetPlan?.enhancedSquares, ...?currentPlan?.enhancedSquares},
+        );
+      case full:
+        return ClassBoardPlan.full(board);
+    }
   }
 }
 
@@ -1450,12 +1460,14 @@ enum BondReleaseReference {
   cn,
   tw,
   na,
+  kr,
   questClosedAt;
 
   Region get region => switch (this) {
     cn => Region.cn,
     tw => Region.tw,
     na => Region.na,
+    kr => Region.kr,
     jp || questClosedAt => Region.jp,
   };
 }

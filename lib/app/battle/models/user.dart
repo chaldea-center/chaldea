@@ -154,6 +154,7 @@ class PlayerSvtData {
     Region? region,
     int? jpTime,
     bool? grand,
+    User? user,
   }) {
     source ??= db.settings.battleSim.playerDataSource;
     svt = selectedSvt;
@@ -164,9 +165,9 @@ class PlayerSvtData {
     }
     fixedAtk = fixedHp = null;
     grandSvt = false;
-    final status = selectedSvt.status;
+    final status = selectedSvt.statusFor(user);
     final plan = source == PreferPlayerSvtDataSource.target
-        ? db.curUser.svtPlanOf(selectedSvt.collectionNo)
+        ? (user == null ? db.curUser.svtPlanOf(selectedSvt.collectionNo) : selectedSvt.planFor(user))
         : status.cur;
 
     PreferClassBoardDataSource baseBoardSource, grandBoardSource;
@@ -213,7 +214,7 @@ class PlayerSvtData {
         ..commandCodes = defaults.commandCodeIds.map((e) => e == null ? null : db.gameData.commandCodes[e]).toList();
       baseBoardSource = defaults.classBoard;
       grandBoardSource = defaults.grandBoard;
-      _applyDefaultEquips(defaults);
+      _applyDefaultEquips(defaults, user: user);
     }
 
     final bondCe = equip2.ce;
@@ -222,7 +223,7 @@ class PlayerSvtData {
     }
 
     classBoardData = ClassBoardStatisticsData();
-    _applyClassBoards(baseBoardSource, grandBoardSource);
+    _applyClassBoards(baseBoardSource, grandBoardSource, user: user);
     if (grandSvt && source.isNone) {
       final defaults = db.settings.battleSim.defaultLvs;
       classBoardData.grandBondEquipSkillChange =
@@ -235,12 +236,12 @@ class PlayerSvtData {
     return source;
   }
 
-  void _applyDefaultEquips(PlayerSvtDefaultData defaults) {
+  void _applyDefaultEquips(PlayerSvtDefaultData defaults, {User? user}) {
     final selectedSvt = svt;
     if (selectedSvt == null) return;
     final ce = db.gameData.craftEssencesById[defaults.ceId];
     if (equip1.ce == null && ce != null) {
-      onSelectCE(ce, SvtEquipTarget.normal);
+      onSelectCE(ce, SvtEquipTarget.normal, user: user);
     }
     if (!grandSvt) return;
 
@@ -248,25 +249,25 @@ class PlayerSvtData {
     equip2 = SvtEquipData();
     if (defaults.grandBondEquip) {
       final bondCe = db.gameData.craftEssencesById[selectedSvt.bondEquips.firstOrNull];
-      if (bondCe != null) onSelectCE(bondCe, SvtEquipTarget.bond);
+      if (bondCe != null) onSelectCE(bondCe, SvtEquipTarget.bond, user: user);
     }
     final rewardCe = db.gameData.craftEssencesById[defaults.grandRewardCeId];
     if (equip3.ce == null && rewardCe != null) {
-      onSelectCE(rewardCe, SvtEquipTarget.reward);
+      onSelectCE(rewardCe, SvtEquipTarget.reward, user: user);
     }
   }
 
-  void _applyClassBoards(PreferClassBoardDataSource baseSource, PreferClassBoardDataSource grandSource) {
+  void _applyClassBoards(PreferClassBoardDataSource baseSource, PreferClassBoardDataSource grandSource, {User? user}) {
     final classId = svt?.classId;
     if (classId == null) return;
     final baseBoard = ClassBoard.getClassBoard(classId);
     if (baseBoard != null) {
-      classBoardData.classBoardSquares = baseSource.getPlan(baseBoard).enhancedSquares.toList();
+      classBoardData.classBoardSquares = baseSource.getPlan(baseBoard, user: user).enhancedSquares.toList();
     }
     if (!grandSvt || grandSource.isNone) return;
     final grandBoard = ClassBoard.getGrandClassBoard(classId);
     if (grandBoard == null) return;
-    classBoardData.grandClassBoardSquares = grandSource.getPlan(grandBoard).enhancedSquares.toList();
+    classBoardData.grandClassBoardSquares = grandSource.getPlan(grandBoard, user: user).enhancedSquares.toList();
     classBoardData.applyMaxCounts(classId, ClassBoardStatisticsData.getMaxCounts(grandBoard));
   }
 
@@ -358,7 +359,7 @@ class PlayerSvtData {
     }
   }
 
-  void onSelectCE(CraftEssence selectedCE, SvtEquipTarget equipTarget) {
+  void onSelectCE(CraftEssence selectedCE, SvtEquipTarget equipTarget, {User? user}) {
     final equip = getEquip(equipTarget);
     switch (equipTarget) {
       case SvtEquipTarget.normal:
@@ -374,7 +375,7 @@ class PlayerSvtData {
         if (!selectedCE.canBeGrandSvtRewardEquip) return;
     }
     equip.ce = selectedCE;
-    final status = db.curUser.ceStatusOf(selectedCE.collectionNo);
+    final status = selectedCE.statusFor(user);
     if (!db.settings.battleSim.playerDataSource.isNone &&
         selectedCE.collectionNo > 0 &&
         status.status == CraftStatus.owned) {

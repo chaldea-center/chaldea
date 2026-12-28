@@ -29,6 +29,7 @@ import 'select_skill_page.dart';
 class ServantOptionEditPage extends StatefulWidget {
   final PlayerSvtData playerSvtData;
   final Region? playerRegion;
+  final User? user;
   final QuestPhase? questPhase;
   final VoidCallback? onChange;
   final SvtFilterData? svtFilterData;
@@ -37,6 +38,7 @@ class ServantOptionEditPage extends StatefulWidget {
     super.key,
     required this.playerSvtData,
     this.playerRegion,
+    this.user,
     required this.questPhase,
     required this.onChange,
     required this.svtFilterData,
@@ -428,7 +430,8 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
                   playerSvtData.svt != null &&
                   !playerSvtData.supportType.isSupport &&
                   (source.isNone ||
-                      (playerSvtData.svt?.isUserSvt == true && playerSvtData.svt?.status.favorite == true)),
+                      (playerSvtData.svt?.isUserSvt == true &&
+                          playerSvtData.svt?.statusFor(widget.user).favorite == true)),
               onTap: () {
                 resyncServantData(source);
               },
@@ -590,7 +593,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
       children.add(
         ListTile(
           dense: true,
-          leading: equip.ce?.iconBuilder(context: context, width: 32) ?? SizedBox(width: 32),
+          leading: equip.ce?.iconBuilder(context: context, width: 32) ?? const SizedBox(width: 32),
           title: Text(equip.ce?.lName.l ?? 'None'),
           subtitle: Text('[${equipTarget.name}] Lv.${equip.lv} ${equip.limitBreak ? S.current.max_limit_break : ""}'),
           trailing: Icon(DirectionalIcons.keyboard_arrow_forward(context)),
@@ -599,6 +602,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
               CraftEssenceOptionEditPage(
                 playerSvtData: enableEdit ? playerSvtData : playerSvtData.copy(),
                 equipTarget: equipTarget,
+                user: widget.user,
                 questPhase: questPhase,
                 onChange: enableEdit ? () {} : null,
                 craftFilterData: null,
@@ -678,7 +682,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
                 );
                 if (source == null) return;
 
-                ClassBoardPlan? plan = source.getPlan(board);
+                final plan = source.getPlan(board, user: widget.user);
                 squares.clear();
                 squares.addAll(plan.enhancedSquares);
                 if (mounted) setState(() {});
@@ -1344,8 +1348,14 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
     await router.pushPage(
       ServantListPage(
         planMode: false,
+        user: widget.user,
         onSelected: (selectedSvt) {
-          playerSvtData.onSelectServant(selectedSvt, region: widget.playerRegion, jpTime: questPhase?.jpOpenAt);
+          playerSvtData.onSelectServant(
+            selectedSvt,
+            region: widget.playerRegion,
+            jpTime: questPhase?.jpOpenAt,
+            user: widget.user,
+          );
           _updateState(() {});
         },
         filterData: svtFilterData,
@@ -1386,7 +1396,12 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
             EasyLoading.showError('${S.current.not_found}: ${entity.id}-${entity.lName.l}');
             return;
           }
-          playerSvtData.onSelectServant(svt, region: widget.playerRegion, jpTime: questPhase?.jpOpenAt);
+          playerSvtData.onSelectServant(
+            svt,
+            region: widget.playerRegion,
+            jpTime: questPhase?.jpOpenAt,
+            user: widget.user,
+          );
           _updateState(() {});
         },
         filterData: _enemyFilterData,
@@ -1429,6 +1444,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
       source: source,
       region: widget.playerRegion,
       jpTime: questPhase?.jpOpenAt,
+      user: widget.user,
     );
 
     if (mounted) setState(() {});
@@ -1491,6 +1507,7 @@ class _ServantOptionEditPageState extends State<ServantOptionEditPage> {
 class CraftEssenceOptionEditPage extends StatefulWidget {
   final PlayerSvtData playerSvtData;
   final SvtEquipTarget equipTarget;
+  final User? user;
   final QuestPhase? questPhase;
   final VoidCallback? onChange;
   final CraftFilterData? craftFilterData;
@@ -1499,6 +1516,7 @@ class CraftEssenceOptionEditPage extends StatefulWidget {
     super.key,
     required this.playerSvtData,
     required this.equipTarget,
+    this.user,
     required this.questPhase,
     required this.onChange,
     required this.craftFilterData,
@@ -1714,8 +1732,9 @@ class _CraftEssenceOptionEditPageState extends State<CraftEssenceOptionEditPage>
   Future selectCE() async {
     await router.pushPage(
       CraftListPage(
+        user: widget.user,
         onSelected: (ce) {
-          playerSvtData.onSelectCE(ce, widget.equipTarget);
+          playerSvtData.onSelectCE(ce, widget.equipTarget, user: widget.user);
           _updateState(() {});
         },
         filterData: craftFilterData,
@@ -1749,7 +1768,7 @@ class _CraftEssenceOptionEditPageState extends State<CraftEssenceOptionEditPage>
             EasyLoading.showError(S.current.not_found);
             return;
           }
-          playerSvtData.onSelectCE(ce, widget.equipTarget);
+          playerSvtData.onSelectCE(ce, widget.equipTarget, user: widget.user);
           _updateState(() {});
         },
         filterData: EnemyFilterData()..svtType.options.add(SvtType.servantEquip),

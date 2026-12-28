@@ -108,6 +108,7 @@ class BondSolverResultsTab extends StatelessWidget {
 
   final BondSolverResult? solved;
   final BattleTeamSetup formation;
+  final User user;
   final FormationBondOption option;
   final int teapotTimes;
   final QuestPhase? quest;
@@ -122,6 +123,7 @@ class BondSolverResultsTab extends StatelessWidget {
     super.key,
     required this.solved,
     required this.formation,
+    required this.user,
     required this.option,
     required this.teapotTimes,
     required this.quest,
@@ -476,7 +478,7 @@ class BondSolverResultsTab extends StatelessWidget {
                     }
                     final requirement = _ascensionRequirement(team, slot);
                     final servant = _ownServant(slot);
-                    final status = servant?.status;
+                    final status = servant?.statusFor(user);
                     final favorite = status?.favorite == true ? status : null;
                     final progress = favorite == null
                         ? null
@@ -626,7 +628,7 @@ class BondSolverResultsTab extends StatelessWidget {
           Atlas.common.emptySvtIcon;
     }
     final ownSvt = _ownServant(target);
-    final status = ownSvt?.status;
+    final status = ownSvt?.statusFor(user);
     final favoriteStatus = status?.favorite == true ? status : null;
     final nextBond = ownSvt == null || favoriteStatus == null ? null : favoriteStatus.bondNext(ownSvt);
     final formSvt = (target.fixedServant ? formation.svts[target.position].dispSvt : null) ?? targetSvt;

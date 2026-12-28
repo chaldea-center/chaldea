@@ -26,6 +26,7 @@ class _DragCEData {
 class ServantSelector extends StatelessWidget {
   final PlayerSvtData playerSvtData;
   final Region? playerRegion;
+  final User? user;
   final QuestPhase? questPhase;
   final VoidCallback onChanged;
   final DragTargetAccept<PlayerSvtData>? onDragSvt;
@@ -41,6 +42,7 @@ class ServantSelector extends StatelessWidget {
     super.key,
     required this.playerSvtData,
     this.playerRegion,
+    this.user,
     required this.questPhase,
     required this.onChanged,
     this.onDragSvt,
@@ -116,12 +118,14 @@ class ServantSelector extends StatelessWidget {
             router.pushPage(
               ServantListPage(
                 planMode: false,
+                user: user,
                 onSelected: (selectedSvt) async {
                   playerSvtData.onSelectServant(
                     selectedSvt,
                     source: playerSvtSource,
                     region: playerRegion,
                     jpTime: questPhase?.jpOpenAt,
+                    user: user,
                   );
                   await _confirmGrandSvt(context, selectedSvt);
                   onChanged();
@@ -150,6 +154,7 @@ class ServantSelector extends StatelessWidget {
             playerSvtData: enableEdit ? playerSvtData : playerSvtData.copy(),
             questPhase: questPhase,
             playerRegion: playerRegion,
+            user: user,
             onChange: onChanged,
             svtFilterData: svtFilterData,
           ),
@@ -231,8 +236,9 @@ class ServantSelector extends StatelessWidget {
           onTapSelect: () {
             router.pushPage(
               CraftListPage(
+                user: user,
                 onSelected: (ce) {
-                  playerSvtData.onSelectCE(ce, SvtEquipTarget.normal);
+                  playerSvtData.onSelectCE(ce, SvtEquipTarget.normal, user: user);
                   onChanged();
                 },
                 filterData: craftFilterData,
@@ -254,6 +260,7 @@ class ServantSelector extends StatelessWidget {
           CraftEssenceOptionEditPage(
             playerSvtData: enableEdit ? playerSvtData : playerSvtData.copy(),
             equipTarget: SvtEquipTarget.normal,
+            user: user,
             questPhase: questPhase,
             onChange: onChanged,
             craftFilterData: craftFilterData,
@@ -308,7 +315,7 @@ class ServantSelector extends StatelessWidget {
 
   Future<void> _confirmGrandSvt(BuildContext context, Servant selectedSvt) async {
     if (playerSvtData.grandSvt) return;
-    final status = selectedSvt.status;
+    final status = selectedSvt.statusFor(user);
     if (!status.favorite || !status.grandSvt) return;
     final confirmed = await SimpleConfirmDialog(
       title: Text(S.current.grand_servant),

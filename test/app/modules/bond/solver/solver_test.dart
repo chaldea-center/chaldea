@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,37 @@ void main() {
     for (final ce in db.gameData.craftEssencesById.values)
       if (ce.collectionNo > lastBenchmarkCeCollectionNo) ce.id,
   };
+
+  test('progressive search uses the selected account for servants and owned CE families', () async {
+    final first = User();
+    final second = User();
+    final firstSvt = db.gameData.servantsById[100100]!;
+    final secondSvt = db.gameData.servantsById[100200]!;
+    final firstCe = db.gameData.craftEssencesById[BondCeIdentity.portraits.first]!;
+    final secondCe = db.gameData.craftEssencesById[BondCeIdentity.portraits.last]!;
+    first.svtStatusOf(firstSvt.collectionNo).favorite = true;
+    second.svtStatusOf(secondSvt.collectionNo).favorite = true;
+    first.ceStatusOf(firstCe.collectionNo).status = CraftStatus.owned;
+    second.ceStatusOf(secondCe.collectionNo).status = CraftStatus.owned;
+
+    for (final (user, svt, ce) in [(first, firstSvt, firstCe), (second, secondSvt, secondCe)]) {
+      final accountBefore = jsonEncode(user);
+      final result = await FormationBondSolver.solveProgressively(
+        option: FormationBondOption(
+          maxServants: 1,
+          maxCost: 100,
+          excludedCes: excludeOtherCes(BondCeIdentity.portraits.toSet()),
+        ),
+        quest: QuestPhase(bond: 1000),
+        formation: BattleTeamSetup(),
+        user: user,
+        useWorkerIsolate: false,
+      ).last;
+      expect(result.candidateSvtIds, [svt.id]);
+      expect(result.candidateCes?.limited, [ce.id]);
+      expect(jsonEncode(user), accountBefore);
+    }
+  });
 
   test('Mash grants one team bonus independently of a forced form', () {
     final formation = BattleTeamSetup();

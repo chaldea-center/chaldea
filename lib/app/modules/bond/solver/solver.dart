@@ -576,15 +576,18 @@ class FormationBondSolver {
     this.quest,
     this.formation,
     this.pruneDominatedCes, {
+    User? user,
     this.forceStreamingCeFirst = false,
     int maxCandidates = defaultMaxCandidates,
-  }) : _candidateLimit = math.max(1, maxCandidates);
+  }) : _user = user ?? db.curUser,
+       _candidateLimit = math.max(1, maxCandidates);
 
   final bool forceStreamingCeFirst;
 
   final FormationBondOption option;
   final QuestPhase quest;
   final BattleTeamSetup formation;
+  final User _user;
   final bool pruneDominatedCes;
   BondReleaseReference get _releaseReference => BondReleaseRules.resolve(option.releaseReference, quest);
   late final Set<int>? _releasedCostumes = BondReleaseRules.releasedCostumeIds(_releaseReference.region);
@@ -1090,6 +1093,7 @@ class FormationBondSolver {
     required FormationBondOption option,
     required QuestPhase quest,
     required BattleTeamSetup formation,
+    User? user,
     int? maxNodes,
     int maxTies = 20,
     int maxCandidates = defaultMaxCandidates,
@@ -1103,6 +1107,7 @@ class FormationBondSolver {
       quest,
       formation.copy(),
       pruneDominatedCes,
+      user: user,
       forceStreamingCeFirst: useStreamingCeFirst,
       maxCandidates: maxCandidates,
     )._solve(maxNodes: maxNodes, maxTies: maxTies, useCeFirst: useCeFirst, stopwatch: stopwatch);
@@ -1112,6 +1117,7 @@ class FormationBondSolver {
     required FormationBondOption option,
     required QuestPhase quest,
     required BattleTeamSetup formation,
+    User? user,
     int? maxNodes,
     int maxTies = 20,
     int maxCandidates = defaultMaxCandidates,
@@ -1125,6 +1131,7 @@ class FormationBondSolver {
       quest,
       formation.copy(),
       pruneDominatedCes,
+      user: user,
       forceStreamingCeFirst: useStreamingCeFirst,
       maxCandidates: maxCandidates,
     );
@@ -1158,6 +1165,7 @@ class FormationBondSolver {
     required FormationBondOption option,
     required QuestPhase quest,
     required BattleTeamSetup formation,
+    User? user,
     bool pruneDominatedCes = true,
     void Function()? onSearchStarted,
     bool useWorkerIsolate = !kIsWeb,
@@ -1186,6 +1194,7 @@ class FormationBondSolver {
       quest,
       formation.copy(),
       pruneDominatedCes,
+      user: user,
       forceStreamingCeFirst: useStreamingCeFirst,
       maxCandidates: maxCandidates,
     );
@@ -1511,7 +1520,7 @@ class FormationBondSolver {
     if (_remainingGrands > 0 && needsFreeServant) {
       _grandEligibleIds = {
         for (final variant in _svtVariants)
-          if (variant.svt.status.favorite && variant.svt.status.grandSvt) variant.svt.id,
+          if (variant.svt.statusFor(_user) case SvtStatus(favorite: true, grandSvt: true)) variant.svt.id,
       };
       _grandLayouts = _GrandFormationSearch.layouts(
         rules: _grandRules!,
@@ -2155,9 +2164,12 @@ class FormationBondSolver {
       }
       if (!option.extraAllowedSvts.contains(svt.id)) {
         if (option.excludedSvts.contains(svt.id)) continue;
-        if (option.favoriteSvtOnly && !svt.status.favorite) continue;
-        if (option.maxBond > 0 && svt.status.bond > option.maxBond) continue;
-        if (option.bondNotFullOnly && svt.status.isReachBondLimit) continue;
+        if (option.favoriteSvtOnly || option.maxBond > 0 || option.bondNotFullOnly) {
+          final status = svt.statusFor(_user);
+          if (option.favoriteSvtOnly && !status.favorite) continue;
+          if (option.maxBond > 0 && status.bond > option.maxBond) continue;
+          if (option.bondNotFullOnly && status.isReachBondLimit) continue;
+        }
       }
       final campaign = _campaignRate(svt.id);
       final limits = _svtLimits(svt);
@@ -2186,7 +2198,7 @@ class FormationBondSolver {
         final ce = db.gameData.craftEssencesById[id];
         if (ce == null || (released != null && !released.contains(id))) continue;
         eligible.add(id);
-        if (db.curUser.craftEssences[ce.collectionNo]?.favorite == true) owned.add(id);
+        if (_user.craftEssences[ce.collectionNo]?.favorite == true) owned.add(id);
       }
       eligible.sort();
       owned.sort();
@@ -2201,7 +2213,7 @@ class FormationBondSolver {
       // favoriteSvtEquipOnly keeps only owned CEs. It gates what an owned
       // servant may wear, not a support slot: a support borrows its CE from
       // someone else, so the user's ownership says nothing about it.
-      final canOwn = !option.favoriteSvtEquipOnly || db.curUser.craftEssences[ce.collectionNo]?.favorite == true;
+      final canOwn = !option.favoriteSvtEquipOnly || _user.craftEssences[ce.collectionNo]?.favorite == true;
       if (released != null && !released.contains(ce.id)) continue;
       for (final lb in [false, true]) {
         yield null;

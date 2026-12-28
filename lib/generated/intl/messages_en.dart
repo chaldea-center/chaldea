@@ -372,9 +372,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "bond_search_fixed_ascensions_on_hint": MessageLookupByLibrary.simpleMessage(
       "Consider other Ascension stages and costumes",
     ),
-    "bond_solver_active_user_changed": MessageLookupByLibrary.simpleMessage(
-      "The active user changed. Reopen this page before solving.",
-    ),
     "bond_solver_extra_allowed_svts": MessageLookupByLibrary.simpleMessage("Extra Allowed Servants"),
     "bond_solver_maximum_not_proven": MessageLookupByLibrary.simpleMessage("Maximum not proven"),
     "bond_solver_maximum_proven": MessageLookupByLibrary.simpleMessage("Maximum proven"),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
@@ -14,6 +13,7 @@ import 'package:chaldea/app/modules/craft_essence/craft_list.dart';
 import 'package:chaldea/app/modules/servant/servant_list.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/models/models.dart';
+import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/utils/utils.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
@@ -29,7 +29,7 @@ class _FormationBondRuntime {
   _FormationBondRuntime({required this.userBacked});
 
   final bool userBacked;
-  final ValueNotifier<int> resultRevision = ValueNotifier(0);
+  final ValueNotifier<int> resultUpdates = ValueNotifier(0);
   bool restored = false;
   BondSolverResult? solverResult;
   QuestPhase? resultQuest;
@@ -37,14 +37,20 @@ class _FormationBondRuntime {
   String? solverError;
   BondSolverRunState runState = BondSolverRunState.idle;
   bool get solving => runState.isRunning;
-  StreamSubscription<BondSolverResult>? search;
+  StreamIterator<BondSolverResult>? search;
   int searchRevision = 0;
   int lastDebugSecond = -1;
 
-  void stopSearch() {
-    searchRevision++;
-    search?.cancel();
+  int stopSearch() {
+    final revision = ++searchRevision;
+    final previous = search;
     search = null;
+    unawaited(
+      previous?.cancel().catchError((Object error, StackTrace stack) {
+        logger.e('Could not cancel bond solver search', error, stack);
+      }),
+    );
+    return revision;
   }
 
   void clearResults() {
@@ -80,11 +86,14 @@ class FormationBondPage extends StatefulWidget {
 
 class _FormationBondPageState extends State<FormationBondPage> with SingleTickerProviderStateMixin {
   late final TabController _tabController = TabController(length: 2, vsync: this);
-  late final User _user = db.userData.curUser;
-  late final FormationBondOption option = widget.option ?? _user.formationBondOption;
+  late User _user;
+  FormationBondOption get option => widget.option ?? _user.formationBondOption;
   late final _FormationBondRuntime _runtime = _FormationBondRuntime(userBacked: widget.option == null);
+  int _accountRevision = 0;
+  Object? _restoreError;
+  bool _selectingQuest = false;
   // runtime formation, converted from/to [FormationBondOption.teamFormation] on load/save
-  final BattleTeamSetup formation = BattleTeamSetup();
+  BattleTeamSetup formation = BattleTeamSetup();
   QuestPhase? questEntity;
 
   // Both exclusion pickers keep a page-local filter: they must survive
@@ -95,8 +104,12 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
   final _extraAllowedSvtFilter = SvtFilterData(useGrid: true);
   final _excludeCeFilter = CraftFilterData(useGrid: true)..obtain.options = {CEObtain.davinciBondBonus};
 
-  void updateSharedInput(VoidCallback change) {
-    if (!mounted) return;
+  bool _isCurrentAccount(int revision) => mounted && revision == _accountRevision;
+
+  bool _isCurrentSearch(int revision) => mounted && revision == _runtime.searchRevision;
+
+  void updateSharedInput(VoidCallback change, {int? accountRevision}) {
+    if (!_isCurrentAccount(accountRevision ?? _accountRevision) || !_runtime.restored) return;
     final hadSearch = _runtime.solving || _runtime.solverResult != null;
     _runtime.stopSearch();
     setState(() {
@@ -110,42 +123,79 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
   @override
   void initState() {
     super.initState();
+    _useAccount(db.curUser);
     if (_runtime.userBacked && option.teamFormation.svts.every((svt) => svt == null)) {
       option.teamFormation.svts[2] = SvtSaveData(supportType: SupportSvtType.friend);
     }
     if ((option.quest?.id ?? 0) == 0) {
       option.quest = BattleQuestInfo(id: 94137202, phase: 1, enemyHash: null, region: option.quest?.region);
     }
-    restore();
+    unawaited(_restore());
   }
 
-  /// Restore the two non-JSON runtime values (team setup, quest entity) from the option.
-  /// Quest resolution falls back to network; a failed reference remains available for retry.
-  Future<void> restore() async {
-    final questInfo = option.quest;
-    if (questInfo != null && questInfo.id > 0) {
-      questEntity =
-          db.gameData.getQuestPhase(questInfo.id, questInfo.phase) ??
-          await AtlasApi.questPhase(questInfo.id, questInfo.phase);
-    }
+  void _useAccount(User user) {
+    _user = user;
+    option.releaseReference = BondReleaseReference.values.byName(user.region.name);
+  }
 
-    final saved = option.teamFormation;
-    final svts = <PlayerSvtData>[];
-    for (int index = 0; index < max(6, saved.svts.length); index++) {
-      svts.add(await PlayerSvtData.fromStoredData(saved.svts.getOrNull(index)));
+  void _selectUser(User? user) {
+    if (user == null || identical(user, _user)) return;
+    if (_runtime.userBacked && _runtime.restored) saveData();
+    _runtime.stopSearch();
+    setState(() {
+      _accountRevision++;
+      _runtime.clearResults();
+      _restoreError = null;
+      _selectingQuest = false;
+      _useAccount(user);
+      if (_runtime.userBacked) {
+        _runtime.restored = false;
+      } else if (_runtime.restored) {
+        // An editor opened before the switch may still hold the old slot objects.
+        formation = formation.copy();
+      }
+      _tabController.index = 0;
+    });
+    if (_runtime.userBacked) unawaited(db.saveUserData());
+    if (!_runtime.restored) unawaited(_restore());
+  }
+
+  /// Restore runtime formation and quest for the option captured on entry.
+  /// The restore may finish after another account has been selected.
+  Future<void> _restore() async {
+    final revision = _accountRevision;
+    final option = this.option;
+    try {
+      final questInfo = option.quest;
+      final quest = questInfo == null || questInfo.id <= 0
+          ? null
+          : db.gameData.getQuestPhase(questInfo.id, questInfo.phase) ??
+                await AtlasApi.questPhase(questInfo.id, questInfo.phase);
+      if (!_isCurrentAccount(revision)) return;
+
+      final saved = option.teamFormation;
+      final svts = <PlayerSvtData>[];
+      for (final slot in saved.svts) {
+        svts.add(await PlayerSvtData.fromStoredData(slot));
+        if (!_isCurrentAccount(revision)) return;
+      }
+      final restoredFormation = BattleTeamSetup(svts: svts)..mysticCodeData.loadStoredData(saved.mysticCode);
+      setState(() {
+        questEntity = quest;
+        formation = restoredFormation;
+        _runtime.restored = true;
+      });
+    } catch (error, stack) {
+      if (!_isCurrentAccount(revision)) return;
+      logger.e('Could not restore bond solver formation', error, stack);
+      setState(() => _restoreError = error);
     }
-    formation.svts
-      ..clear()
-      ..addAll(svts);
-    formation.mysticCodeData.loadStoredData(saved.mysticCode);
-    _runtime.restored = true;
-    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _runtime.stopSearch();
-    _runtime.resultRevision.dispose();
+    _runtime.resultUpdates.dispose();
     _tabController.dispose();
     if (_runtime.restored) saveData();
     if (_runtime.userBacked) unawaited(db.saveUserData());
@@ -159,9 +209,10 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
   }
 
   Future<void> clearSvtInfo() async {
+    final revision = _accountRevision;
     final confirmed = await SimpleConfirmDialog(title: Text('${S.current.clear} ${S.current.servant}'))
         .showDialog(context);
-    if (!mounted || confirmed != true) return;
+    if (confirmed != true) return;
     updateSharedInput(() {
       for (var index = 0; index < formation.svts.length; index++) {
         final slot = formation.svts[index];
@@ -169,18 +220,19 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
         slot.resetSvtInfo();
         if (index < option.svtBonus.length) option.svtBonus[index] = FormationBondSvtBonus();
       }
-    });
+    }, accountRevision: revision);
   }
 
   Future<void> clearCeInfo() async {
+    final revision = _accountRevision;
     final confirmed = await SimpleConfirmDialog(title: Text('${S.current.clear} ${S.current.craft_essence_short}'))
         .showDialog(context);
-    if (!mounted || confirmed != true) return;
+    if (confirmed != true) return;
     updateSharedInput(() {
       for (final slot in formation.svts) {
         slot.resetCeInfo();
       }
-    });
+    }, accountRevision: revision);
   }
 
   void validate() {
@@ -203,16 +255,77 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
   }
 
   Future<void> solve() async {
-    if (!_runtime.restored) return;
-    final selectedQuest = questEntity;
-    if (selectedQuest == null) {
+    if (!_runtime.restored || _runtime.solving) return;
+    final quest = questEntity;
+    if (quest == null) {
       EasyLoading.showError(S.current.battle_no_quest_phase);
       return;
     }
-    if (_runtime.userBacked && db.userData.curUser.id != _user.id) {
-      EasyLoading.showError(S.current.bond_solver_active_user_changed);
-      return;
+    final revision = _runtime.stopSearch();
+    try {
+      if (!await _prepareFormation(revision) || !_isCurrentSearch(revision)) return;
+      if (!await _validateForSolve(quest) || !_isCurrentSearch(revision)) return;
+
+      setState(() {
+        _runtime.clearResults();
+        _runtime.runState = BondSolverRunState.preparing;
+      });
+      _tabController.animateTo(1);
+      // Defer preparation until the tab transition has painted.
+      await Future<void>.delayed(_tabController.animationDuration);
+      if (!_isCurrentSearch(revision)) return;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!_isCurrentSearch(revision)) return;
+
+      final solveFormation = formation.copy();
+      final solveOption = _buildSolverRequest(quest, solveFormation);
+      _runtime.resultQuest = quest;
+      _runtime.resultOption = solveOption;
+      if (_runtime.userBacked) {
+        saveData();
+        await db.saveUserData();
+        if (!_isCurrentSearch(revision)) return;
+      }
+      _runtime.lastDebugSecond = -1;
+      if (kDebugMode) debugPrint('[BondSolver] search started: quest ${quest.id}/${quest.phase}');
+      final search = StreamIterator(
+        FormationBondSolver.solveProgressively(
+          option: solveOption,
+          quest: quest,
+          formation: solveFormation,
+          user: _user,
+          onSearchStarted: () {
+            if (!_isCurrentSearch(revision)) return;
+            _runtime.runState = BondSolverRunState.searching;
+            _runtime.resultUpdates.value++;
+          },
+        ),
+      );
+      _runtime.search = search;
+      while (await search.moveNext()) {
+        if (!_isCurrentSearch(revision)) return;
+        final solved = search.current;
+        _runtime.solverResult = solved;
+        _runtime.resultUpdates.value++;
+        _runtime.logProgress(solved);
+      }
+      if (!_isCurrentSearch(revision)) return;
+      _runtime.search = null;
+      _runtime.runState = BondSolverRunState.completed;
+      _runtime.resultUpdates.value++;
+      if (kDebugMode) debugPrint('[BondSolver] search finished: proven=${_runtime.solverResult?.provenOptimal}');
+    } catch (error, stack) {
+      if (!_isCurrentSearch(revision)) return;
+      _runtime.stopSearch();
+      _runtime.solverError = error.toString();
+      _runtime.runState = BondSolverRunState.failed;
+      _runtime.resultUpdates.value++;
+      logger.e('Bond solver search failed', error, stack);
+      _showSearchError(error);
     }
+  }
+
+  Future<bool> _prepareFormation(int revision) async {
     final limit = option.maxServants.clamp(1, 6);
     final extraBonus = option.svtBonus
         .skip(limit)
@@ -233,7 +346,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
         title: Text('${S.current.clear} ${limit + 1}–6'),
         content: Text(S.current.bond_clear_excess_positions),
       ).showDialog(context);
-      if (!mounted || confirmed != true) return;
+      if (confirmed != true || !_isCurrentSearch(revision)) return false;
     }
     setState(() {
       for (var p = limit; p < formation.svts.length; p++) {
@@ -242,9 +355,13 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
       }
     });
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    return true;
+  }
+
+  Future<bool> _validateForSolve(QuestPhase quest) async {
     try {
-      FormationBondSolver.validateFormation(option: option, formation: formation, quest: selectedQuest);
+      FormationBondSolver.validateFormation(option: option, formation: formation, quest: quest);
+      return true;
     } on BondFormationException catch (error) {
       await SimpleConfirmDialog(
         title: Text('${S.current.team} · ${S.current.invalid_input}'),
@@ -256,14 +373,12 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
         ),
         showCancel: false,
       ).showDialog(context);
-      return;
     } on BondGrandLimitError {
       await SimpleConfirmDialog(
         title: Text(S.current.bond_max_grand_servants),
         content: Text(S.current.bond_fixed_grands_over_limit),
         showCancel: false,
       ).showDialog(context);
-      return;
     } on BondStoryCostumeError catch (error) {
       final svt = formation.svts[error.position].dispSvt!;
       await SimpleConfirmDialog(
@@ -271,7 +386,6 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
         content: Text('#${error.position + 1}: ${svt.lName.l} · ${svt.getLimitName(error.limitCount)}'),
         showCancel: false,
       ).showDialog(context);
-      return;
     } on BondServantRestrictionError catch (error) {
       final svt = db.gameData.servantsById[error.servantId]!;
       await SimpleConfirmDialog(
@@ -282,95 +396,17 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('#${error.position + 1}: ${svt.lName.l}'),
-            Text(selectedQuest.lNameWithChapter),
+            Text(quest.lNameWithChapter),
             const SizedBox(height: 8),
-            for (final entry in selectedQuest.restrictions)
+            for (final entry in quest.restrictions)
               if (entry.restriction.type == RestrictionType.individuality)
                 QuestRestrictionDescriptor(restriction: entry, showReleaseHint: false),
           ],
         ),
         showCancel: false,
       ).showDialog(context);
-      return;
     }
-    final revision = ++_runtime.searchRevision;
-    await _runtime.search?.cancel();
-    if (!mounted || revision != _runtime.searchRevision) return;
-    setState(() {
-      _runtime.clearResults();
-      _runtime.runState = BondSolverRunState.preparing;
-    });
-    try {
-      _tabController.animateTo(1);
-      // Defer preparation until the tab transition has painted.
-      await Future<void>.delayed(_tabController.animationDuration);
-      if (!mounted || revision != _runtime.searchRevision) return;
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || revision != _runtime.searchRevision) return;
-      if (_runtime.userBacked && db.userData.curUser.id != _user.id) {
-        setState(_runtime.clearResults);
-        EasyLoading.showError(S.current.bond_solver_active_user_changed);
-        return;
-      }
-      // Keep the phase used by the manual page, including server-only overrides.
-      final solveQuest = selectedQuest;
-      _runtime.resultQuest = solveQuest;
-      final solveFormation = formation.copy();
-      final solveOption = _buildSolverRequest(solveQuest, solveFormation);
-      _runtime.resultOption = solveOption;
-      if (_runtime.userBacked) {
-        saveData();
-        await db.saveUserData();
-      }
-      if (!mounted || revision != _runtime.searchRevision) return;
-      _runtime.lastDebugSecond = -1;
-      if (kDebugMode) debugPrint('[BondSolver] search started: quest ${solveQuest.id}/${solveQuest.phase}');
-      _runtime.search =
-          FormationBondSolver.solveProgressively(
-            option: solveOption,
-            quest: solveQuest,
-            formation: solveFormation,
-            onSearchStarted: () {
-              if (!mounted || revision != _runtime.searchRevision) return;
-              _runtime.runState = BondSolverRunState.searching;
-              _runtime.resultRevision.value++;
-            },
-          ).listen(
-            (solved) {
-              if (!mounted || revision != _runtime.searchRevision) return;
-              _runtime.solverResult = solved;
-              _runtime.resultRevision.value++;
-              _runtime.logProgress(solved);
-            },
-            onError: (Object e) {
-              if (!mounted || revision != _runtime.searchRevision) return;
-              setState(() {
-                _runtime.solverError = e.toString();
-                _runtime.runState = BondSolverRunState.failed;
-              });
-              _showSearchError(e);
-              if (kDebugMode) debugPrint('[BondSolver] search failed: $e');
-            },
-            onDone: () {
-              if (!mounted || revision != _runtime.searchRevision) return;
-              // An error event is followed by done; preserve the failure reason.
-              if (_runtime.solving) _runtime.runState = BondSolverRunState.completed;
-              _runtime.search = null;
-              _runtime.resultRevision.value++;
-              if (kDebugMode) {
-                debugPrint('[BondSolver] search finished: proven=${_runtime.solverResult?.provenOptimal}');
-              }
-            },
-          );
-    } catch (e) {
-      if (!mounted || revision != _runtime.searchRevision) return;
-      setState(() {
-        _runtime.solverError = e.toString();
-        _runtime.runState = BondSolverRunState.failed;
-      });
-      _showSearchError(e);
-      if (kDebugMode) debugPrint('[BondSolver] search failed during preparation: $e');
-    }
+    return false;
   }
 
   void _showSearchError(Object error) {
@@ -396,22 +432,157 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
     required void Function(int) update,
     String? hintText,
   }) {
+    final revision = _accountRevision;
     InputCancelOkDialog.number(
       title: title,
       initValue: initial,
       validate: (v) => v >= 0,
-      onSubmit: (v) => updateSharedInput(() => update(v)),
+      onSubmit: (v) => updateSharedInput(() => update(v), accountRevision: revision),
       hintText: hintText,
     ).showDialog(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: false,
+        title: Text(S.current.team_bond, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [_accountDropdown()],
+        bottom: FixedHeight.tabBar(
+          TabBar(
+            controller: _tabController,
+            tabs: [
+              Tab(text: S.current.team),
+              Tab(text: S.current.results),
+            ],
+          ),
+        ),
+      ),
+      body: _runtime.restored ? _buildTabs() : _buildRestoreStatus(),
+    );
+  }
+
+  Widget _buildRestoreStatus() {
+    final error = _restoreError;
+    if (error == null) return const Center(child: CircularProgressIndicator());
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SelectableText('${S.current.failed}\n$error', textAlign: TextAlign.center),
+            TextButton(
+              onPressed: () {
+                if (_restoreError == null) return;
+                setState(() => _restoreError = null);
+                unawaited(_restore());
+              },
+              child: Text(S.current.refresh),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _selectQuest(int? initialId) async {
+    if (_selectingQuest) return;
+    final revision = _accountRevision;
+    setState(() => _selectingQuest = true);
+    try {
+      final input = await InputCancelOkDialog.number(
+        title: '${S.current.quest} ID',
+        initValue: initialId,
+        validate: (v) => v > 0,
+      ).showDialog<String>(context);
+      if (input == null || !_isCurrentAccount(revision)) return;
+
+      final id = int.parse(input);
+      final quest = db.gameData.quests[id] ?? await AtlasApi.quest(id);
+      if (!_isCurrentAccount(revision)) return;
+      if (quest == null) {
+        EasyLoading.showError(S.current.not_found);
+        return;
+      }
+      final phase = quest.phases.length == 1
+          ? quest.phases.single
+          : await router.showDialog<int>(
+              builder: (context) => SimpleDialog(
+                title: Text(S.current.quest_phase),
+                children: [
+                  for (final phase in quest.phases)
+                    ListTile(
+                      enabled: !quest.phasesNoBattle.contains(phase),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                      onTap: () => Navigator.pop(context, phase),
+                      title: Text('${S.current.quest_phase} $phase'),
+                    ),
+                ],
+              ),
+            );
+      if (phase == null || !quest.phases.contains(phase) || !_isCurrentAccount(revision)) return;
+
+      final selected = db.gameData.getQuestPhase(quest.id, phase) ?? await AtlasApi.questPhase(quest.id, phase);
+      if (!_isCurrentAccount(revision)) return;
+      if (selected == null) {
+        EasyLoading.showError(S.current.not_found);
+        return;
+      }
+      updateSharedInput(() {
+        questEntity = selected;
+        option.quest = BattleQuestInfo.quest(selected);
+        option.maxGrandServants = null;
+      });
+    } catch (error, stack) {
+      if (!_isCurrentAccount(revision)) return;
+      logger.e('Could not select bond solver quest', error, stack);
+      EasyLoading.showError('${S.current.failed}\n$error');
+    } finally {
+      if (_isCurrentAccount(revision)) setState(() => _selectingQuest = false);
+    }
+  }
+
+  Widget _buildQuestPicker() {
+    final info = option.quest;
+    final quest = questEntity ?? db.gameData.getQuestPhase(info?.id ?? 0, info?.phase);
+    final metadata = quest ?? db.gameData.quests[info?.id];
+    final bond = quest?.bond ?? db.gameData.questPhaseDetails[(info?.id ?? 0) * 100 + (info?.phase ?? 1)]?.bond;
+    return ListTile(
+      dense: true,
+      title: Text('${S.current.quest} ID'),
+      subtitle: Text(
+        [
+          metadata?.lNameWithChapter ?? '—',
+          '${S.current.base_bond}: ${bond ?? '—'}',
+          if (questEntity == null && (info?.id ?? 0) > 0) S.current.battle_no_quest_phase,
+        ].join('\n'),
+      ),
+      onTap: metadata?.routeTo,
+      trailing: TextButton(
+        onPressed: _selectingQuest ? null : () => _selectQuest(info?.id ?? quest?.id),
+        child: _selectingQuest
+            ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+            : Text(
+                quest == null
+                    ? info == null
+                          ? '0'
+                          : '${info.id}/${info.phase}'
+                    : quest.phases.length > 1
+                    ? '${quest.id}/${quest.phase}'
+                    : '${quest.id}',
+              ),
+      ),
+    );
+  }
+
+  Widget _buildTabs() {
     final quest = questEntity;
     final dateEnabled = BondReleaseRules.hasClosingDate(quest);
     final eventId = quest?.logicEventId;
-    // A stored date reference must survive until its quest finishes restoring.
-    if (_runtime.restored) validate();
+    final revision = _accountRevision;
+    validate();
     late final eventSkillIds = option.availableBondSkillIds(quest, eventId);
     final results = calcResults();
     // resolve id/idx-keyed campaigns into runtime Event/EventCampaign instances
@@ -434,15 +605,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
               ? S.current.bond_release_quest_closed_hint
               : null,
           children: [
-            _BondQuestPicker(
-              info: option.quest,
-              quest: quest,
-              onChanged: (v) => updateSharedInput(() {
-                questEntity = v;
-                option.quest = v == null ? null : BattleQuestInfo.quest(v);
-                option.maxGrandServants = null;
-              }),
-            ),
+            _buildQuestPicker(),
             ListTile(
               dense: true,
               title: Text(
@@ -469,7 +632,9 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
                     ),
                 ],
                 onChanged: (reference) {
-                  if (reference != null) updateSharedInput(() => option.releaseReference = reference);
+                  if (reference != null) {
+                    updateSharedInput(() => option.releaseReference = reference, accountRevision: revision);
+                  }
                 },
               ),
             ),
@@ -480,15 +645,17 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
           children: [
             TeamSetupCard(
+              key: ObjectKey(_user),
               formation: formation,
               quest: quest,
+              user: _user,
               playerRegion: Region.jp,
               playerSvtSource: option.favoriteSvtOnly
                   ? PreferPlayerSvtDataSource.current
                   : PreferPlayerSvtDataSource.none,
               svtInfoBuilder: (_) => null,
               ceInfoBuilder: (_, _) => null,
-              onChanged: () => updateSharedInput(() {}),
+              onChanged: () => updateSharedInput(() {}, accountRevision: revision),
             ),
             Center(
               child: Wrap(
@@ -635,9 +802,8 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
                     DropdownMenuItem(value: times, child: Text(times == 1 ? '--' : '×$times')),
                 ],
                 onChanged: (v) {
-                  setState(() {
-                    if (v != null) option.teapotTimes = v;
-                  });
+                  if (v == null || !_isCurrentAccount(revision)) return;
+                  setState(() => option.teapotTimes = v);
                   if (_runtime.userBacked) db.notifyUserdata();
                 },
               ),
@@ -657,52 +823,61 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
         ..._solverSection(),
       ],
     );
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(S.current.team_bond),
-        bottom: FixedHeight.tabBar(
-          TabBar(
-            controller: _tabController,
-            tabs: [
-              Tab(text: S.current.team),
-              Tab(text: S.current.results),
+    return TabBarView(
+      controller: _tabController,
+      children: [
+        KeepAliveBuilder(
+          builder: (context) => Column(
+            children: [
+              Expanded(child: inputContent),
+              ValueListenableBuilder<int>(
+                valueListenable: _runtime.resultUpdates,
+                builder: (context, _, child) => _buildSolveBar(),
+              ),
             ],
           ),
         ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          KeepAliveBuilder(
-            builder: (context) => Column(
-              children: [
-                Expanded(child: inputContent),
-                ValueListenableBuilder<int>(
-                  valueListenable: _runtime.resultRevision,
-                  builder: (context, _, child) => _buildSolveBar(),
-                ),
-              ],
+        KeepAliveBuilder(
+          builder: (context) => ValueListenableBuilder<int>(
+            valueListenable: _runtime.resultUpdates,
+            builder: (context, _, child) => BondSolverResultsTab(
+              solved: _runtime.solverResult,
+              formation: formation,
+              user: _user,
+              option: _runtime.resultOption ?? option,
+              teapotTimes: option.teapotTimes,
+              quest: _runtime.resultQuest ?? questEntity,
+              runState: _runtime.runState,
+              error: _runtime.solverError,
+              onCancel: cancelSolve,
             ),
           ),
-          KeepAliveBuilder(
-            builder: (context) => ValueListenableBuilder<int>(
-              valueListenable: _runtime.resultRevision,
-              builder: (context, _, child) => BondSolverResultsTab(
-                solved: _runtime.solverResult,
-                formation: formation,
-                option: _runtime.resultOption ?? option,
-                teapotTimes: option.teapotTimes,
-                quest: _runtime.resultQuest ?? questEntity,
-                runState: _runtime.runState,
-                error: _runtime.solverError,
-                onCancel: cancelSolve,
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+
+  Widget _accountDropdown() => db.onUserData((context, _) {
+    final users = db.userData.users;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 12),
+      child: DropdownButton<User>(
+        value: users.contains(_user) ? _user : null,
+        underline: const SizedBox.shrink(),
+        items: [
+          for (final user in users)
+            DropdownMenuItem(
+              value: user,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 136),
+                child: Text('[${user.region.localName}] ${user.name}', overflow: TextOverflow.ellipsis),
+              ),
+            ),
+        ],
+        onChanged: _selectUser,
+      ),
+    );
+  });
 
   Widget _buildSolveBar() {
     return SafeArea(
@@ -729,6 +904,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
   }
 
   List<Widget> _solverSection() {
+    final revision = _accountRevision;
     final grandRules = BondGrandRules.forQuest(questEntity);
     final standardCost = ConstData.userLevel[ConstData.maxUserLevel]?.maxCost ?? 0;
     return [
@@ -770,7 +946,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
               value: option.maxServants.clamp(1, 6),
               items: [for (var n = 1; n <= 6; n++) DropdownMenuItem(value: n, child: Text('$n'))],
               onChanged: (n) {
-                if (n != null) updateSharedInput(() => option.maxServants = n);
+                if (n != null) updateSharedInput(() => option.maxServants = n, accountRevision: revision);
               },
             ),
           ),
@@ -785,16 +961,16 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
                     DropdownMenuItem(value: count, child: Text('$count')),
                 ],
                 onChanged: (count) {
-                  if (count != null) updateSharedInput(() => option.maxGrandServants = count);
+                  if (count != null) {
+                    updateSharedInput(() => option.maxGrandServants = count, accountRevision: revision);
+                  }
                 },
               ),
             ),
         ],
       ),
       TileGroup(
-        header:
-            '${S.current.filter} - ${S.current.servant} '
-            '(${S.current.cur_account}: [${db.curUser.region.localName}] ${db.curUser.name})',
+        header: '${S.current.filter} - ${S.current.servant}',
         children: [
           SwitchListTile.adaptive(
             dense: true,
@@ -852,13 +1028,12 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
           router.pushPage(
             ServantListPage(
               filterData: _excludeSvtFilter,
-              onSelected: (svt) {
-                if (mounted) updateSharedInput(() => option.excludedSvts.add(svt.id));
-              },
+              user: _user,
+              onSelected: (svt) => updateSharedInput(() => option.excludedSvts.add(svt.id), accountRevision: revision),
             ),
           );
         },
-        onRemove: (id) => updateSharedInput(() => option.excludedSvts.remove(id)),
+        onRemove: (id) => updateSharedInput(() => option.excludedSvts.remove(id), accountRevision: revision),
       ),
       BondExcludedCards(
         title: S.current.bond_solver_extra_allowed_svts,
@@ -868,13 +1043,13 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
           router.pushPage(
             ServantListPage(
               filterData: _extraAllowedSvtFilter,
-              onSelected: (svt) {
-                if (mounted) updateSharedInput(() => option.extraAllowedSvts.add(svt.id));
-              },
+              user: _user,
+              onSelected: (svt) =>
+                  updateSharedInput(() => option.extraAllowedSvts.add(svt.id), accountRevision: revision),
             ),
           );
         },
-        onRemove: (id) => updateSharedInput(() => option.extraAllowedSvts.remove(id)),
+        onRemove: (id) => updateSharedInput(() => option.extraAllowedSvts.remove(id), accountRevision: revision),
       ),
       BondExcludedCards(
         title: '${S.current.exclude} - ${S.current.craft_essence}',
@@ -884,13 +1059,12 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
           router.pushPage(
             CraftListPage(
               filterData: _excludeCeFilter,
-              onSelected: (ce) {
-                if (mounted) updateSharedInput(() => option.excludedCes.add(ce.id));
-              },
+              user: _user,
+              onSelected: (ce) => updateSharedInput(() => option.excludedCes.add(ce.id), accountRevision: revision),
             ),
           );
         },
-        onRemove: (id) => updateSharedInput(() => option.excludedCes.remove(id)),
+        onRemove: (id) => updateSharedInput(() => option.excludedCes.remove(id), accountRevision: revision),
       ),
     ];
   }
@@ -899,6 +1073,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
     final deckSvt = formation.svts.getOrNull(index);
     if (deckSvt == null || deckSvt.svt == null || deckSvt.supportType.isSupport) return const SizedBox.shrink();
     final detail = option.svtBonus[index];
+    final revision = _accountRevision;
 
     Widget _textButton(String text, VoidCallback onTap) {
       Widget child = InkWell(
@@ -927,7 +1102,7 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
             autofocus: true,
             initValue: detail.addValue,
             validate: (v) => v >= 0,
-            onSubmit: (value) => updateSharedInput(() => detail.addValue = value),
+            onSubmit: (value) => updateSharedInput(() => detail.addValue = value, accountRevision: revision),
           ).showDialog(context);
         }),
         _textButton('+${detail.addRate.format(percent: true, base: 10)}', () {
@@ -936,7 +1111,8 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
             autofocus: true,
             initValue: (detail.addValue / 10).format(),
             validate: (s) => (double.parse(s) * 10).toInt() >= 0,
-            onSubmit: (s) => updateSharedInput(() => detail.addRate = (double.parse(s) * 10).toInt()),
+            onSubmit: (s) =>
+                updateSharedInput(() => detail.addRate = (double.parse(s) * 10).toInt(), accountRevision: revision),
           ).showDialog(context);
         }),
         Checkbox(
@@ -1009,87 +1185,6 @@ class _FormationBondPageState extends State<FormationBondPage> with SingleTicker
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [_row('+${totalBond - result.baseValue}', 0.9), _row(totalBond.toString())],
-    );
-  }
-}
-
-/// Quest (id + phase) picker for the combined team and solver page.
-///
-/// Resolves the chosen quest phase from local game data first and falls back to
-/// the network; reports the resolved phase through [onChanged] (null on failure).
-class _BondQuestPicker extends StatelessWidget {
-  final BattleQuestInfo? info;
-  final QuestPhase? quest;
-  final ValueChanged<QuestPhase?> onChanged;
-
-  const _BondQuestPicker({required this.info, required this.quest, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final quest = this.quest ?? db.gameData.getQuestPhase(info?.id ?? 0, info?.phase);
-    final metadata = quest ?? db.gameData.quests[info?.id];
-    final bond = quest?.bond ?? db.gameData.questPhaseDetails[(info?.id ?? 0) * 100 + (info?.phase ?? 1)]?.bond;
-    return ListTile(
-      dense: true,
-      title: Text('${S.current.quest} ID'),
-      subtitle: Text('${metadata?.lNameWithChapter ?? '—'}\n${S.current.base_bond}: ${bond ?? '—'}'),
-      onTap: metadata?.routeTo,
-      trailing: TextButton(
-        onPressed: () {
-          InputCancelOkDialog.number(
-            title: '${S.current.quest} ID',
-            initValue: info?.id ?? quest?.id,
-            validate: (v) => v > 0,
-            onSubmit: (v) async {
-              final _quest = db.gameData.quests[v] ?? await showEasyLoading(() => AtlasApi.quest(v));
-              if (!context.mounted) return;
-              if (_quest == null) {
-                EasyLoading.showError(S.current.not_found);
-                return;
-              }
-              int? phase;
-              if (_quest.phases.length == 1) {
-                phase = _quest.phases.single;
-              } else {
-                phase = await router.showDialog<int>(
-                  builder: (context) => SimpleDialog(
-                    title: Text(S.current.quest_phase),
-                    children: [
-                      for (final phase in _quest.phases)
-                        ListTile(
-                          enabled: !_quest.phasesNoBattle.contains(phase),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                          onTap: () => Navigator.pop(context, phase),
-                          title: Text('${S.current.quest_phase} $phase'),
-                        ),
-                    ],
-                  ),
-                );
-              }
-              if (phase == null || !_quest.phases.contains(phase)) return;
-
-              final questPhase =
-                  db.gameData.getQuestPhase(_quest.id, phase) ??
-                  await showEasyLoading(() => AtlasApi.questPhase(_quest.id, phase!));
-              if (!context.mounted) return;
-              if (questPhase == null) {
-                EasyLoading.showError(S.current.not_found);
-                return;
-              }
-              onChanged(questPhase);
-            },
-          ).showDialog(context);
-        },
-        child: Text(
-          quest == null
-              ? info == null
-                    ? '0'
-                    : '${info!.id}/${info!.phase}'
-              : quest.phases.length > 1
-              ? '${quest.id}/${quest.phase}'
-              : '${quest.id}',
-        ),
-      ),
     );
   }
 }

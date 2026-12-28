@@ -17,8 +17,9 @@ class CraftListPage extends StatefulWidget {
   final CraftFilterData? filterData;
   final void Function(CraftEssence ce)? onSelected;
   final List<List<int>>? pinnedGroups;
+  final User? user;
 
-  CraftListPage({super.key, this.onSelected, this.filterData, this.pinnedGroups});
+  CraftListPage({super.key, this.onSelected, this.filterData, this.pinnedGroups, this.user});
 
   @override
   State<StatefulWidget> createState() => CraftListPageState();
@@ -131,10 +132,8 @@ class CraftListPageState extends State<CraftListPage> with SearchableListState<C
       default:
         break;
     }
-    String? status;
-    if (ce.status.status == CraftStatus.owned) {
-      status = '${ce.status.limitCount} - Lv.${ce.status.lv}';
-    }
+    final ceStatus = ce.statusFor(widget.user);
+    final status = ceStatus.status == CraftStatus.owned ? '${ceStatus.limitCount} - Lv.${ceStatus.lv}' : null;
     return CustomTile(
       leading: db.getIconImage(ce.borderedIcon, width: 60, aspectRatio: 132 / 144),
       title: AutoSizeText(ce.lName.l, maxLines: 1),
@@ -163,12 +162,8 @@ class CraftListPageState extends State<CraftListPage> with SearchableListState<C
 
   @override
   Widget gridItemBuilder(CraftEssence ce) {
-    String? status;
-    if (ce.status.status == CraftStatus.owned) {
-      // status = '${ce.status.limitCount}-${ce.status.lv}';
-    }
     return InkWell(
-      child: ce.iconBuilder(context: context, width: 72, text: status, onTap: () => _onTapCard(ce)),
+      child: ce.iconBuilder(context: context, width: 72, onTap: () => _onTapCard(ce)),
       onTap: () => _onTapCard(ce),
       onLongPress: () {
         if (widget.onSelected != null) {
@@ -185,7 +180,7 @@ class CraftListPageState extends State<CraftListPage> with SearchableListState<C
 
   @override
   bool filter(CraftEssence ce) {
-    return CraftFilterPage.filter(filterData, ce);
+    return CraftFilterPage.filter(filterData, ce, status: widget.user == null ? null : ce.statusFor(widget.user));
   }
 
   void _onTapCard(CraftEssence ce, [bool forcePush = false]) {

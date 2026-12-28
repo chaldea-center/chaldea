@@ -345,12 +345,14 @@ class SvtFilterData with FilterDataMixin {
     List<SvtCompare>? keys = SvtCompare.kRarityFirstKeys,
     List<bool?>? reversed,
     User? user,
+    SvtStatus Function(int collectionNo)? readStatus,
   }) {
     final aa = a is Servant ? a : null, bb = b is Servant ? b : null;
     if (a == null && b == null) return 0;
     if (a == null) return -1;
     if (b == null) return 1;
     user ??= db.curUser;
+    final statusOf = readStatus ?? user.svtStatusOf;
 
     keys ??= [];
 
@@ -391,15 +393,15 @@ class SvtFilterData with FilterDataMixin {
           r = (a.hpMax) - (b.hpMax);
           break;
         case SvtCompare.priority:
-          final aa = user.svtStatusOf(a.collectionNo), bb = user.svtStatusOf(b.collectionNo);
+          final aa = statusOf(a.collectionNo), bb = statusOf(b.collectionNo);
           r = (aa.priority) - (bb.priority);
           break;
         case SvtCompare.tdLv:
-          final aa = user.svtStatusOf(a.collectionNo).cur.npLv, bb = user.svtStatusOf(b.collectionNo).cur.npLv;
+          final aa = statusOf(a.collectionNo).cur.npLv, bb = statusOf(b.collectionNo).cur.npLv;
           r = aa - bb;
           break;
         case SvtCompare.bondLv:
-          final aa = user.svtStatusOf(a.collectionNo).bond, bb = user.svtStatusOf(b.collectionNo).bond;
+          final aa = statusOf(a.collectionNo).bond, bb = statusOf(b.collectionNo).bond;
           r = aa - bb;
           break;
         case SvtCompare.bondNext:

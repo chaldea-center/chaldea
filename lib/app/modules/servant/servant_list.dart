@@ -24,6 +24,7 @@ class ServantListPage extends StatefulWidget {
   final bool planMode;
   final void Function(Servant svt)? onSelected;
   final SvtFilterData? filterData;
+  final User? user;
   //
   final List<int>? pinged;
   final bool showSecondaryFilter;
@@ -34,6 +35,7 @@ class ServantListPage extends StatefulWidget {
     this.planMode = false,
     this.onSelected,
     this.filterData,
+    this.user,
     this.pinged,
     this.showSecondaryFilter = false,
     this.eventId,
@@ -44,13 +46,17 @@ class ServantListPage extends StatefulWidget {
 }
 
 class ServantListPageState extends State<ServantListPage> with SearchableListState<Servant, ServantListPage> {
+  late final _accountServants = widget.user == null
+      ? null
+      : db.gameData.servantsWithDuplicates(widget.user!.dupServantMapping);
+
   @override
   Iterable<Servant> get wholeData {
+    final servants = (_accountServants ?? db.gameData.servantsWithDup).values;
     if (db.settings.filters.hideUnreleasedEnemyCollection || widget.planMode) {
-      return db.gameData.servantsWithDup.values.where((e) => e.type != SvtType.enemyCollectionDetail);
-    } else {
-      return db.gameData.servantsWithDup.values;
+      return servants.where((e) => e.type != SvtType.enemyCollectionDetail);
     }
+    return servants;
   }
 
   Set<Servant> hiddenPlanServants = {};
@@ -99,7 +105,15 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
   }
 
   int _compareSvt(Servant a, Servant b) {
-    return SvtFilterData.compare(a, b, keys: filterData.sortKeys, reversed: filterData.sortReversed, user: db.curUser);
+    final user = widget.user;
+    return SvtFilterData.compare(
+      a,
+      b,
+      keys: filterData.sortKeys,
+      reversed: filterData.sortReversed,
+      user: user,
+      readStatus: user == null ? null : (collectionNo) => user.servants[collectionNo] ?? SvtStatus(),
+    );
   }
 
   @override
@@ -181,20 +195,22 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
         PopupMenuButton(
           itemBuilder: (context) {
             return [
-              if (!widget.planMode) PopupMenuItem(enabled: false, child: Text(db.curUser.getFriendlyPlanName())),
-              PopupMenuItem(
-                child: Text(S.current.select_plan),
-                onTap: () {
-                  SharedBuilder.showSwitchPlanDialog(
-                    context: context,
-                    onChange: (index) {
-                      db.curUser.curSvtPlanNo = index;
-                      db.curUser.ensurePlanLarger();
-                      db.itemCenter.calculate();
-                    },
-                  );
-                },
-              ),
+              if (widget.user == null) ...[
+                if (!widget.planMode) PopupMenuItem(enabled: false, child: Text(db.curUser.getFriendlyPlanName())),
+                PopupMenuItem(
+                  child: Text(S.current.select_plan),
+                  onTap: () {
+                    SharedBuilder.showSwitchPlanDialog(
+                      context: context,
+                      onChange: (index) {
+                        db.curUser.curSvtPlanNo = index;
+                        db.curUser.ensurePlanLarger();
+                        db.itemCenter.calculate();
+                      },
+                    );
+                  },
+                ),
+              ],
               if (widget.planMode) ...[
                 PopupMenuItem(
                   child: Text(S.current.copy_plan_menu),
@@ -386,7 +402,14 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
 
   @override
   bool filter(Servant svt) {
-    return ServantFilterPage.filter(filterData, svt, planMode: widget.planMode, eventId: widget.eventId ?? 0);
+    return ServantFilterPage.filter(
+      filterData,
+      svt,
+      planMode: widget.planMode,
+      eventId: widget.eventId ?? 0,
+      svtStat: widget.user == null ? null : svt.statusFor(widget.user),
+      svtPlan: widget.user == null ? null : svt.planFor(widget.user),
+    );
   }
 
   @override
@@ -561,7 +584,7 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
 
   @override
   Widget gridItemBuilder(Servant svt) {
-    final status = svt.status;
+    final status = svt.statusFor(widget.user);
     Widget textBuilder(TextStyle style) {
       return Text.rich(
         TextSpan(
@@ -590,7 +613,12 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
     return db.onUserData(
       (context, snapshot) => InkWell(
         child: ImageWithText(
-          image: svt.iconBuilder(context: context, jumpToDetail: false, width: 72),
+          image: svt.iconBuilder(
+            context: context,
+            jumpToDetail: false,
+            width: 72,
+            overrideIcon: svt.customIconFor(widget.user),
+          ),
           textBuilder: status.cur.favorite ? textBuilder : null,
           option: ImageWithTextOption(
             shadowSize: 4,
@@ -618,7 +646,7 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
 
   @override
   Widget listItemBuilder(Servant svt) {
-    svt.curPlan.validate(svt.status.cur, svt);
+    if (widget.user == null) svt.curPlan.validate(svt.status.cur, svt);
     return widget.planMode ? _planListItemBuilder(svt) : _usualListItemBuilder(svt);
   }
 
@@ -867,7 +895,7 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
   }
 
   Widget _usualListItemBuilder(Servant svt) {
-    final status = svt.status;
+    final status = svt.statusFor(widget.user);
     Widget? getStatusText(BuildContext context) {
       if (!status.cur.favorite) return null;
       Widget statusText = Column(
@@ -914,7 +942,7 @@ class ServantListPageState extends State<ServantListPage> with SearchableListSta
         break;
     }
     return CustomTile(
-      leading: svt.iconBuilder(context: context, height: 64),
+      leading: svt.iconBuilder(context: context, height: 64, overrideIcon: svt.customIconFor(widget.user)),
       title: Text(svt.lAscName.l, maxLines: 1),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

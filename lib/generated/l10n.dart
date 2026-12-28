@@ -1524,17 +1524,6 @@ class S {
     );
   }
 
-  /// `The active user changed. Reopen this page before solving.`
-  String get bond_solver_active_user_changed {
-    return Intl.message(
-      'The active user changed. Reopen this page before solving.',
-      name: 'bond_solver_active_user_changed',
-      desc: '',
-      locale: localeName,
-      args: [],
-    );
-  }
-
   /// `Extra Allowed Servants`
   String get bond_solver_extra_allowed_svts {
     return Intl.message(

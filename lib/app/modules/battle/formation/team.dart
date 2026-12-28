@@ -10,6 +10,7 @@ class TeamSetupCard extends StatefulWidget {
   final BattleTeamSetup formation;
   final QuestPhase? quest;
   final Region? playerRegion;
+  final User? user;
   final bool enableEdit;
   final bool showEmptyBackup;
   final VoidCallback? onChanged;
@@ -22,6 +23,7 @@ class TeamSetupCard extends StatefulWidget {
     required this.formation,
     required this.quest,
     this.playerRegion,
+    this.user,
     this.enableEdit = true,
     this.showEmptyBackup = true,
     this.onChanged,
@@ -72,6 +74,7 @@ class _TeamSetupCardState extends State<TeamSetupCard> {
                     hovered: hovered,
                     playerSvtData: svt,
                     playerRegion: widget.playerRegion,
+                    user: widget.user,
                     questPhase: widget.quest,
                     playerSvtSource: widget.playerSvtSource,
                     onChanged: () {

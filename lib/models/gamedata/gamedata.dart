@@ -381,13 +381,18 @@ class GameData with _GameDataExtra {
   }
 
   void updateDupServants(Map<int, int> dupServants) {
-    servantsWithDup = Map.of(servants);
+    servantsWithDup = servantsWithDuplicates(dupServants);
+  }
+
+  Map<int, Servant> servantsWithDuplicates(Map<int, int> dupServants) {
+    final result = Map.of(servants);
     dupServants.forEach((customId, originId) {
-      if (servantsWithDup.containsKey(customId)) return;
-      final svt = servantsWithDup[originId];
+      if (result.containsKey(customId)) return;
+      final svt = result[originId];
       if (svt == null) return;
-      servantsWithDup[customId] = svt.copyWith(collectionNo: customId);
+      result[customId] = svt.copyWith(collectionNo: customId);
     });
+    return result;
   }
 
   QuestPhase? getQuestPhase(int id, [int? phase]) {

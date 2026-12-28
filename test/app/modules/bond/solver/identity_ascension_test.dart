@@ -1027,21 +1027,28 @@ void main() {
     final target = team.svts[0].svt!;
     final ce = db.gameData.craftEssencesById[9401060]!;
     final releases = db.gameData.mappingData.entityRelease;
-    final saved = (releases.cn, releases.tw, releases.na);
+    final saved = (releases.cn, releases.tw, releases.na, releases.kr);
     addTearDown(() {
       releases.cn = saved.$1;
       releases.tw = saved.$2;
       releases.na = saved.$3;
+      releases.kr = saved.$4;
     });
     releases.cn = [target.id];
     releases.tw = [ce.id];
     releases.na = [target.id, ce.id];
+    releases.kr = [target.id, ce.id];
     final option = options()
       ..excludedSvts = (db.gameData.servantsById.keys.toSet()..remove(target.id))
       ..excludedCes = (db.gameData.craftEssencesById.keys.toSet()..removeAll(BondCeIdentity.portraits));
     team.svts[0].svt = null;
     team.svts[0].equip1 = SvtEquipData();
-    for (final reference in [BondReleaseReference.jp, BondReleaseReference.cn, BondReleaseReference.na]) {
+    for (final reference in [
+      BondReleaseReference.jp,
+      BondReleaseReference.cn,
+      BondReleaseReference.na,
+      BondReleaseReference.kr,
+    ]) {
       option.releaseReference = reference;
       final result = solve(team, option);
       expect(result.best!.slots[0].servantId, target.id);
@@ -1080,7 +1087,7 @@ void main() {
     // Empty lists mean "unknown region data" and are treated as released,
     // so use a populated list without the target to mark the trait unreleased.
     const unreleased = [0];
-    mapping[Trait.hasCostume.value] = MappingList(cn: unreleased, tw: unreleased, na: unreleased);
+    mapping[Trait.hasCostume.value] = MappingList(cn: unreleased, tw: unreleased, na: unreleased, kr: unreleased);
     final baseTraits = List<int>.of(target.traits);
     final team = formation(first: target);
     team.svts[0].limitCount = 4;

@@ -216,7 +216,6 @@
   "bond_search_fixed_ascensions": "Allow Ascension changes for selected Servants",
   "bond_search_fixed_ascensions_off_hint": "Use only the Ascensions set in the team",
   "bond_search_fixed_ascensions_on_hint": "Consider other Ascension stages and costumes",
-  "bond_solver_active_user_changed": "The active user changed. Reopen this page before solving.",
   "bond_solver_extra_allowed_svts": "Extra Allowed Servants",
   "bond_solver_maximum_not_proven": "Maximum not proven",
   "bond_solver_maximum_proven": "Maximum proven",

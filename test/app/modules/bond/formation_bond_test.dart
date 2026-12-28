@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,6 +33,22 @@ void main() {
     expect(restored.formationBondOption.extraAllowedSvts, {100200});
     expect(restored.formationBondOption.excludedSvts, {100100});
     expect(second.formationBondOption.maxCost, isNull);
+  });
+
+  test('account-scoped slot editing can read plans and CEs without changing the account', () {
+    final user = User();
+    final servant = db.gameData.servantsById[100100]!;
+    final ce = db.gameData.craftEssencesById[9401060]!;
+    user.svtStatusOf(servant.collectionNo).favorite = true;
+    final accountBefore = jsonEncode(user);
+
+    final slot = PlayerSvtData.base();
+    slot.onSelectServant(servant, source: PreferPlayerSvtDataSource.target, user: user);
+    slot.onSelectCE(ce, SvtEquipTarget.normal, user: user);
+
+    expect(slot.svt, servant);
+    expect(slot.equip1.ce, ce);
+    expect(jsonEncode(user), accountBefore);
   });
 
   test('reading an added trait repeatedly leaves the underlying servant traits intact', () {

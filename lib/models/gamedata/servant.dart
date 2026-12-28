@@ -502,7 +502,9 @@ class Servant extends BasicServant {
 
   String? get charaGraph => extraAssets.charaGraph.ascension?[1];
 
-  String? get customIcon {
+  String? get customIcon => customIconFor(null);
+
+  String? customIconFor(User? user) {
     if (originalCollectionNo <= 0) return borderedIcon;
     String? _icon;
     if (isCollectionSvt) {
@@ -516,7 +518,7 @@ class Servant extends BasicServant {
     }
     int ascension = db.userData.svtAscensionIcon;
     if (db.userData.svtAscensionIcon == -1 && isUserSvt) {
-      ascension = status.cur.ascension;
+      ascension = statusFor(user).cur.ascension;
     }
     if (ascensionImage.isNotEmpty && isCollectionSvt) {
       final limits = ascensionImage.where((e) => e.limitCount == ascension).toList();
@@ -836,15 +838,15 @@ class Servant extends BasicServant {
     }
   }
 
-  SvtStatus get status {
-    if (id == kFrancescaSvtId) return db.curUser.svtStatusOf(467);
-    return db.curUser.svtStatusOf(collectionNo);
-  }
+  int get _statusCollectionNo => id == kFrancescaSvtId ? 467 : collectionNo;
 
-  SvtPlan get curPlan {
-    if (id == kFrancescaSvtId) return db.curUser.svtPlanOf(467);
-    return db.curUser.svtPlanOf(collectionNo);
-  }
+  SvtStatus get status => db.curUser.svtStatusOf(_statusCollectionNo);
+
+  SvtStatus statusFor(User? user) => user == null ? status : user.servants[_statusCollectionNo] ?? SvtStatus();
+
+  SvtPlan get curPlan => db.curUser.svtPlanOf(_statusCollectionNo);
+
+  SvtPlan planFor(User? user) => user == null ? curPlan : user.curSvtPlan[_statusCollectionNo] ?? SvtPlan();
 
   ({int total, int elapsed, int next, int curTotal, int nextTotal}) getCurLvExpData(int lv, int exp) {
     final curTotal = expGrowth.getOrNull(lv - 1) ?? 0, nextTotal = expGrowth.getOrNull(lv) ?? curTotal;
@@ -1143,6 +1145,8 @@ class CraftEssence extends BasicCraftEssence {
   }
 
   CraftStatus get status => db.curUser.ceStatusOf(collectionNo);
+
+  CraftStatus statusFor(User? user) => user == null ? status : user.craftEssences[collectionNo] ?? CraftStatus();
 
   ({int total, int elapsed, int next, int curTotal, int nextTotal}) getCurLvExpData(int lv, int exp) {
     final curTotal = expGrowth.getOrNull(lv - 1) ?? 0, nextTotal = expGrowth.getOrNull(lv) ?? curTotal;

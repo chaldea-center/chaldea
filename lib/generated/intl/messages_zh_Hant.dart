@@ -326,7 +326,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "bond_search_fixed_ascensions": MessageLookupByLibrary.simpleMessage("允許調整已選從者的靈基"),
     "bond_search_fixed_ascensions_off_hint": MessageLookupByLibrary.simpleMessage("僅使用編隊中指定的靈基"),
     "bond_search_fixed_ascensions_on_hint": MessageLookupByLibrary.simpleMessage("計算時考慮其他再臨階段及靈衣"),
-    "bond_solver_active_user_changed": MessageLookupByLibrary.simpleMessage("当前账号已切换，请重新打开本页后再求解。"),
     "bond_solver_extra_allowed_svts": MessageLookupByLibrary.simpleMessage("额外允许的从者"),
     "bond_solver_maximum_not_proven": MessageLookupByLibrary.simpleMessage("未证明最优"),
     "bond_solver_maximum_proven": MessageLookupByLibrary.simpleMessage("已证明最优"),

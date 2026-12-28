@@ -870,6 +870,7 @@ const _$BondReleaseReferenceEnumMap = {
   BondReleaseReference.cn: 'cn',
   BondReleaseReference.tw: 'tw',
   BondReleaseReference.na: 'na',
+  BondReleaseReference.kr: 'kr',
   BondReleaseReference.questClosedAt: 'questClosedAt',
 };
 
