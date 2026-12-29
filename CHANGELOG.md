@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.4
+
+Happy New Year!
+
+- Battle setup improvements for default setup and Grand Class Board
+- Updated new mechanics for the latest JP version
+- Improved bond solver with account switching and extra allowed servants
+- Bug fix
+
 ## 2.6.3
 
 Merry Christmas!
