@@ -44,10 +44,9 @@ class FieldAiManager with _AiManagerBase {
 
   Future<void> simpleAiAct(BattleData battleData, AiTiming timing) async {
     for (final aiCollection in fieldAis) {
-      final mainAis = NiceAiCollection.sortedAis(aiCollection.mainAis);
+      final mainAis = NiceAiCollection.sortedAis(aiCollection.mainAis)..retainWhere((ai) => ai.timing == timing.value);
       if (!hasOnlyOneSkill(mainAis)) continue;
       for (final ai in mainAis) {
-        if (ai.timing != timing.value) continue;
         if (ai.cond == NiceAiCond.none ||
             (ai.cond == NiceAiCond.turn && ai.vals.firstOrNull == 1) ||
             (ai.cond == NiceAiCond.commonReleaseId &&
@@ -140,11 +139,11 @@ class SvtAiManager with _AiManagerBase {
 
   Future<void> reactionWaveStart(BattleData battleData, BattleServantData actor) async {
     if (aiCollection == null || battleData.niceQuest == null) return;
-    final mainAis = NiceAiCollection.sortedAis(aiCollection!.mainAis);
+    final mainAis = NiceAiCollection.sortedAis(aiCollection!.mainAis)
+      ..retainWhere((ai) => ai.actNum == NiceAiActNum.reactionWavestart);
     final isFinalChapterRaid = _isFinalChapterRaid(battleData.niceQuest);
     if (!hasOnlyOneSkill(mainAis) && !isFinalChapterRaid) return;
     for (final ai in mainAis) {
-      if (ai.actNum != NiceAiActNum.reactionWavestart) continue;
       if (isFinalChapterRaid) {
         if (!await AiCondEvaluator.evaluate(ai, battleData, actor, null)) continue;
         if (ai.aiAct.type == NiceAiActType.none) break;
@@ -174,11 +173,11 @@ class SvtAiManager with _AiManagerBase {
   // after shift servant only
   Future<void> afterTurnPlayerEnd(BattleData battleData, BattleServantData actor) async {
     if (aiCollection == null) return;
-    final mainAis = NiceAiCollection.sortedAis(aiCollection!.mainAis);
+    final mainAis = NiceAiCollection.sortedAis(aiCollection!.mainAis)
+      ..retainWhere((ai) => ai.actNum == NiceAiActNum.afterTurnPlayerEnd);
     if (!hasOnlyOneSkill(mainAis)) return;
     for (final ai in mainAis) {
-      if (ai.actNum == NiceAiActNum.afterTurnPlayerEnd &&
-          ai.cond == NiceAiCond.none &&
+      if (ai.cond == NiceAiCond.none &&
           ai.aiAct.type == NiceAiActType.skillId &&
           ai.aiAct.target == NiceAiActTarget.random &&
           ai.aiAct.targetIndividuality.isEmpty) {
@@ -202,12 +201,12 @@ class SvtAiManager with _AiManagerBase {
   // after firstEntry only, activate once per svt
   Future<void> reactionTurnStart(BattleData battleData, BattleServantData actor) async {
     if (aiCollection == null) return;
-    final mainAis = NiceAiCollection.sortedAis(aiCollection!.mainAis);
+    final mainAis = NiceAiCollection.sortedAis(aiCollection!.mainAis)
+      ..retainWhere((ai) => ai.actNum == NiceAiActNum.reactionTurnstart);
     if (!hasOnlyOneSkill(mainAis)) return;
     for (final ai in mainAis) {
       if (usedAiReactionTurnStart.contains(ai.id)) continue;
-      if (ai.actNum == NiceAiActNum.reactionTurnstart &&
-          ai.cond == NiceAiCond.none &&
+      if (ai.cond == NiceAiCond.none &&
           ai.aiAct.type == NiceAiActType.skillId &&
           ai.aiAct.target == NiceAiActTarget.random &&
           ai.aiAct.targetIndividuality.isEmpty) {
