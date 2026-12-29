@@ -8,10 +8,8 @@ void main(List<String> args) {
   print('Patch before build, args=$args');
 
   final String? target = args.firstOrNull;
-  final withoutAds = target == 'fdroid';
-
   _patchFlutter();
-  if (withoutAds) patchNoGromore();
+  if (target == 'fdroid') patchFDroid();
 
   final String? ref = args.length >= 2 ? args[1] : null;
   if (target == 'windows') {
@@ -61,11 +59,14 @@ void patchAndroidPreview() {
   print('set applicationIdSuffix=.preview and app_name=Chaldea Preview');
 }
 
-/// Excludes GroMore from the current build workspace.
+/// Prepares the F-Droid workspace before its lockfile check and source scan.
 ///
 /// Strict by design: an unexpected source layout or a stale reference fails
 /// the build instead of silently producing a non-compliant bundle.
-void patchNoGromore() {
+void patchFDroid() {
+  // Countly 26.8.0 uses a Maven repository rejected by the F-Droid scanner.
+  const countlyVersion = '26.1.1';
+  final countlyPattern = RegExp(r'^  countly_flutter_np: [^\r\n]+', multiLine: true);
   const packageName = 'flutter_unionad';
   const adPackages = [packageName, 'unionad_android', 'unionad_ios', 'unionad_ohos', 'unionad_interface'];
   const adsPath = 'lib/packages/ads/ads.dart';
@@ -80,6 +81,10 @@ void patchNoGromore() {
   final splash = File(splashPath);
 
   final pubspecSource = pubspec.readAsStringSync();
+  if (countlyPattern.allMatches(pubspecSource).length != 1) {
+    throw '[fdroid] expected exactly one countly_flutter_np dependency';
+  }
+  final fdroidPubspec = pubspecSource.replaceFirst(countlyPattern, '  countly_flutter_np: $countlyVersion');
   final adsSource = ads.readAsStringSync();
   final activitySource = activity.readAsStringSync();
   final dependencyPattern = RegExp('^[ \\t]*$packageName:[^\\n]*\\n?', multiLine: true);
@@ -111,7 +116,7 @@ void patchNoGromore() {
       throw '[patch-no-gromore] unexpected ad_mobile.dart references: ${strayRefs.join(', ')}';
     }
 
-    pubspec.writeAsStringSync(pubspecSource.replaceFirst(dependencyPattern, ''));
+    pubspec.writeAsStringSync(fdroidPubspec.replaceFirst(dependencyPattern, ''));
     ads.writeAsStringSync(
       adsSource.replaceFirst(importPattern, "import 'ad_stub.dart' if (dart.library.js) 'ad_web.dart';"),
     );
@@ -120,17 +125,22 @@ void patchNoGromore() {
     splash.deleteSync();
     print('[patch-no-gromore] excluded $packageName and the splash bridge');
   } else if (matches.values.every((count) => count == 0)) {
+    if (fdroidPubspec != pubspecSource) pubspec.writeAsStringSync(fdroidPubspec);
     print('[patch-no-gromore] already applied');
   } else {
     throw '[patch-no-gromore] unexpected source layout: $matches. Refusing a partial patch.';
   }
 
-  final flutter = Platform.isWindows ? 'flutter.bat' : 'flutter';
+  // Refresh the lockfile for the patched dependencies before F-Droid enforces it.
+  // The recipe invokes the Flutter SDK's dart without adding the SDK to PATH.
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  final executable = Platform.isWindows ? 'flutter.bat' : 'flutter';
+  final flutter = flutterRoot == null ? executable : '$flutterRoot/bin/$executable';
   final pubGet = Process.runSync(flutter, ['pub', 'get'], runInShell: true);
   stdout.write(pubGet.stdout);
   stderr.write(pubGet.stderr);
   if (pubGet.exitCode != 0) {
-    throw '[patch-no-gromore] flutter pub get failed with exit code ${pubGet.exitCode}';
+    throw '[fdroid] flutter pub get failed with exit code ${pubGet.exitCode}';
   }
 
   final stale = <String, bool>{
@@ -151,7 +161,7 @@ void patchNoGromore() {
   if (failed.isNotEmpty) {
     throw '[patch-no-gromore] stale references after pub get: ${failed.join(', ')}';
   }
-  print('[patch-no-gromore] verified: no Unionad package reference remains');
+  print('[fdroid] using countly_flutter_np $countlyVersion; no Unionad package references remain');
 }
 
 // ---------------------------------------------------------------------------
