@@ -394,6 +394,13 @@ class Quest with RouteInfo {
 
   bool get isLaplaceNeedAi => ConstData.laplaceUploadAllowAiQuests.contains(id);
 
+  bool get isLaplaceAllowAi {
+    if (isLaplaceNeedAi) return true;
+    final quest = db.gameData.quests[id] ?? this;
+    const jp2024Start = 1704034800; // 2024-01-01 00:00 JST
+    return quest.isRepeatRaid && quest.openedAt >= jp2024Start;
+  }
+
   bool get isNoBattle => flags.contains(QuestFlag.noBattle);
 
   List<String> get allScriptIds {

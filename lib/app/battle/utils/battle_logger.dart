@@ -223,14 +223,11 @@ class BattleRecordManager {
       reasons.setUpload('${S.current.options}: ${S.current.simulate_enemy_actions}');
     }
 
-    if (questPhase.isLaplaceNeedAi) {
-      if (!options.simulateAi) {
-        reasons.setUpload("${S.current.options}: ${S.current.simulate_simple_ai} must be enabled");
-      }
-    } else {
-      if (options.simulateAi) {
-        reasons.setUpload('${S.current.options}: ${S.current.simulate_simple_ai}');
-      }
+    if (!options.simulateAi && questPhase.isLaplaceNeedAi) {
+      reasons.setUpload("${S.current.options}: ${S.current.simulate_simple_ai} must be enabled");
+    }
+    if (options.simulateAi && !questPhase.isLaplaceAllowAi) {
+      reasons.setUpload('${S.current.options}: ${S.current.simulate_simple_ai}');
     }
 
     if (options.formation.svts.where((e) => e.supportType != SupportSvtType.none).length > 1) {

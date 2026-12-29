@@ -63,7 +63,7 @@ class FieldAiManager with _AiManagerBase {
               activator: null,
               skill: skillInfo,
               fromPlayer: true,
-              uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+              uploadEligible: battleData.niceQuest?.isLaplaceAllowAi == true,
             );
             break;
           }
@@ -164,7 +164,7 @@ class SvtAiManager with _AiManagerBase {
           activator: actor,
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
-          uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          uploadEligible: battleData.niceQuest?.isLaplaceAllowAi == true,
         );
         break;
       }
@@ -192,7 +192,7 @@ class SvtAiManager with _AiManagerBase {
           activator: actor,
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
-          uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          uploadEligible: battleData.niceQuest?.isLaplaceAllowAi == true,
         );
         break;
       }
@@ -222,7 +222,7 @@ class SvtAiManager with _AiManagerBase {
           activator: actor,
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
-          uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          uploadEligible: battleData.niceQuest?.isLaplaceAllowAi == true,
         );
         break;
       }
@@ -261,7 +261,7 @@ class SvtAiManager with _AiManagerBase {
           activator: actor,
           skill: skillInfo,
           fromPlayer: actor.isPlayer,
-          uploadEligible: battleData.niceQuest?.isLaplaceNeedAi == true,
+          uploadEligible: battleData.niceQuest?.isLaplaceAllowAi == true,
         );
         break;
       }
