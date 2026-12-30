@@ -32,10 +32,13 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.active && childBackButtonDispatcher != null) {
-      childBackButtonDispatcher!.takePriority();
+    final dispatcher = childBackButtonDispatcher;
+    if (widget.active && widget.appState.windowState.isSingle) {
+      dispatcher?.takePriority();
+    } else if (dispatcher != null) {
+      dispatcher.parent.forget(dispatcher);
     }
-    return Router(routerDelegate: widget.routerDelegate, backButtonDispatcher: childBackButtonDispatcher);
+    return Router(routerDelegate: widget.routerDelegate, backButtonDispatcher: dispatcher);
   }
 }
 
