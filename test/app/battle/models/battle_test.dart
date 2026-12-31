@@ -577,6 +577,70 @@ void main() async {
       }
     });
 
+    test('NP absorption only converts charges actually removed after resistance', () async {
+      final other = battle.nonnullEnemies[1];
+      enemy.npLineCount = other.npLineCount = 1;
+      grant(enemy, BuffType.upResistanceDelayNpturn, value: 1000, count: -1);
+      final absorb = effect(.gainNpFromTargets, .self, 0, {
+        'DependFuncId': 474,
+        'DependFuncVals': {'Rate': 1000, 'Value': 1, 'Value2': 1000},
+      });
+      await battle.withAction(() => FunctionExecutor.executeFunctions(battle, [absorb], 1, activator: player));
+      expect(enemy.npLineCount, 1);
+      expect(other.npLineCount, 0);
+      expect(player.np, 1000);
+    });
+
+    test('NP absorption refunds the fractional loss after the lower limit without spending gain prohibition', () async {
+      ally.np = 2375;
+      grant(ally, BuffType.limitMinNp, value: 2000, count: -1);
+      final blocked = grant(ally, BuffType.donotGainnp);
+      final absorb = effect(.gainNpFromTargets, .self, 0, {
+        'DependFuncId': 3962,
+        'DependFuncVals': {'Rate': 1000, 'Value': 2000},
+      });
+      await battle.withAction(() => FunctionExecutor.executeFunctions(battle, [absorb], 1, activator: player));
+      expect(ally.np, 2075);
+      expect(player.np, 300);
+      expect(blocked.count, 1);
+    });
+
+    Future<bool> absorbForCharge() async {
+      final absorb = effect(.absorbNpturn, .self, 0, {
+        'DependFuncId': 469,
+        'DependFuncVals': {'Rate': 1000, 'Value': 2000, 'Value2': 100},
+      });
+      await battle.withAction(() => FunctionExecutor.executeFunctions(battle, [absorb], 1, activator: enemy));
+      return battle.checkDuplicateFuncData[0]![absorb.funcId]![enemy.uniqueId]!;
+    }
+
+    test('NP absorption counts whole percentages per target before granting enemy charge', () async {
+      enemy.npLineCount = 2;
+      player.np = ally.np = 75;
+      expect(await absorbForCharge(), isFalse);
+      expect(player.np, 75);
+      expect(ally.np, 75);
+      expect(enemy.npLineCount, 2);
+
+      player.np = 175;
+      expect(await absorbForCharge(), isTrue);
+      expect(player.np, 75);
+      expect(ally.np, 75);
+      expect(enemy.npLineCount, 3);
+    });
+
+    test('NP absorption spends enemy gain prohibition only on a successful drain', () async {
+      final blocked = grant(enemy, BuffType.donotGainnp);
+      expect(await absorbForCharge(), isFalse);
+      expect(blocked.count, 1);
+
+      player.np = 100;
+      expect(await absorbForCharge(), isFalse);
+      expect(player.np, 0);
+      expect(enemy.npLineCount, 0);
+      expect(blocked.count, 0);
+    });
+
     test('enemy turn end runs on both sides after charge gain, using holder and replay opponent', () async {
       registerSkill(-21422, [
         effect(FuncType.setNpturn, FuncTargetType.self, 3, {'TriggeredTargetNpTurnRange': '1<=/<=1'}),

@@ -15,7 +15,7 @@ import 'package:chaldea/utils/utils.dart';
 
 import 'ai.dart';
 
-enum NpChangeSource { function, artsChain, hit, turnEnd }
+enum NpChangeSource { function, artsChain, hit, turnEnd, absorbRefund }
 
 typedef NpBounds = ({int lower, int upper, bool gainBlocked});
 
@@ -1332,10 +1332,12 @@ class BattleServantData {
     bool absolute = false,
     NpChangeSource source = NpChangeSource.function,
   }) async {
-    if (!isPlayer || (!absolute && playerSvtData?.td == null)) return !absolute;
+    if (!isPlayer) return false;
     final change = absolute ? value - np : value;
     if (change == 0 && source != .turnEnd) return true;
-    final bounds = await getNpBounds(battleData, source: source, isGain: change > 0);
+    // Refunding a fractional drain still applies NP bounds without spending gain prohibition
+    final isGain = change > 0 && source != .absorbRefund;
+    final bounds = await getNpBounds(battleData, source: source, isGain: isGain);
     if (bounds == null) return false;
     final previous = np;
     applyNpChange(change, bounds, roundUp: !absolute);

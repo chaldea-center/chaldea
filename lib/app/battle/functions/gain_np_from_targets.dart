@@ -21,36 +21,9 @@ class GainNpFromTargets {
 
     final dependFunction = await getDependFunc(battleData, dataVals);
     final dependVal = dataVals.DependFuncVals!;
-    final checkValue = dependVal.Value!;
-
-    // denoting who should receive the absorbed np
-    int gainValue = 0;
-    for (final absorbTarget in await FunctionExecutor.acquireFunctionTarget(
-      battleData,
-      dependFunction.funcTargetType,
-      receiver,
-      funcId: dependFunction.funcId,
-      targetedAlly: receiver,
-      targetedEnemy: battleData.targetedEnemy,
-    )) {
-      final targetNP = absorbTarget.isPlayer ? absorbTarget.np : absorbTarget.npLineCount;
-      // ignoring Value2 for enemy here as the only usage is in Yuyu (svt 275)'s skill 2
-      // which has value 100 (I assume that's a percentage? But doesn't make sense)
-      final baseGainValue = receiver.isEnemy ? 1 : dependVal.Value2 ?? checkValue;
-
-      if (targetNP >= checkValue) {
-        gainValue += baseGainValue;
-      } else if (receiver.isPlayer && absorbTarget.isPlayer) {
-        gainValue += targetNP;
-      }
-    }
-
-    if (receiver.isEnemy) {
-      receiver.changeNPLineCount(gainValue);
-      battleData.setFuncResult(receiver.uniqueId, true);
-    } else {
-      battleData.setFuncResult(receiver.uniqueId, await receiver.changeNP(battleData, gainValue));
-    }
+    int gauge(BattleServantData svt) => svt.isPlayer ? svt.np : svt.npLineCount;
+    // Let the dependent function select and resolve its targets exactly once
+    final before = {for (final svt in battleData.nonnullAllActors) svt: gauge(svt)};
 
     final NiceFunction niceFunction = NiceFunction(
       funcId: dependFunction.funcId,
@@ -76,5 +49,38 @@ class GainNpFromTargets {
       targetedAlly: targetedAlly,
       targetedEnemy: targetedEnemy,
     );
+
+    int gain = 0;
+    int chargePercent = 0;
+    final conversion = dependVal.Value2 ?? 0;
+    for (final entry in before.entries) {
+      final target = entry.key;
+      final loss = entry.value - gauge(target);
+      if (loss <= 0) continue;
+
+      // Only whole percentages of each player's NP can be absorbed
+      final remainder = target.isPlayer ? loss % 100 : 0;
+      if (remainder > 0) await target.changeNP(battleData, remainder, source: .absorbRefund);
+      final drained = loss - remainder;
+      if (drained == 0) continue;
+      if (target.isPlayer == receiver.isPlayer) {
+        gain += drained;
+      } else if (receiver.isPlayer) {
+        gain += drained * conversion;
+      } else {
+        // NP converted to enemy charge is awarded once per successful drain
+        chargePercent += conversion;
+      }
+    }
+    gain += chargePercent ~/ 100;
+    if (gain <= 0) return;
+
+    if (receiver.isEnemy) {
+      if (await receiver.hasBuff(battleData, BuffAction.donotGainnp)) return;
+      receiver.changeNPLineCount(gain);
+      battleData.setFuncResult(receiver.uniqueId, true);
+    } else {
+      battleData.setFuncResult(receiver.uniqueId, await receiver.changeNP(battleData, gain));
+    }
   }
 }
