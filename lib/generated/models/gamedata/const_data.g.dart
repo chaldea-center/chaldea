@@ -109,11 +109,10 @@ ConstGameData _$ConstGameDataFromJson(Map json) => ConstGameData(
   excludeRewardQuests:
       (json['excludeRewardQuests'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? const [],
   randomEnemyQuests: (json['randomEnemyQuests'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? const [],
-  svtFaceLimits:
-      (json['svtFaceLimits'] as Map?)?.map(
-        (k, e) => MapEntry(int.parse(k as String), (e as List<dynamic>).map((e) => (e as num).toInt()).toList()),
-      ) ??
-      const {},
+  svtFaceIcons:
+      (json['svtFaceIcons'] as Map?)?.map((k, e) => MapEntry(int.parse(k as String), (e as num).toInt())) ?? const {},
+  enemyFaceIcons:
+      (json['enemyFaceIcons'] as Map?)?.map((k, e) => MapEntry(int.parse(k as String), (e as num).toInt())) ?? const {},
   config: json['config'] == null
       ? const ConstDataConfig()
       : ConstDataConfig.fromJson(Map<String, dynamic>.from(json['config'] as Map)),
@@ -186,7 +185,8 @@ Map<String, dynamic> _$ConstGameDataToJson(ConstGameData instance) => <String, d
   'laplaceUploadAllowAiQuests': instance.laplaceUploadAllowAiQuests,
   'excludeRewardQuests': instance.excludeRewardQuests,
   'randomEnemyQuests': instance.randomEnemyQuests,
-  'svtFaceLimits': instance.svtFaceLimits.map((k, e) => MapEntry(k.toString(), e)),
+  'svtFaceIcons': instance.svtFaceIcons.map((k, e) => MapEntry(k.toString(), e)),
+  'enemyFaceIcons': instance.enemyFaceIcons.map((k, e) => MapEntry(k.toString(), e)),
   'extraWarEventMapping': instance.extraWarEventMapping.map((k, e) => MapEntry(k.toString(), e)),
   'sameQuestRemap': instance.sameQuestRemap.map((k, e) => MapEntry(k.toString(), e)),
   'subEvents': instance.subEvents.map((k, e) => MapEntry(k.toString(), e)),

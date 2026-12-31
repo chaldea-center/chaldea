@@ -105,20 +105,7 @@ class BasicServant with GameCardMixin {
     return _fixEnemyFace(face);
   }
 
-  String? _fixEnemyFace(String? _face) {
-    if (_face == null || collectionNo > 0) return _face;
-    final match = RegExp(r'/(?:f_)?(\d+)\.png').firstMatch(_face);
-    if (match != null) {
-      final imgId = int.parse(match.group(1)!);
-      int svtId = imgId ~/ 10, limit = imgId % 10;
-      final limits = ConstData.svtFaceLimits[svtId];
-      if (limits != null && limits.isNotEmpty && !limits.contains(limit)) {
-        limit = limits.first;
-        return _face.replaceFirst('$imgId', '$svtId$limit');
-      }
-    }
-    return _face;
-  }
+  String? _fixEnemyFace(String? _face) => collectionNo > 0 ? _face : ConstData.fixFaceIconUrl(_face);
 
   bool get shouldBordered =>
       type == SvtType.combineMaterial || type == SvtType.statusUp || className == SvtClass.uOlgaMarie;
@@ -480,13 +467,7 @@ class Servant extends BasicServant {
       ...?extraAssets.faces.equip?.values,
       // ...?extraAssets.faces.cc?.values,
     ];
-    String? _icon;
-    final limits = ConstData.svtFaceLimits[id];
-    if (limits != null && limits.isNotEmpty) {
-      final imgIds = limits.map((e) => '_$id$e.png').toList();
-      _icon = _icons.firstWhereOrNull((url) => imgIds.any((e) => url.contains(e)));
-    }
-    _icon ??= _icons.firstOrNull;
+    final _icon = _icons.firstWhereOrNull(ConstData.isFaceIconValid) ?? _icons.firstOrNull;
     return _fixEnemyFace(_icon);
   }
 

@@ -56,7 +56,8 @@ class ConstGameData {
   final List<int> laplaceUploadAllowAiQuests;
   final List<int> excludeRewardQuests; // when counting war fixed drop and rewards
   final List<int> randomEnemyQuests;
-  final Map<int, List<int>> svtFaceLimits;
+  final Map<int, int> svtFaceIcons;
+  final Map<int, int> enemyFaceIcons;
   final Map<int, int> extraWarEventMapping;
   @protected
   final Map<int, int> sameQuestRemap;
@@ -109,7 +110,8 @@ class ConstGameData {
     this.laplaceUploadAllowAiQuests = const [],
     this.excludeRewardQuests = const [],
     this.randomEnemyQuests = const [],
-    this.svtFaceLimits = const {},
+    this.svtFaceIcons = const {},
+    this.enemyFaceIcons = const {},
     this.config = const ConstDataConfig(),
     this.destinyOrderClasses = const {},
     this.extraWarEventMapping = const {},
@@ -172,6 +174,33 @@ class ConstGameData {
         buffTypeActionMap.putIfAbsent(type, () => []).add(entry.key);
       }
     }
+  }
+
+  static final RegExp _faceUrlRegExp = RegExp(r'/(Faces/f_|Enemys/)(\d+)\.png');
+
+  ({int svtId, int limit, int? mask})? _parseFaceUrl(String url) {
+    final match = _faceUrlRegExp.firstMatch(url);
+    if (match == null) return null;
+    final imgId = int.parse(match.group(2)!);
+    final svtId = imgId ~/ 10, limit = imgId % 10;
+    final mask = match.group(1)! == 'Faces/f_' ? svtFaceIcons[svtId] : enemyFaceIcons[svtId];
+    return (svtId: svtId, limit: limit, mask: mask);
+  }
+
+  bool isFaceIconValid(String url) {
+    final parsed = _parseFaceUrl(url);
+    if (parsed == null || parsed.mask == null || parsed.mask == 0) return true;
+    return (parsed.mask! & (1 << parsed.limit)) != 0;
+  }
+
+  String? fixFaceIconUrl(String? url) {
+    if (url == null) return null;
+    final parsed = _parseFaceUrl(url);
+    if (parsed == null || parsed.mask == null || parsed.mask == 0) return url;
+    final mask = parsed.mask!;
+    if ((mask & (1 << parsed.limit)) != 0) return url;
+    final firstLimit = (mask & -mask).bitLength - 1;
+    return url.replaceFirst('${parsed.svtId * 10 + parsed.limit}', '${parsed.svtId * 10 + firstLimit}');
   }
 
   int get maxUserLevel => Maths.max(userLevel.keys, 0);
