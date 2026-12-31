@@ -22,30 +22,21 @@ import 'package:chaldea/widgets/widgets.dart';
 class AppUpdater {
   const AppUpdater._();
 
-  /// Name of the marker file in the executable folder that toggles the
-  /// debug same-version upgrade.
+  /// Marker file that opts this installation into same-version updates.
   static const debugUpgradeMarkerFile = 'debug.same_version_upgrade';
 
-  /// Whether a same-version reinstall is allowed to exercise the desktop
-  /// upgrade pipeline. Enabled by placing an (empty) file named
-  /// [debugUpgradeMarkerFile] next to the executable. File-based (rather
-  /// than a source constant or env var) so it can be toggled on a
-  /// GUI-launched app by dropping/removing a file, no rebuild needed.
+  /// Place [debugUpgradeMarkerFile] in the app data directory on Android
+  /// or next to the executable on Windows and Linux.
   static bool get debugSameVersionUpgrade {
-    if (kIsWeb) return false;
+    if (kIsWeb || (!DesktopUpgrader.supported && !PlatformU.isAndroid)) return false;
 
-    if (DesktopUpgrader.supported || PlatformU.isAndroid) {
-      try {
-        final marker = File(p.join(DesktopUpgrader.exeFolder, debugUpgradeMarkerFile));
-        if (marker.existsSync()) {
-          return true;
-        }
-      } catch (_) {
-        return false;
-      }
+    try {
+      final directory = PlatformU.isAndroid ? db.paths.appPath : DesktopUpgrader.exeFolder;
+      final marker = File(p.join(directory, debugUpgradeMarkerFile));
+      return marker.existsSync();
+    } catch (_) {
+      return false;
     }
-    if (kDebugMode) return true;
-    return false;
   }
 
   static Completer<AppUpdateDetail?>? _checkCmpl;
