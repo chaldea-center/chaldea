@@ -1591,6 +1591,7 @@ class BattleServantData {
     final skillInfo = skillInfoList[skillIndex];
     return !canAttack() ||
         skillInfo.skill == null ||
+        battleData.hasInvalidPreselectedTarget(skillInfo.skill, this) ||
         !BattleSkillInfoData.checkSkillScript(battleData, this, skillInfo.skillScript, skillInfo.skillLv);
   }
 

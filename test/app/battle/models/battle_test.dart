@@ -264,6 +264,7 @@ void main() async {
           ],
         ),
       );
+      expect(skill.script!.usesTargetTdType, isFalse);
       final attackBranch = skill.script!.condBranchSkillInfo!.first;
       expect(attackBranch.condType, BattleBranchSkillCondBranchType.condType3);
       expect(attackBranch.toJson()['condType'], 'condType3');
@@ -314,6 +315,85 @@ void main() async {
       expect(await useSkill(), 9000);
       ally.playerSvtData!.td = null;
       expect(await useSkill(), 9000);
+    });
+
+    test('NP type copy rejects a preselected ally without an NP before spending the skill', () async {
+      final skill = BaseSkill(
+        id: 2142126,
+        coolDown: [6],
+        script: SkillScript.fromJson({'skillScript_2': 1}),
+        functions: [effect(.gainNp, .self, 5000)],
+      );
+      player.skillInfoList[0] = BattleSkillInfoData(skill, type: .svtSelf, skillLv: 1);
+      ally.playerSvtData!.td = null;
+      battle.playerTargetIndex = 1;
+
+      await battle.activateSvtSkill(0, 0);
+      expect(player.np, 0);
+      expect(player.skillInfoList.first.chargeTurn, 0);
+      expect(battle.isFirstSkillInTurn, isTrue);
+      expect(battle.recorder.toUploadRecords(), isEmpty);
+      expect(battle.snapshots, isEmpty);
+      expect(battle.isSkillCondFailed(0, 0), isTrue);
+
+      await battle.activateCustomSkill(player, skill, 1, true);
+      expect(player.np, 0);
+      expect(battle.snapshots, isEmpty);
+
+      battle.options.manualAllySkillTarget = true;
+      expect(battle.isSkillCondFailed(0, 0), isFalse);
+
+      battle.options.manualAllySkillTarget = false;
+      battle.playerTargetIndex = 0;
+      await battle.activateSvtSkill(0, 0);
+      expect(player.np, 5000);
+      expect(player.skillInfoList.first.chargeTurn, 6);
+    });
+
+    test('NP type follows the selected ally’s current NP without consuming a replay choice', () async {
+      await battle.init(db.gameData.questPhases[9300040603]!, [
+        PlayerSvtData.id(200100)..setSkillStrengthenLvs([1, 1, 3]),
+        PlayerSvtData.id(100100)..tdLv = 1,
+      ], null);
+      final emiya = battle.nonnullPlayers.first;
+      final target = battle.nonnullPlayers.last;
+      final replay = BattleReplayDelegateData(tdTypeChanges: [CardType.buster.value]);
+      battle.delegate = BattleReplayDelegate(replay);
+      battle.playerTargetIndex = 1;
+      grant(target, BuffType.tdTypeChange, count: -1).tdTypeChange = NiceTd(
+        id: -21424,
+        card: CardType.arts.value,
+        effectFlags: [TdEffectFlag.attackEnemyAll],
+        functions: [effect(.gainNp, .self, 1000)],
+      );
+      registerSkill(2142124, [
+        NiceFunction(
+          funcId: -21424,
+          funcType: .addStateShort,
+          funcTargetType: .self,
+          buffs: [Buff(id: -21424, name: '', detail: '', type: .tdTypeChange)],
+          svals: [
+            DataVals({'Turn': 3, 'Count': -1}),
+          ],
+        ),
+      ]);
+      final skill = BaseSkill(
+        id: 2142125,
+        script: SkillScript.fromJson({
+          'skillScript_2': 1,
+          'condBranchSkillInfo': [
+            {
+              'condType': 'condType3',
+              'condValue': [1],
+              'skillId': 2142124,
+            },
+          ],
+        }),
+      );
+      expect(target.getCurrentNP()!.card, CardType.arts.value);
+      await battle.activateCustomSkill(emiya, skill, 1, true);
+      expect(emiya.getCurrentNP()!.card, CardType.arts.value);
+      expect(await battle.delegate!.tdTypeChange!(emiya, [1, 2]), CardType.buster.value);
     });
 
     test('enemy turn end runs on both sides after charge gain, using holder and replay opponent', () async {

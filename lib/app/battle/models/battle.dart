@@ -807,6 +807,12 @@ class BattleData {
     return onFieldAllyServants[servantIndex]!.isSkillSealed(skillIndex);
   }
 
+  bool hasInvalidPreselectedTarget(BaseSkill? skill, BattleServantData? actor, {bool defaultToPlayer = true}) {
+    return !options.manualAllySkillTarget &&
+        skill?.script?.usesTargetTdType == true &&
+        getTargetedAlly(actor, defaultToPlayer: defaultToPlayer)?.getCurrentNP() == null;
+  }
+
   /// Check canAct and skill script
   bool isSkillCondFailed(int servantIndex, int skillIndex) {
     if (onFieldAllyServants[servantIndex] == null) {
@@ -904,11 +910,12 @@ class BattleData {
     final targetFunc = curSkill.functions.firstWhereOrNull((func) => func.funcTargetType.needNormalOneTarget);
     final selectsBranchTarget =
         curSkill.script?.condBranchSkillInfo?.any((branch) => branch.condType == .condType3) == true;
-    if (targetFunc != null || selectsBranchTarget) {
+    final usesTargetTdType = curSkill.script?.usesTargetTdType == true;
+    if (targetFunc != null || selectsBranchTarget || usesTargetTdType) {
       final selectedTargets = await ChooseTargetsDialog.show(
         this,
         targetType: targetFunc?.funcTargetType ?? FuncTargetType.ptOne,
-        targets: nonnullPlayers,
+        targets: usesTargetTdType ? nonnullPlayers.where((svt) => svt.getCurrentNP() != null).toList() : nonnullPlayers,
         minCount: 1,
         maxCount: 1,
         autoConfirmOneTarget: true,
@@ -925,6 +932,7 @@ class BattleData {
   Future<void> activateSvtSkill(int servantIndex, int skillIndex) async {
     final svt = onFieldAllyServants.getOrNull(servantIndex);
     if (svt == null || isBattleFinished) return;
+    if (hasInvalidPreselectedTarget(svt.skillInfoList.getOrNull(skillIndex)?.skill, svt)) return;
 
     battleLogger.action(
       '${svt.lBattleName} - ${S.current.active_skill} ${skillIndex + 1}: ${svt.getSkillName(skillIndex)}',
@@ -1015,6 +1023,7 @@ class BattleData {
   }
 
   Future<void> activateCustomSkill(BattleServantData? actor, BaseSkill skill, int skillLv, bool isAlly) async {
+    if (hasInvalidPreselectedTarget(skill, actor, defaultToPlayer: isAlly)) return;
     await recordError(
       save: true,
       action: 'custom_skill-${skill.id}',

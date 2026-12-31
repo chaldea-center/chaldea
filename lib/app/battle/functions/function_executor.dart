@@ -70,6 +70,7 @@ class FunctionExecutor {
     List<NiceFunction> functions,
     int skillLevel, {
     SkillScript? script,
+    int? targetTdType,
     BattleServantData? activator,
     BattleServantData? targetedAlly,
     BattleServantData? targetedEnemy,
@@ -143,6 +144,7 @@ class FunctionExecutor {
           index,
           skillLevel,
           script: script,
+          targetTdType: targetTdType,
           activator: activator,
           targetedAlly: targetedAlly,
           targetedEnemy: targetedEnemy,
@@ -186,6 +188,7 @@ class FunctionExecutor {
     int funcIndex,
     int skillLevel, {
     SkillScript? script,
+    int? targetTdType,
     BattleServantData? activator,
     BattleServantData? targetedAlly,
     BattleServantData? targetedEnemy,
@@ -346,6 +349,7 @@ class FunctionExecutor {
             activator,
             targets,
             isShortBuff: function.funcType == FuncType.addStateShort,
+            targetTdType: targetTdType,
             selectTreasureDeviceInfo: script?.selectTreasureDeviceInfo?.getOrNull(skillLevel - 1),
             skillType: skillType,
             skillInfoType: skillInfoType,

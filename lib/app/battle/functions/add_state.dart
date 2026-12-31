@@ -21,6 +21,7 @@ class AddState {
     BattleServantData? activator,
     List<BattleServantData> targets, {
     bool isShortBuff = false,
+    int? targetTdType,
     SelectTreasureDeviceInfo? selectTreasureDeviceInfo,
     SkillType? skillType,
     SkillInfoType? skillInfoType,
@@ -83,7 +84,7 @@ class AddState {
 
       // Processing special logic for certain buff types
       if (buff.type.isTdTypeChange) {
-        buffData.tdTypeChange = await getTypeChangeTd(battleData, target, buff, selectTreasureDeviceInfo);
+        buffData.tdTypeChange = await getTypeChangeTd(battleData, target, buff, selectTreasureDeviceInfo, targetTdType);
       } else if (buff.type == BuffType.upDamageEventPoint) {
         final pointBuff = battleData.options.pointBuffs.values.firstWhereOrNull(
           (pointBuff) => pointBuff.funcIds.isEmpty || pointBuff.funcIds.contains(funcId),
@@ -242,6 +243,7 @@ class AddState {
     BattleServantData svt,
     Buff buff,
     SelectTreasureDeviceInfo? selectTreasureDeviceInfo,
+    int? targetTdType,
   ) async {
     final NiceTd? baseTd = svt.getBaseTD();
     if (baseTd == null) return null;
@@ -268,7 +270,9 @@ class AddState {
       if (excludeTypes != null && excludeTypes.isNotEmpty) {
         validCardIndex.removeWhere((e) => excludeTypes.contains(e));
       }
-      if (battleData.delegate?.tdTypeChange != null) {
+      if (targetTdType != null) {
+        targetTdIndex = targetTdType;
+      } else if (battleData.delegate?.tdTypeChange != null) {
         targetTdIndex = await battleData.delegate!.tdTypeChange!(svt, validCardIndex);
       } else if (battleData.mounted) {
         selectTreasureDeviceInfo ??= svt.getBaseTD()?.script?.selectTreasureDeviceInfo?.getOrNull(svt.tdLv - 1);
