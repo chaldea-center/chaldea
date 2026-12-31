@@ -1,6 +1,8 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
@@ -28,12 +30,191 @@ class WindowManager extends StatefulWidget {
   _WindowManagerState createState() => _WindowManagerState();
 }
 
+class _TabThumbnail extends ValueNotifier<({ui.Image image, User user})?> {
+  _TabThumbnail() : super(null);
+
+  final key = GlobalKey();
+  int _revision = 0;
+
+  Future<void> capture() async {
+    final boundary = key.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary || !boundary.hasSize || boundary.size.isEmpty) return;
+    if (kDebugMode && boundary.debugNeedsPaint) return;
+
+    final user = db.curUser;
+    final revision = ++_revision;
+    final ratio = min(1.0, 640 / boundary.size.longestSide);
+    try {
+      final image = await boundary.toImage(pixelRatio: ratio);
+      if (revision != _revision || !identical(user, db.curUser)) {
+        image.dispose();
+        return;
+      }
+      final previous = value?.image;
+      value = (image: image, user: user);
+      if (previous != null) WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    } catch (_) {
+      // Some platform views cannot be captured. Keep the last preview.
+    }
+  }
+
+  Widget preview() {
+    return db.onUserData((context, _) {
+      return ValueListenableBuilder(
+        valueListenable: this,
+        builder: (context, snapshot, _) {
+          if (snapshot == null || !identical(snapshot.user, db.curUser)) {
+            return const Center(
+              child: FittedBox(fit: BoxFit.scaleDown, child: Icon(Icons.web_asset, size: 28)),
+            );
+          }
+          return ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: SizedBox.expand(
+              child: RawImage(image: snapshot.image, fit: BoxFit.contain, filterQuality: FilterQuality.low),
+            ),
+          );
+        },
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _revision++;
+    value?.image.dispose();
+    super.dispose();
+  }
+}
+
 class _WindowManagerState extends State<WindowManager> {
   RootAppRouterDelegate get root => widget.delegate;
+
+  final _thumbnails = <AppRouterDelegate, _TabThumbnail>{};
+  final _pending = <AppRouterDelegate>{};
+  AppRouterDelegate? _visible;
+  Widget? _background;
+  ({MediaQueryData media, Size size, bool sidebar})? _layout;
 
   @override
   void initState() {
     super.initState();
+    _attach();
+  }
+
+  void _attach() {
+    root.appState.addListener(_onTabsChanged);
+    _onTabsChanged();
+  }
+
+  void _detach(AppState state) {
+    state.removeListener(_onTabsChanged);
+    for (final thumbnail in _thumbnails.values) {
+      thumbnail.dispose();
+    }
+    _thumbnails.clear();
+    _pending.clear();
+    _visible = null;
+    _background = null;
+    _layout = null;
+  }
+
+  @override
+  void didUpdateWidget(WindowManager oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.delegate != root) {
+      _detach(oldWidget.delegate.appState);
+      _attach();
+    }
+  }
+
+  @override
+  void dispose() {
+    _detach(root.appState);
+    super.dispose();
+  }
+
+  void _onTabsChanged() {
+    final state = root.appState;
+    final tabs = state.children;
+    final overview = state.windowState == WindowStateEnum.windowManager;
+    final visible = state.windowState.isSingle ? state.activeRouter : null;
+    // Capture before the next frame hides the old tab.
+    if (_visible != null && visible != _visible && tabs.contains(_visible)) {
+      _thumbnails[_visible]?.capture();
+      if (overview) FocusManager.instance.primaryFocus?.unfocus();
+    }
+    _visible = visible;
+    if (!overview) _pending.clear();
+
+    // Match the tab order, keeping each image with its delegate across reorders.
+    if (listEquals(tabs, _thumbnails.keys.toList())) return;
+    _background = null;
+    final previous = Map.of(_thumbnails);
+    _thumbnails.clear();
+    for (final tab in tabs) {
+      if (overview && !previous.containsKey(tab)) _pending.add(tab);
+      _thumbnails[tab] = previous.remove(tab) ?? _TabThumbnail();
+    }
+    _pending.removeAll(previous.keys);
+    for (final thumbnail in previous.values) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => thumbnail.dispose());
+    }
+  }
+
+  Widget _buildWorkspace(BuildContext context, BoxConstraints constraints) {
+    final single = root.appState.windowState.isSingle;
+    if (!single) Router.maybeOf(context)?.backButtonDispatcher?.takePriority();
+
+    // Keep the page tree and its constraints stable during overview resizes.
+    if (single || _layout == null) {
+      _layout = (
+        media: MediaQuery.of(context),
+        size: constraints.biggest,
+        sidebar: root.appState.showSidebar && SplitRoute.isSplit(context),
+      );
+    }
+    final preview = _pending.firstOrNull;
+    if (single || _background == null || preview != null) {
+      final layout = _layout!;
+      final pages = OneWindow(
+        root: root,
+        displayIndex: preview == null ? root.appState.activeIndex : root.appState.children.indexOf(preview),
+        boundaryKeyFor: (tab) => _thumbnails[tab]!.key,
+      );
+      _background = MediaQuery(
+        data: layout.media,
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: layout.size.width,
+          maxWidth: layout.size.width,
+          minHeight: layout.size.height,
+          maxHeight: layout.size.height,
+          child: layout.sidebar ? WrapSideBar(root: root, child: pages) : pages,
+        ),
+      );
+    }
+    // Newly created tabs have no painted layer. Paint one behind the grid per frame.
+    if (preview != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_pending.remove(preview)) return;
+        _thumbnails[preview]?.capture();
+        setState(() {});
+      });
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: !single && preview == null,
+          child: ExcludeFocus(
+            excluding: !single,
+            child: TickerMode(enabled: single, child: _background!),
+          ),
+        ),
+        if (!single) MultipleWindow(root: root, previewFor: (tab) => _thumbnails[tab]!.preview()),
+      ],
+    );
   }
 
   @override
@@ -44,23 +225,9 @@ class _WindowManagerState extends State<WindowManager> {
       }
       return BootstrapPage();
     }
-    Widget child;
-    switch (root.appState.windowState) {
-      case WindowStateEnum.single:
-        child = root.appState.showSidebar && SplitRoute.isSplit(context)
-            ? WrapSideBar(
-                root: root,
-                child: OneWindow(root: root),
-              )
-            : OneWindow(root: root);
-        break;
-      case WindowStateEnum.windowManager:
-        child = MultipleWindow(root: root);
-        break;
-      case WindowStateEnum.screenshot:
-        child = MultiScreenshots(root: root);
-        break;
-    }
+    Widget child = root.appState.windowState == WindowStateEnum.screenshot
+        ? MultiScreenshots(root: root)
+        : LayoutBuilder(builder: _buildWorkspace);
 
     final maxWidth = db.settings.display.maxWindowWidth?.toDouble();
     if ((kIsWeb || kDebugMode) && maxWidth != null) {
@@ -197,26 +364,32 @@ class WrapSideBar extends StatelessWidget {
 }
 
 class OneWindow extends StatelessWidget {
-  const OneWindow({super.key, required this.root});
+  const OneWindow({super.key, required this.root, required this.displayIndex, required this.boundaryKeyFor});
 
   final RootAppRouterDelegate root;
+  final int displayIndex;
+  final GlobalKey Function(AppRouterDelegate) boundaryKeyFor;
 
   @override
   Widget build(BuildContext context) {
+    final tabs = root.appState.children;
     return Scaffold(
       body: IndexedStack(
-        index: root.appState.activeIndex,
-        children: List.generate(root.appState.children.length, (index) {
-          final _delegate = root.appState.children[index];
+        index: displayIndex,
+        children: List.generate(tabs.length, (index) {
+          final _delegate = tabs[index];
           final child = AppShell(
             appState: root.appState,
             routerDelegate: _delegate,
             active: index == root.appState.activeIndex && root.appState.windowState.isSingle,
           );
-          final bool isActive = index == root.appState.activeIndex;
+          final bool isActive = index == displayIndex;
           return Offstage(
             offstage: !isActive,
-            child: TickerMode(enabled: isActive, child: child),
+            child: TickerMode(
+              enabled: isActive,
+              child: RepaintBoundary(key: boundaryKeyFor(_delegate), child: child),
+            ),
           );
         }),
       ),
@@ -228,9 +401,10 @@ class OneWindow extends StatelessWidget {
 }
 
 class MultipleWindow extends StatefulWidget {
-  const MultipleWindow({super.key, required this.root});
+  const MultipleWindow({super.key, required this.root, required this.previewFor});
 
   final RootAppRouterDelegate root;
+  final Widget Function(AppRouterDelegate) previewFor;
 
   @override
   State<MultipleWindow> createState() => _MultipleWindowState();
@@ -248,7 +422,7 @@ class _MultipleWindowState extends State<MultipleWindow> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: Theme.of(context).highlightColor.withAlpha(204),
+        backgroundColor: Color.alphaBlend(Theme.of(context).highlightColor.withAlpha(204), Colors.black),
         appBar: AppBar(
           toolbarHeight: 42,
           title: const Text(kAppName),
@@ -340,7 +514,7 @@ class _MultipleWindowState extends State<MultipleWindow> {
               key: ObjectKey(child),
               fit: StackFit.expand,
               children: [
-                WindowThumb(root: widget.root, index: index),
+                WindowThumb(root: widget.root, index: index, preview: widget.previewFor(child)),
                 // AppKit skips native hit testing where Flutter paints an overlay above a platform view.
                 if (PlatformU.isMacOS)
                   IgnorePointer(child: ColoredBox(color: Theme.of(context).colorScheme.scrim.withAlpha(4))),
@@ -416,6 +590,7 @@ class WindowThumb extends StatelessWidget {
     this.absorbPointer = true,
     this.gesture = true,
     this.showTitle = true,
+    this.preview,
   });
 
   final RootAppRouterDelegate root;
@@ -423,6 +598,7 @@ class WindowThumb extends StatelessWidget {
   final bool absorbPointer;
   final bool gesture;
   final bool showTitle;
+  final Widget? preview;
 
   @override
   Widget build(BuildContext context) {
@@ -431,18 +607,20 @@ class WindowThumb extends StatelessWidget {
     final size = MediaQuery.of(context).size;
     Widget child = AbsorbPointer(
       absorbing: absorbPointer,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final biggest = constraints.biggest;
-          return FittedBox(
-            fit: BoxFit.contain,
-            child: SizedBox.fromSize(
-              size: biggest.isFinite ? Size(size.width, size.width / biggest.aspectRatio) : size,
-              child: childDelegate.build(context),
-            ),
-          );
-        },
-      ),
+      child:
+          preview ??
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final biggest = constraints.biggest;
+              return FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox.fromSize(
+                  size: biggest.isFinite ? Size(size.width, size.width / biggest.aspectRatio) : size,
+                  child: childDelegate.build(context),
+                ),
+              );
+            },
+          ),
       // child: FittedBox(
       //   fit: BoxFit.contain,
       //   child: SizedBox.fromSize(
@@ -472,6 +650,7 @@ class WindowThumb extends StatelessWidget {
 
     if (gesture) {
       child = GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           root.appState.activeIndex = index;
           root.appState.windowState = WindowStateEnum.single;
