@@ -16,18 +16,17 @@ class HastenNpturn {
     final functionRate = dataVals.Rate ?? 1000;
 
     for (final target in targets) {
-      if (!target.isEnemy) continue;
+      if (!target.hasValidEnemyNp) continue;
 
-      bool shouldChange = true;
       if (isNegative) {
         final resistRate = await target.getBuffValue(battleData, BuffAction.resistanceDelayNpturn, opponent: activator);
-        shouldChange = await battleData.canActivateFunction(functionRate - resistRate);
+        if (!await battleData.canActivateFunction(functionRate - resistRate)) continue;
+        target.changeNPLineCount(-dataVals.Value!);
+      } else if (!await target.hasNpGainProhibition(battleData)) {
+        target.changeNPLineCount(dataVals.Value!);
       }
-
-      if (shouldChange) {
-        target.changeNPLineCount(isNegative ? -dataVals.Value! : dataVals.Value!);
-        battleData.setFuncResult(target.uniqueId, true);
-      }
+      // Direct charge still reports success when gain is prohibited
+      battleData.setFuncResult(target.uniqueId, true);
     }
   }
 
@@ -42,7 +41,7 @@ class HastenNpturn {
     final functionRate = dataVals.Rate ?? 1000;
 
     for (final target in targets) {
-      if (!target.isEnemy) continue;
+      if (!target.hasValidEnemyNp) continue;
 
       bool shouldChange = true;
       if (isNegative) {
@@ -53,6 +52,7 @@ class HastenNpturn {
       if (shouldChange && consumed > 0) {
         final changePercent = toModifier(isNegative ? -dataVals.Value! : dataVals.Value!);
         final lineChange = (consumed * changePercent).toInt();
+        if (lineChange > 0 && await target.hasNpGainProhibition(battleData)) continue;
         target.changeNPLineCount(lineChange);
         battleData.setFuncResult(target.uniqueId, true);
       }
@@ -62,9 +62,9 @@ class HastenNpturn {
   static Future<void> setNpturn(BattleData battleData, DataVals dataVals, Iterable<BattleServantData> targets) async {
     if ((dataVals.Rate ?? 1000) < battleData.options.threshold) return;
     for (final target in targets) {
-      if (!target.isEnemy || target.getCurrentNP()?.hasFunctionsAtLevel(target.tdLv) != true) continue;
+      if (!target.hasValidEnemyNp) continue;
       final charge = (dataVals.Value ?? 0).clamp(0, target.niceEnemy!.chargeTurn);
-      if (charge > target.npLineCount && await target.hasBuff(battleData, BuffAction.donotGainnp)) continue;
+      if (charge > target.npLineCount && await target.hasNpGainProhibition(battleData)) continue;
       target.changeNPLineCount(charge - target.npLineCount);
       battleData.setFuncResult(target.uniqueId, target.npLineCount == charge);
     }

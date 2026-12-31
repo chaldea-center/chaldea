@@ -76,7 +76,7 @@ class GainNpFromTargets {
     if (gain <= 0) return;
 
     if (receiver.isEnemy) {
-      if (await receiver.hasBuff(battleData, BuffAction.donotGainnp)) return;
+      if (!receiver.hasValidEnemyNp || await receiver.hasNpGainProhibition(battleData)) return;
       receiver.changeNPLineCount(gain);
       battleData.setFuncResult(receiver.uniqueId, true);
     } else {

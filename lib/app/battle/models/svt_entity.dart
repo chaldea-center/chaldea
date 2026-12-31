@@ -1271,6 +1271,8 @@ class BattleServantData {
     }).toList();
   }
 
+  bool get hasValidEnemyNp => isEnemy && getCurrentNP()?.hasFunctionsAtLevel(tdLv) == true;
+
   void changeNPLineCount(int change) {
     if (!isEnemy) {
       return;
@@ -1278,6 +1280,21 @@ class BattleServantData {
 
     npLineCount += change;
     npLineCount = npLineCount.clamp(0, niceEnemy!.chargeTurn);
+  }
+
+  Future<bool> hasNpGainProhibition(BattleData battleData, {bool useBuff = true}) async {
+    const action = BuffAction.donotGainnp;
+    bool blocked = false;
+    for (final buff in collectBuffsPerAction(getAllBuffs(battleData), action)) {
+      final selfTraits = fetchSelfTraits(action, buff, this);
+      final opponentTraits = fetchOpponentTraits(action, buff, null, self: this);
+      if (!await buff.shouldActivateBuff(battleData, selfTraits, opponentTraits: opponentTraits)) continue;
+      if (!useBuff) return true;
+      // A single gain attempt spends one use of every matching prohibition
+      if (buff.count > 0) buff.setUsed(this, battleData);
+      blocked = true;
+    }
+    return blocked;
   }
 
   Future<NpBounds?> getNpBounds(BattleData battleData, {required NpChangeSource source, bool isGain = true}) async {
@@ -1320,8 +1337,7 @@ class BattleServantData {
     final blocked =
         isGain &&
         source != .artsChain &&
-        ((upper != null && np >= upper) ||
-            await getBuff(battleData, BuffAction.donotGainnp, useBuff: source != .hit) != null);
+        ((upper != null && np >= upper) || await hasNpGainProhibition(battleData, useBuff: source != .hit));
     if (blocked && source == .function) return null;
     return (lower: await limit(BuffAction.limitMinNp) ?? 0, upper: upper ?? cap, gainBlocked: blocked);
   }
@@ -1658,7 +1674,7 @@ class BattleServantData {
     final skillInfo = skillInfoList[skillIndex];
     return !canAttack() ||
         skillInfo.skill == null ||
-        battleData.hasInvalidPreselectedTarget(skillInfo.skill, this) ||
+        battleData.hasInvalidSvtSkillTarget(skillInfo.skill, this) ||
         !BattleSkillInfoData.checkSkillScript(battleData, this, skillInfo.skillScript, skillInfo.skillLv);
   }
 

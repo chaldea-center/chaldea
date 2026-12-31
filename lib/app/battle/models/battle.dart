@@ -806,9 +806,12 @@ class BattleData {
     return onFieldAllyServants[servantIndex]!.isSkillSealed(skillIndex);
   }
 
-  bool hasInvalidPreselectedTarget(BaseSkill? skill, BattleServantData? actor, {bool defaultToPlayer = true}) {
-    return !options.manualAllySkillTarget &&
-        skill?.script?.usesTargetTdType == true &&
+  bool hasInvalidSvtSkillTarget(BaseSkill? skill, BattleServantData actor) {
+    return !options.manualAllySkillTarget && _hasInvalidPreselectedTarget(skill, actor);
+  }
+
+  bool _hasInvalidPreselectedTarget(BaseSkill? skill, BattleServantData? actor, {bool defaultToPlayer = true}) {
+    return skill?.script?.usesTargetTdType == true &&
         getTargetedAlly(actor, defaultToPlayer: defaultToPlayer)?.getCurrentNP() == null;
   }
 
@@ -931,7 +934,7 @@ class BattleData {
   Future<void> activateSvtSkill(int servantIndex, int skillIndex) async {
     final svt = onFieldAllyServants.getOrNull(servantIndex);
     if (svt == null || isBattleFinished) return;
-    if (hasInvalidPreselectedTarget(svt.skillInfoList.getOrNull(skillIndex)?.skill, svt)) return;
+    if (hasInvalidSvtSkillTarget(svt.skillInfoList.getOrNull(skillIndex)?.skill, svt)) return;
 
     battleLogger.action(
       '${svt.lBattleName} - ${S.current.active_skill} ${skillIndex + 1}: ${svt.getSkillName(skillIndex)}',
@@ -1022,7 +1025,7 @@ class BattleData {
   }
 
   Future<void> activateCustomSkill(BattleServantData? actor, BaseSkill skill, int skillLv, bool isAlly) async {
-    if (hasInvalidPreselectedTarget(skill, actor, defaultToPlayer: isAlly)) return;
+    if (_hasInvalidPreselectedTarget(skill, actor, defaultToPlayer: isAlly)) return;
     await recordError(
       save: true,
       action: 'custom_skill-${skill.id}',
