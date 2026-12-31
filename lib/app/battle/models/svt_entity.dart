@@ -2781,7 +2781,9 @@ class BattleServantData {
     if (turnEndLog.isNotEmpty) {
       battleData.battleLogger.debug('$lBattleName - ${S.current.battle_turn_end}$turnEndLog');
     }
+  }
 
+  Future<void> triggerSelfTurnEnd(BattleData battleData) async {
     final delayedFunctions = collectBuffsPerType(getAllBuffs(battleData), BuffType.delayFunction);
     await activateBuff(battleData, BuffAction.functionSelfturnend);
 
@@ -2807,8 +2809,6 @@ class BattleServantData {
   Future<void> endOfYourTurn(BattleData battleData) async {
     clearReducedHp();
     attacked = false;
-
-    battleBuff.turnProgress();
 
     final allBuffs = getAllBuffs(battleData);
     final delayedFunctions = collectBuffsPerType(allBuffs, BuffType.delayFunction);

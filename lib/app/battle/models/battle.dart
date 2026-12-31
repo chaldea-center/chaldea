@@ -1370,15 +1370,33 @@ class BattleData {
     );
   }
 
+  Future<void> _progressTurn({required bool playerTurn}) async {
+    final active = playerTurn ? nonnullPlayers : nonnullEnemies;
+    final opposing = playerTurn ? nonnullEnemies : nonnullPlayers;
+    for (final svt in active) {
+      await svt.endOfMyTurn(this);
+    }
+    for (final svt in opposing) {
+      svt.battleBuff.turnProgress();
+    }
+    for (final buff in fieldBuffs) {
+      buff.turnPass();
+    }
+    fieldBuffs.removeWhere((buff) => buff.checkBuffClear(this));
+
+    // The client switches sides before resolving selfturnendFunction and delayed skills
+    isPlayerTurn = !playerTurn;
+    for (final svt in active) {
+      await svt.triggerSelfTurnEnd(this);
+    }
+    for (final svt in opposing) {
+      await svt.endOfYourTurn(this);
+    }
+  }
+
   Future<void> _endPlayerTurn() async {
     await withAction(() async {
-      for (final svt in nonnullPlayers) {
-        await svt.endOfMyTurn(this);
-      }
-
-      for (final svt in nonnullEnemies) {
-        await svt.endOfYourTurn(this);
-      }
+      await _progressTurn(playerTurn: true);
 
       for (final skill in masterSkillInfo) {
         skill.turnEnd();
@@ -1393,17 +1411,11 @@ class BattleData {
 
       await _removeDeadActors();
 
-      for (final buff in fieldBuffs) {
-        buff.turnPass();
-      }
-      fieldBuffs.removeWhere((buff) => buff.checkBuffClear(this));
-
       isFirstSkillInTurn = true;
     });
   }
 
   Future<void> _startEnemyTurn() async {
-    isPlayerTurn = false;
     await withAction(() async {
       for (final svt in nonnullEnemies) {
         if (svt.hp <= 0) {
@@ -1421,13 +1433,7 @@ class BattleData {
 
   Future<void> _endEnemyTurn() async {
     await withAction(() async {
-      for (final svt in nonnullEnemies) {
-        await svt.endOfMyTurn(this);
-      }
-
-      for (final svt in nonnullPlayers) {
-        await svt.endOfYourTurn(this);
-      }
+      await _progressTurn(playerTurn: false);
 
       for (final svt in nonnullPlayers) {
         if (svt.hasBuffNoProbabilityCheck(BuffAction.donotSelectCommandcard)) {
@@ -1437,15 +1443,9 @@ class BattleData {
       }
 
       await _removeDeadActors();
-
-      for (final buff in fieldBuffs) {
-        buff.turnPass();
-      }
-      fieldBuffs.removeWhere((buff) => buff.checkBuffClear(this));
     });
     await _enemyTurnEndSkills();
     isFirstSkillInTurn = true;
-    isPlayerTurn = true;
   }
 
   Future<void> _enemyTurnEndSkills() async {

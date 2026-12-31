@@ -557,6 +557,26 @@ void main() async {
       expect(await battle.delegate!.tdTypeChange!(emiya, [1, 2]), CardType.buster.value);
     });
 
+    test('self turn end grants three full subsequent turns with the opponent half-turn extension', () async {
+      registerSkill(-21425, [
+        NiceFunction(
+          funcId: -21425,
+          funcType: .addStateShort,
+          funcTargetType: .self,
+          buffs: [Buff(id: -21425, name: '', detail: '', type: .upNpdamage)],
+          svals: [
+            DataVals({'Turn': 3, 'Count': -1, 'Value': 100, 'ExtendBuffHalfTurnInOpponentTurn': 1}),
+          ],
+        ),
+      ]);
+      grant(player, BuffType.selfturnendFunction, value: -21425);
+      for (final remaining in [5, 3, 1, 0]) {
+        await battle.skipTurn();
+        final buffs = collectBuffsPerType(player.battleBuff.validBuffs, BuffType.upNpdamage);
+        expect(buffs.firstOrNull?.logicTurn ?? 0, remaining);
+      }
+    });
+
     test('enemy turn end runs on both sides after charge gain, using holder and replay opponent', () async {
       registerSkill(-21422, [
         effect(FuncType.setNpturn, FuncTargetType.self, 3, {'TriggeredTargetNpTurnRange': '1<=/<=1'}),
@@ -1208,6 +1228,22 @@ void main() async {
       isEmpty,
     );
     expect(unavailableSkillsBattle.masterSkillInfo.map((skill) => skill.chargeTurn), [3, 3, 3]);
+  });
+
+  test('Heisuke’s bond CE lowers enemy defence for three full turns after delayed death', () async {
+    final battle = BattleData();
+    await battle.init(db.gameData.questPhases[9300040603]!, [
+      PlayerSvtData.id(1102100)..equip1 = SvtEquipData(ce: db.gameData.craftEssencesById[9310970]!, limitBreak: true),
+      PlayerSvtData.id(1002200),
+    ], null);
+    final enemy = battle.nonnullEnemies.first;
+
+    await battle.activateSvtSkill(1, 2); // Heisuke dies at the end of turn 3
+    for (final remaining in [null, null, 5, 3, 1, null]) {
+      await battle.skipTurn();
+      final buffs = collectBuffsPerType(enemy.battleBuff.validBuffs, BuffType.downDefence);
+      expect(buffs.firstOrNull?.logicTurn, remaining);
+    }
   });
 
   test('deathEffect clear accumulation damage', () async {

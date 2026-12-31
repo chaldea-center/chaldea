@@ -73,7 +73,7 @@ class AddState {
         }
       }
 
-      final isOpponentTurn = target.isPlayer != battleData.isPlayerTurn;
+      final isOpponentTurn = (activator?.isPlayer ?? true) != battleData.isPlayerTurn;
       if (isOpponentTurn) {
         if (dataVals.isExtendBuffHalfTurnInOpponentTurn) buffData.logicTurn += 1;
         if (dataVals.isShortenBuffHalfTurnInOpponentTurn) buffData.logicTurn -= 1;
