@@ -105,6 +105,11 @@ jobs:
       - name: Configure Keystore for Android
         if: matrix.target == 'android'
         run: |
+          # Missing keystore secrets (e.g. in forks) fall back to debug signing.
+          if [[ -z "$PLAY_STORE_UPLOAD_KEY" ]]; then
+            echo "No keystore secrets, using debug signing."
+            exit 0
+          fi
           echo "$PLAY_STORE_UPLOAD_KEY" | base64 --decode > app/upload-keystore.jks
           echo "storeFile=upload-keystore.jks" >> key.properties
           echo "keyAlias=$KEYSTORE_KEY_ALIAS" >> key.properties
@@ -234,11 +239,29 @@ jobs:
             ./chaldea-${{ env.VERSION }}-*
             release-note.md
 
+  release-gate:
+    name: Check release token
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    outputs:
+      has_token: ${{ steps.check.outputs.has_token }}
+    steps:
+      - id: check
+        env:
+          GH_PAGES_TOKEN: ${{ secrets.GH_PAGES_TOKEN }}
+        run: |
+          if [[ -n "$GH_PAGES_TOKEN" ]]; then
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+          fi
+
   publish-release:
     name: Publish Release
-    needs: create-build
+    needs: [create-build, release-gate]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    # Skipped for forks without a token; the ref check lives in release-gate.
+    if: needs.release-gate.outputs.has_token == 'true'
     permissions:
       contents: write
     steps:
