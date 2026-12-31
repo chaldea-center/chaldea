@@ -66,7 +66,7 @@ part '../../generated/models/gamedata/gamedata.g.dart';
 
 @JsonSerializable(converters: [RegionConverter()], createToJson: false)
 class GameData with _GameDataExtra {
-  static final kMinCompatibleVer = DateTime.utc(2026, 8, 20);
+  static final kMinCompatibleVer = DateTime.utc(2026, 12, 31);
   DataVersion version;
   @protected
   Map<int, Servant> servants;
