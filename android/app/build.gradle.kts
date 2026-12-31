@@ -1,5 +1,16 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
 import org.jetbrains.kotlin.konan.properties.Properties
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.Type
 import java.io.FileInputStream
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 
 plugins {
     id("com.android.application")
@@ -147,12 +158,74 @@ flutter {
     source = "../.."
 }
 
-dependencies {
-    rootProject.findProject(":unionad_android")?.let { unionad ->
-        // Flutter Unionad supplies this AAR at runtime; use the same artifact for compilation.
-        val sdk = unionad.fileTree("libs") { include("open_ad_sdk_*.aar") }.singleFile
-        compileOnly(mapOf("name" to sdk.nameWithoutExtension, "ext" to "aar"))
+// VIBRATE is app-wide. Remove only the SDK's calls, including cancel() which
+// could otherwise stop a vibration started by Chaldea.
+abstract class GroMoreVibrationFilter : AsmClassVisitorFactory<GroMoreVibrationFilter.Parameters> {
+    interface Parameters : InstrumentationParameters {
+        @get:Input val sdkClasses: SetProperty<String>
     }
+
+    override fun isInstrumentable(classData: ClassData) =
+        classData.className in parameters.get().sdkClasses.get()
+
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
+        object : ClassVisitor(instrumentationContext.apiVersion.get(), nextClassVisitor) {
+            override fun visitMethod(
+                access: Int, name: String, descriptor: String, signature: String?, exceptions: Array<out String>?
+            ): MethodVisitor {
+                val next = super.visitMethod(access, name, descriptor, signature, exceptions)
+                return object : MethodVisitor(api, next) {
+                    override fun visitMethodInsn(
+                        opcode: Int, owner: String, name: String, descriptor: String, isInterface: Boolean
+                    ) {
+                        if (opcode == Opcodes.INVOKEVIRTUAL && owner == "android/os/Vibrator" &&
+                            (name == "vibrate" || name == "cancel") && descriptor.endsWith(")V")
+                        ) {
+                            // Consume arguments and receiver just as the void call would.
+                            for (argument in Type.getArgumentTypes(descriptor).reversed()) {
+                                visitInsn(if (argument.size == 2) Opcodes.POP2 else Opcodes.POP)
+                            }
+                            visitInsn(Opcodes.POP)
+                            return
+                        }
+                        super.visitMethodInsn(opcode, owner, name, descriptor, isInterface)
+                    }
+                }
+            }
+        }
+
+    companion object {
+        // SDK class names are obfuscated and can change on each upgrade.
+        fun vibratorClasses(sdk: File): Set<String> = buildSet {
+            ZipFile(sdk).use { aar ->
+                ZipInputStream(aar.getInputStream(aar.getEntry("classes.jar"))).use { jar ->
+                    while (true) {
+                        val entry = jar.nextEntry ?: break
+                        if (entry.name.endsWith(".class") &&
+                            jar.readBytes().toString(Charsets.ISO_8859_1).contains("android/os/Vibrator")
+                        ) {
+                            add(entry.name.removeSuffix(".class").replace('/', '.'))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+rootProject.findProject(":unionad_android")?.let { unionad ->
+    // Flutter Unionad supplies this AAR at runtime; use the same artifact for compilation.
+    val sdk = unionad.fileTree("libs") { include("open_ad_sdk_*.aar") }.singleFile
+    dependencies.compileOnly(mapOf("name" to sdk.nameWithoutExtension, "ext" to "aar"))
+    val sdkClasses = GroMoreVibrationFilter.vibratorClasses(sdk)
+    androidComponents.onVariants { variant ->
+        variant.instrumentation.transformClassesWith(GroMoreVibrationFilter::class.java, InstrumentationScope.ALL) {
+            it.sdkClasses.set(sdkClasses)
+        }
+    }
+}
+
+dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     // OkHttp: required by Pangle/GroMore SDK for network requests
