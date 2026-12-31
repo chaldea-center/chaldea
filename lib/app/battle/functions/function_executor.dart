@@ -70,6 +70,7 @@ class FunctionExecutor {
     List<NiceFunction> functions,
     int skillLevel, {
     SkillScript? script,
+    int? targetTdType,
     BattleServantData? activator,
     BattleServantData? targetedAlly,
     BattleServantData? targetedEnemy,
@@ -143,6 +144,7 @@ class FunctionExecutor {
           index,
           skillLevel,
           script: script,
+          targetTdType: targetTdType,
           activator: activator,
           targetedAlly: targetedAlly,
           targetedEnemy: targetedEnemy,
@@ -186,6 +188,7 @@ class FunctionExecutor {
     int funcIndex,
     int skillLevel, {
     SkillScript? script,
+    int? targetTdType,
     BattleServantData? activator,
     BattleServantData? targetedAlly,
     BattleServantData? targetedEnemy,
@@ -346,6 +349,7 @@ class FunctionExecutor {
             activator,
             targets,
             isShortBuff: function.funcType == FuncType.addStateShort,
+            targetTdType: targetTdType,
             selectTreasureDeviceInfo: script?.selectTreasureDeviceInfo?.getOrNull(skillLevel - 1),
             skillType: skillType,
             skillInfoType: skillInfoType,
@@ -374,24 +378,24 @@ class FunctionExecutor {
           break;
         case FuncType.gainNp:
         case FuncType.lossNp:
-          GainNp.gainNp(battleData, dataVals, targets, isNegative: function.funcType == FuncType.lossNp);
+          await GainNp.gainNp(battleData, dataVals, targets, isNegative: function.funcType == FuncType.lossNp);
           break;
         case FuncType.gainMultiplyNp:
         case FuncType.lossMultiplyNp:
           final isNegative = function.funcType == FuncType.lossMultiplyNp;
-          GainNp.gainMultiplyNp(battleData, dataVals, targets, isNegative: isNegative);
+          await GainNp.gainMultiplyNp(battleData, dataVals, targets, isNegative: isNegative);
           break;
         case FuncType.gainNpIndividualSum:
-          GainNp.gainNpPerIndividual(battleData, dataVals, activator, targets, function.vals);
+          await GainNp.gainNpPerIndividual(battleData, dataVals, activator, targets, function.vals);
           break;
         case FuncType.gainNpBuffIndividualSum:
-          GainNp.gainNpPerBuffIndividual(battleData, dataVals, targets, function.vals);
+          await GainNp.gainNpPerBuffIndividual(battleData, dataVals, targets, function.vals);
           break;
         case FuncType.gainNpTargetSum:
-          GainNpTargetSum.gainNpTargetSum(battleData, dataVals, targets, function.vals);
+          await GainNpTargetSum.gainNpTargetSum(battleData, dataVals, targets, function.vals);
           break;
         case FuncType.gainNpCriticalstarSum:
-          GainNp.gainNpCriticalStarSum(battleData, dataVals, targets);
+          await GainNp.gainNpCriticalStarSum(battleData, dataVals, targets);
           break;
         case FuncType.setNp:
           await GainNp.setNp(battleData, dataVals, targets);
@@ -544,7 +548,7 @@ class FunctionExecutor {
           );
           break;
         case FuncType.gainNpFromOtherUsedNpValue:
-          GainNp.gainNpFromConsumed(battleData, dataVals, consumedNp ?? 0, targets);
+          await GainNp.gainNpFromConsumed(battleData, dataVals, consumedNp ?? 0, targets);
           break;
         case FuncType.hastenNpturnFromOtherUsedNpturn:
           await HastenNpturn.hastenNpturnFromConsumed(battleData, dataVals, consumedNp ?? 0, activator, targets);

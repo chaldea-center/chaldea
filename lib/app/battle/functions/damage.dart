@@ -222,6 +222,9 @@ class Damage {
         ..random = battleData.options.random
         ..damageFunction = damageFunction;
 
+      // Resolve once per target before checking any NP gain modifiers, including for damage previews
+      final attackNpBounds = activator.isPlayer ? await activator.getNpBounds(battleData, source: .hit) : null;
+      final defenseNpBounds = target.isPlayer ? await target.getNpBounds(battleData, source: .hit) : null;
       final atkNpParameters = AttackNpGainParameters();
       final defNpParameters = DefendNpGainParameters();
       final starParameters = StarParameters();
@@ -236,20 +239,23 @@ class Damage {
           ..currentCardType = currentCard.cardType
           ..firstCardType = firstCardType
           ..chainType = chainType
-          ..critical = currentCard.critical
-          ..cardBuff = await activator.getBuffValue(
-            battleData,
-            BuffAction.commandNpAtk,
-            opponent: target,
-            card: currentCard,
-          )
-          ..npGainBuff = await activator.getBuffValue(
-            battleData,
-            BuffAction.dropNp,
-            opponent: target,
-            card: currentCard,
-            isAttack: true,
-          );
+          ..critical = currentCard.critical;
+        if (attackNpBounds?.gainBlocked != true) {
+          atkNpParameters
+            ..cardBuff = await activator.getBuffValue(
+              battleData,
+              BuffAction.commandNpAtk,
+              opponent: target,
+              card: currentCard,
+            )
+            ..npGainBuff = await activator.getBuffValue(
+              battleData,
+              BuffAction.dropNp,
+              opponent: target,
+              card: currentCard,
+              isAttack: true,
+            );
+        }
 
         starParameters
           ..attackerStarGen = activator.starGen
@@ -278,22 +284,25 @@ class Damage {
         defNpParameters
           ..defenderNpGainRate = target.defenceNpGain
           ..attackerNpRate = activator.enemyTdAttackRate
-          ..cardDefNpRate = overwriteRate?.defenseNpRate ?? currentCard.cardDetail.defenseNpRate ?? 1000
-          ..npGainBuff = await target.getBuffValue(
-            battleData,
-            BuffAction.dropNp,
-            opponent: activator,
-            card: currentCard,
-            isAttack: false,
-          )
-          // very weird as in code it shows selfTrait is on attacker, although no real application to confirm this
-          ..defenseNpGainBuff = await target.getBuffValueFixedTraits(
-            battleData,
-            BuffAction.dropNpDamage,
-            selfTraits: activator.getTraits(addTraits: currentCard.traits),
-            opponentTraits: target.getTraits(),
-            opponent: activator,
-          );
+          ..cardDefNpRate = overwriteRate?.defenseNpRate ?? currentCard.cardDetail.defenseNpRate ?? 1000;
+        if (defenseNpBounds?.gainBlocked != true) {
+          defNpParameters
+            ..npGainBuff = await target.getBuffValue(
+              battleData,
+              BuffAction.dropNp,
+              opponent: activator,
+              card: currentCard,
+              isAttack: false,
+            )
+            // very weird as in code it shows selfTrait is on attacker, although no real application to confirm this
+            ..defenseNpGainBuff = await target.getBuffValueFixedTraits(
+              battleData,
+              BuffAction.dropNpDamage,
+              selfTraits: activator.getTraits(addTraits: currentCard.traits),
+              opponentTraits: target.getTraits(),
+              opponent: activator,
+            );
+        }
 
         // Also, I did not implement def star gen
       }
@@ -378,13 +387,15 @@ class Damage {
               skipDamage: skipDamage,
             );
 
-      atkNpParameters.cardResist = await target.getBuffValue(
-        battleData,
-        BuffAction.commandNpDef,
-        opponent: activator,
-        card: currentCard,
-        skipDamage: skipDamage,
-      );
+      if (attackNpBounds?.gainBlocked != true) {
+        atkNpParameters.cardResist = await target.getBuffValue(
+          battleData,
+          BuffAction.commandNpDef,
+          opponent: activator,
+          card: currentCard,
+          skipDamage: skipDamage,
+        );
+      }
 
       starParameters
         ..cardResist = await target.getBuffValue(
@@ -428,6 +439,8 @@ class Damage {
             totalDamage: calculateDamageNoError(
               damageParameters.copy()..random = ConstData.constants.attackRateRandomMin,
             ),
+            attackNpBounds: attackNpBounds,
+            defenseNpBounds: defenseNpBounds,
             atkNpParameters: atkNpParameters.copy(),
             defNpParameters: defNpParameters.copy(),
             starParameters: starParameters.copy(),
@@ -442,6 +455,8 @@ class Damage {
             totalDamage: calculateDamageNoError(
               damageParameters.copy()..random = ConstData.constants.attackRateRandomMax - 1,
             ),
+            attackNpBounds: attackNpBounds,
+            defenseNpBounds: defenseNpBounds,
             atkNpParameters: atkNpParameters.copy(),
             defNpParameters: defNpParameters.copy(),
             starParameters: starParameters.copy(),
@@ -456,6 +471,8 @@ class Damage {
       final previousHp = target.hp;
       final result = await _calc(
         totalDamage: totalDamage,
+        attackNpBounds: attackNpBounds,
+        defenseNpBounds: defenseNpBounds,
         atkNpParameters: atkNpParameters,
         defNpParameters: defNpParameters,
         starParameters: starParameters,
@@ -616,6 +633,8 @@ class Damage {
 
   static Future<DamageResult> _calc({
     required int totalDamage,
+    required NpBounds? attackNpBounds,
+    required NpBounds? defenseNpBounds,
     required AttackNpGainParameters atkNpParameters,
     required DefendNpGainParameters defNpParameters,
     required StarParameters starParameters,
@@ -684,8 +703,8 @@ class Damage {
         starParameters.isOverkill = isOverkill;
         final hitNpGain = calculateAttackNpGain(atkNpParameters);
         final previousNP = activator.np;
-        final maxLimited = Ref<bool>(false);
-        activator.changeNP(hitNpGain, maxLimited: maxLimited);
+        final maxLimited = Ref<bool>(attackNpBounds == null && hitNpGain > 0);
+        if (attackNpBounds != null) activator.applyNpChange(hitNpGain, attackNpBounds, maxLimited: maxLimited);
         result.npGains.add(activator.np - previousNP);
         result.npMaxLimited.add(maxLimited.value);
 
@@ -698,8 +717,8 @@ class Damage {
         final hitNpGain = calculateDefendNpGain(defNpParameters);
 
         final previousNP = target.np;
-        final maxLimited = Ref<bool>(false);
-        target.changeNP(hitNpGain, maxLimited: maxLimited);
+        final maxLimited = Ref<bool>(defenseNpBounds == null && hitNpGain > 0);
+        if (defenseNpBounds != null) target.applyNpChange(hitNpGain, defenseNpBounds, maxLimited: maxLimited);
         result.defNpGains.add(target.np - previousNP);
         result.defNpMaxLimited.add(maxLimited.value);
       }

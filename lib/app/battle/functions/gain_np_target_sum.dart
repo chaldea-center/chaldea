@@ -7,12 +7,12 @@ import 'gain_np.dart';
 class GainNpTargetSum {
   GainNpTargetSum._();
 
-  static void gainNpTargetSum(
+  static Future<void> gainNpTargetSum(
     BattleData battleData,
     DataVals dataVals,
     Iterable<BattleServantData> targets,
     List<int>? targetTraits,
-  ) {
+  ) async {
     final functionRate = dataVals.Rate ?? 1000;
     if (functionRate < battleData.options.threshold) {
       return;
@@ -40,8 +40,7 @@ class GainNpTargetSum {
             .length;
 
         if (count > 0) {
-          target.changeNP(change * count);
-          battleData.setFuncResult(target.uniqueId, true);
+          battleData.setFuncResult(target.uniqueId, await target.changeNP(battleData, change * count));
         }
       }
     }

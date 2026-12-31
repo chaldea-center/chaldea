@@ -3,6 +3,7 @@ import 'package:tuple/tuple.dart';
 
 import 'package:chaldea/app/api/atlas.dart';
 import 'package:chaldea/app/battle/functions/battle_point_calc.dart';
+import 'package:chaldea/app/battle/functions/damage.dart';
 import 'package:chaldea/app/battle/functions/function_executor.dart';
 import 'package:chaldea/app/battle/interactions/_delegate.dart';
 import 'package:chaldea/app/battle/models/battle.dart';
@@ -42,9 +43,9 @@ void main() async {
       ],
     );
 
-    BuffData grant(BattleServantData owner, BuffType type, {int value = 0, int count = 1}) {
+    BuffData grant(BattleServantData owner, BuffType type, {int value = 0, int count = 1, int maxRate = 0}) {
       final buff = BuffData(
-        buff: Buff(id: -type.value, type: type, name: type.name, detail: ''),
+        buff: Buff(id: -type.value, type: type, name: type.name, detail: '', maxRate: maxRate),
         vals: DataVals({'Value': value, 'Value2': 1, 'Count': count}),
         addOrder: owner.battleBuff.getAllBuffs().length + 1,
         ownerUniqueId: owner.uniqueId,
@@ -72,17 +73,14 @@ void main() async {
         ..noblePhantasm = EnemyTd(noblePhantasm: player.getCurrentNP());
     });
 
-    Future<bool> setNp(int value) async {
+    Future<bool> applyNp(FuncType type, int value) async {
       await battle.withAction(
-        () => FunctionExecutor.executeFunctions(
-          battle,
-          [effect(FuncType.setNp, FuncTargetType.self, value)],
-          1,
-          activator: player,
-        ),
+        () => FunctionExecutor.executeFunctions(battle, [effect(type, .self, value)], 1, activator: player),
       );
-      return battle.checkDuplicateFuncData[0]![-FuncType.setNp.value]![player.uniqueId]!;
+      return battle.checkDuplicateFuncData[0]![-type.value]![player.uniqueId]!;
     }
+
+    Future<bool> setNp(int value) => applyNp(.setNp, value);
 
     test('absolute NP bypasses rounding and respects bounds, gain prohibition and function results', () async {
       expect(await setNp(9900), isTrue);
@@ -121,6 +119,9 @@ void main() async {
       expect(player.np, 0);
     });
 
+    EnemyTd missingNpLevel() =>
+        EnemyTd(noblePhantasm: NiceTd(id: -21424, functions: [effect(.setNp, .self, 1000)]), noblePhantasmLv: 2);
+
     test('charge is enemy-only and clamped, and requires functions at the current NP level', () async {
       Future<void> charge(int value) => battle.withAction(
         () => FunctionExecutor.executeFunctions(
@@ -146,16 +147,38 @@ void main() async {
       expect(enemy.npLineCount, 0);
       expect(seal.count, 1);
 
-      enemy.niceEnemy!.noblePhantasm = EnemyTd(
-        noblePhantasm: NiceTd(id: -21424, functions: [effect(.setNp, .self, 1000)]),
-        noblePhantasmLv: 2,
-      );
+      enemy.niceEnemy!.noblePhantasm = missingNpLevel();
       enemy.npLineCount = 1;
       await charge(3);
       expect(enemy.npLineCount, 1);
       await charge(0);
       expect(enemy.npLineCount, 1);
     });
+
+    for (final type in [FuncType.hastenNpturn, FuncType.hastenNpturnFromOtherUsedNpturn]) {
+      test('$type checks the enemy NP level before spending gain prohibitions', () async {
+        final first = grant(enemy, BuffType.donotGainnp);
+        final second = grant(enemy, BuffType.donotGainnp);
+        final charge = effect(type, .self, type == .hastenNpturn ? 1 : 1000);
+        Future<void> apply() => battle.withAction(
+          () => FunctionExecutor.executeFunctions(battle, [charge], 1, activator: enemy, consumedNp: 1),
+        );
+
+        enemy.niceEnemy!.noblePhantasm = missingNpLevel();
+        await apply();
+        expect(enemy.npLineCount, 0);
+        expect(battle.checkDuplicateFuncData[0]![charge.funcId]![enemy.uniqueId], isFalse);
+        expect([first.count, second.count], [1, 1]);
+
+        enemy.niceEnemy!.noblePhantasm.noblePhantasmLv = 1;
+        await apply();
+        expect(enemy.npLineCount, 0);
+        expect(battle.checkDuplicateFuncData[0]![charge.funcId]![enemy.uniqueId], type == .hastenNpturn);
+        expect([first.count, second.count], [0, 0]);
+        await apply();
+        expect(enemy.npLineCount, 1);
+      });
+    }
 
     test('ranges distinguish live targets, stars, and the activator snapshot', () async {
       player.np = 5000;
@@ -195,6 +218,8 @@ void main() async {
       expect(buff.isUsed, isFalse);
       registerSkill(-21421, [effect(FuncType.setNp, FuncTargetType.self, 3000)]);
       grant(player, BuffType.confirmCommandFunction, value: -21421);
+      registerSkill(-21422, [effect(.gainNpFromOtherUsedNpValue, .self, 500)]);
+      grant(ally, BuffType.treasureDevicePostAfterFunction, value: -21422, count: -1);
       final observed = <(int?, int, int)>[];
       battle.delegate = BattleDelegate()
         ..decideOC = (actor, base, up) {
@@ -203,11 +228,22 @@ void main() async {
         };
       await battle.playerTurn([CombatAction(player, player.getNPCard()!)]);
       expect(observed, [(0, 3000, 1)]);
+      expect(ally.np, 0);
       expect(buff.count, 1);
       expect(player.selectedTDNpVal, isNull);
+
+      player.np = 99;
+      registerSkill(-21423, [effect(.setNp, .self, 10000)]);
+      grant(player, BuffType.confirmCommandFunction, value: -21423);
+      await battle.playerTurn([CombatAction(player, player.getNPCard()!)]);
+      expect(observed.last, (0, 10000, 1));
+      expect(buff.count, 1);
+      expect(ally.np, 5000);
+
       player.np = 10000;
       await battle.playerTurn([CombatAction(player, player.getNPCard()!)]);
       expect(buff.count, 1);
+      expect(ally.np, 10000);
     });
 
     test('enemy zero charge is once per turn and the charge snapshot precedes reset', () async {
@@ -264,6 +300,7 @@ void main() async {
           ],
         ),
       );
+      expect(skill.script!.usesTargetTdType, isFalse);
       final attackBranch = skill.script!.condBranchSkillInfo!.first;
       expect(attackBranch.condType, BattleBranchSkillCondBranchType.condType3);
       expect(attackBranch.toJson()['condType'], 'condType3');
@@ -314,6 +351,356 @@ void main() async {
       expect(await useSkill(), 9000);
       ally.playerSvtData!.td = null;
       expect(await useSkill(), 9000);
+    });
+
+    test('NP limits apply to charge, Arts chains, hits and end-of-turn recovery', () async {
+      grant(player, BuffType.bufftype252, count: -1);
+      grant(player, BuffType.limitMaxNp, count: -1);
+      grant(player, BuffType.regainNp, value: 1000, count: -1);
+      await battle.withAction(
+        () => FunctionExecutor.executeFunctions(battle, [effect(.gainNp, .self, 3000)], 1, activator: player),
+      );
+      expect(player.np, 0);
+      expect(battle.checkDuplicateFuncData[0]![-FuncType.gainNp.value]![player.uniqueId], isFalse);
+      expect(player.canSelectNP(battle), isTrue);
+
+      CombatAction arts(BattleServantData actor) =>
+          CombatAction(actor, actor.getCards().firstWhere((card) => CardType.isArts(card.cardType)));
+      await battle.playerTurn([arts(player), arts(ally), arts(ally)]);
+      expect(player.np, 0);
+      expect(ally.np, greaterThanOrEqualTo(2000));
+
+      player.battleBuff.removeBuffOfType(BuffType.limitMaxNp);
+      await battle.skipTurn();
+      expect(player.np, 1000);
+    });
+
+    test('one charge spends all matching NP gain prohibitions together', () async {
+      final first = grant(player, BuffType.donotGainnp);
+      final inactive = grant(player, BuffType.donotGainnp)..intervalTurn = 1;
+      final second = grant(player, BuffType.donotGainnp);
+      player.updateActState(battle);
+      expect(await applyNp(.gainNp, 1000), isFalse);
+      expect(player.np, 0);
+      expect([first.count, inactive.count, second.count], [0, 1, 0]);
+      expect(await applyNp(.gainNp, 1000), isTrue);
+      expect(player.np, 1000);
+    });
+
+    test('Arts chains bypass gain prohibition but still clamp the gauge', () async {
+      final blocked = grant(player, BuffType.donotGainnp);
+      grant(ally, BuffType.limitMaxNp, count: -1);
+      ally.np = 99;
+      CombatAction arts(BattleServantData actor) =>
+          CombatAction(actor, actor.getCards().firstWhere((card) => CardType.isArts(card.cardType)));
+      await battle.playerTurn([arts(player), arts(ally), arts(ally)]);
+      expect(player.np, 2000);
+      expect(ally.np, 0);
+      expect(blocked.count, 1);
+      expect(await applyNp(.gainNp, 1000), isFalse);
+      expect(blocked.count, 0);
+      expect(await applyNp(.gainNp, 1000), isTrue);
+      expect(player.np, 3000);
+    });
+
+    for (final defending in [false, true]) {
+      test('blocked ${defending ? "defense" : "attack"} preserves one-use NP buffs and clamps each hit', () async {
+        final blocked = grant(player, BuffType.donotGainnp);
+        final rate = grant(player, BuffType.upDropnp, value: 500, maxRate: 5000);
+        final card = player.getCards().firstWhere((card) => CardType.isArts(card.cardType));
+        final attacker = defending ? enemy : player;
+        final target = defending ? player : enemy;
+        Future<void> hit() async {
+          target.hp = target.maxHp;
+          target.clearReducedHp();
+          await battle.withAction(
+            () => battle.withFunction(
+              () => Damage.damage(battle, null, BattleData.cardDamageVals, attacker, [target], card),
+            ),
+          );
+        }
+
+        await hit();
+        expect(player.np, 0);
+        expect(blocked.count, 1);
+        expect(rate.count, 1);
+
+        player.battleBuff.removeBuffOfType(BuffType.donotGainnp);
+        grant(player, BuffType.limitMaxNp, count: -1);
+        player.np = 99;
+        await hit();
+        expect(player.np, 0);
+        expect(rate.count, 1);
+        final detail = battle.recorder.records.whereType<BattleAttackRecord>().last.targets.single;
+        for (final result in [detail.minResult!, detail.result, detail.maxResult!]) {
+          expect(defending ? result.totalDefNpGains : result.totalNpGains, -99);
+          expect(defending ? result.defNpMaxLimited : result.npMaxLimited, everyElement(isTrue));
+        }
+        player.battleBuff.removeBuffOfType(BuffType.limitMaxNp);
+        await hit();
+        expect(rate.count, 0);
+        final boosted = player.np;
+        player.np = 0;
+        await hit();
+        expect(player.np, greaterThan(0));
+        expect(boosted, greaterThan(player.np));
+      });
+    }
+
+    test('NP loss respects the floor, ceiling and dependent function result', () async {
+      grant(player, BuffType.limitMinNp, value: 4500, count: -1);
+      grant(player, BuffType.limitMaxNp, value: 5000, count: -1);
+      player.np = 8000;
+      expect(await applyNp(.lossNp, 1000), isTrue);
+      expect(player.np, 5000);
+      expect(await applyNp(.lossMultiplyNp, 500), isTrue);
+      expect(player.np, 4500);
+      expect(await applyNp(.lossNp, 1000), isFalse);
+      expect(await applyNp(.lossMultiplyNp, 500), isFalse);
+      expect(player.np, 4500);
+    });
+
+    test('turn end always clamps NP and only spends gain prohibition on positive gains', () async {
+      grant(player, BuffType.limitMinNp, value: 4500, count: -1);
+      grant(player, BuffType.reduceNp, value: 1000);
+      final blocked = grant(player, BuffType.donotGainnp);
+      player.np = 4800;
+      await battle.skipTurn();
+      expect(player.np, 4500);
+      player.np = 0;
+      await battle.skipTurn();
+      expect(player.np, 4500);
+      expect(blocked.count, 1);
+      grant(player, BuffType.regainNp, value: 1000);
+      await battle.skipTurn();
+      expect(player.np, 4500);
+      expect(blocked.count, 0);
+    });
+
+    test('zero stars do not trigger dependent effects', () async {
+      battle.criticalStars = 0;
+      await battle.withAction(
+        () => FunctionExecutor.executeFunctions(
+          battle,
+          [
+            effect(.gainNpCriticalstarSum, .self, 400),
+            effect(.gainNp, .ptOther, 1000, {'TriggeredFuncPosition': 1}),
+          ],
+          1,
+          activator: player,
+        ),
+      );
+      expect(ally.np, 0);
+      battle.criticalStars = 2;
+      expect(await applyNp(.gainNpCriticalstarSum, 400), isTrue);
+      expect(player.np, 800);
+    });
+
+    test('NP gains clamp after rounding and use the tightest active upper bound', () async {
+      grant(player, BuffType.limitMaxNp, value: 9990, count: -1);
+      grant(player, BuffType.limitMaxNp, value: 9950);
+      Future<void> gain() => battle.withAction(
+        () => FunctionExecutor.executeFunctions(battle, [effect(.gainNp, .self, 9900)], 1, activator: player),
+      );
+      await gain();
+      expect(player.np, 9950);
+      await gain();
+      expect(player.np, 9990);
+      await gain();
+      expect(battle.checkDuplicateFuncData[0]![-FuncType.gainNp.value]![player.uniqueId], isFalse);
+
+      player.battleBuff.removeBuffOfType(BuffType.limitMaxNp);
+      player.np = 10000;
+      await gain();
+      expect(battle.checkDuplicateFuncData[0]![-FuncType.gainNp.value]![player.uniqueId], isTrue);
+    });
+
+    test('NP type copy rejects a preselected ally without an NP before spending the skill', () async {
+      final skill = BaseSkill(
+        id: 2142126,
+        coolDown: [6],
+        script: SkillScript.fromJson({'skillScript_2': 1}),
+        functions: [effect(.gainNp, .self, 5000)],
+      );
+      player.skillInfoList[0] = BattleSkillInfoData(skill, type: .svtSelf, skillLv: 1);
+      ally.playerSvtData!.td = null;
+      battle.playerTargetIndex = 1;
+
+      await battle.activateSvtSkill(0, 0);
+      expect(player.np, 0);
+      expect(player.skillInfoList.first.chargeTurn, 0);
+      expect(battle.isFirstSkillInTurn, isTrue);
+      expect(battle.recorder.toUploadRecords(), isEmpty);
+      expect(battle.snapshots, isEmpty);
+      expect(battle.isSkillCondFailed(0, 0), isTrue);
+
+      await battle.activateCustomSkill(player, skill, 1, true);
+      expect(player.np, 0);
+      expect(battle.snapshots, isEmpty);
+
+      battle.options.manualAllySkillTarget = true;
+      expect(battle.isSkillCondFailed(0, 0), isFalse);
+      await battle.activateCustomSkill(player, skill, 1, true);
+      expect(player.np, 0);
+      expect(battle.snapshots, isEmpty);
+
+      battle.options.manualAllySkillTarget = false;
+      battle.playerTargetIndex = 0;
+      await battle.activateSvtSkill(0, 0);
+      expect(player.np, 5000);
+      expect(player.skillInfoList.first.chargeTurn, 6);
+    });
+
+    test('NP type follows the selected ally’s current NP without consuming a replay choice', () async {
+      await battle.init(db.gameData.questPhases[9300040603]!, [
+        PlayerSvtData.id(200100)..setSkillStrengthenLvs([1, 1, 3]),
+        PlayerSvtData.id(100100)..tdLv = 1,
+      ], null);
+      final emiya = battle.nonnullPlayers.first;
+      final target = battle.nonnullPlayers.last;
+      final replay = BattleReplayDelegateData(tdTypeChanges: [CardType.buster.value]);
+      battle.delegate = BattleReplayDelegate(replay);
+      battle.playerTargetIndex = 1;
+      grant(target, BuffType.tdTypeChange, count: -1).tdTypeChange = NiceTd(
+        id: -21424,
+        card: CardType.arts.value,
+        effectFlags: [TdEffectFlag.attackEnemyAll],
+        functions: [effect(.gainNp, .self, 1000)],
+      );
+      registerSkill(2142124, [
+        NiceFunction(
+          funcId: -21424,
+          funcType: .addStateShort,
+          funcTargetType: .self,
+          buffs: [Buff(id: -21424, name: '', detail: '', type: .tdTypeChange)],
+          svals: [
+            DataVals({'Turn': 3, 'Count': -1}),
+          ],
+        ),
+      ]);
+      final skill = BaseSkill(
+        id: 2142125,
+        script: SkillScript.fromJson({
+          'skillScript_2': 1,
+          'condBranchSkillInfo': [
+            {
+              'condType': 'condType3',
+              'condValue': [1],
+              'skillId': 2142124,
+            },
+          ],
+        }),
+      );
+      expect(target.getCurrentNP()!.card, CardType.arts.value);
+      battle.options.manualAllySkillTarget = true;
+      await battle.activateCustomSkill(emiya, skill, 1, true);
+      expect(emiya.getCurrentNP()!.card, CardType.arts.value);
+      expect(await battle.delegate!.tdTypeChange!(emiya, [1, 2]), CardType.buster.value);
+    });
+
+    test('self turn end grants three full subsequent turns with the opponent half-turn extension', () async {
+      registerSkill(-21425, [
+        NiceFunction(
+          funcId: -21425,
+          funcType: .addStateShort,
+          funcTargetType: .self,
+          buffs: [Buff(id: -21425, name: '', detail: '', type: .upNpdamage)],
+          svals: [
+            DataVals({'Turn': 3, 'Count': -1, 'Value': 100, 'ExtendBuffHalfTurnInOpponentTurn': 1}),
+          ],
+        ),
+      ]);
+      grant(player, BuffType.selfturnendFunction, value: -21425);
+      for (final remaining in [5, 3, 1, 0]) {
+        await battle.skipTurn();
+        final buffs = collectBuffsPerType(player.battleBuff.validBuffs, BuffType.upNpdamage);
+        expect(buffs.firstOrNull?.logicTurn ?? 0, remaining);
+      }
+    });
+
+    Future<void> absorbEnemyCharge() async {
+      final absorb = effect(.gainNpFromTargets, .self, 0, {
+        'DependFuncId': 474,
+        'DependFuncVals': {'Rate': 1000, 'Value': 1, 'Value2': 1000},
+      });
+      await battle.withAction(() => FunctionExecutor.executeFunctions(battle, [absorb], 1, activator: player));
+    }
+
+    test('NP absorption only converts charges actually removed after resistance', () async {
+      final other = battle.nonnullEnemies[1];
+      enemy.npLineCount = other.npLineCount = 1;
+      grant(enemy, BuffType.upResistanceDelayNpturn, value: 1000, count: -1);
+      await absorbEnemyCharge();
+      expect(enemy.npLineCount, 1);
+      expect(other.npLineCount, 0);
+      expect(player.np, 1000);
+    });
+
+    test('NP absorption refunds the fractional loss after the lower limit without spending gain prohibition', () async {
+      ally.np = 2375;
+      grant(ally, BuffType.limitMinNp, value: 2000, count: -1);
+      final blocked = grant(ally, BuffType.donotGainnp);
+      final absorb = effect(.gainNpFromTargets, .self, 0, {
+        'DependFuncId': 3962,
+        'DependFuncVals': {'Rate': 1000, 'Value': 2000},
+      });
+      await battle.withAction(() => FunctionExecutor.executeFunctions(battle, [absorb], 1, activator: player));
+      expect(ally.np, 2075);
+      expect(player.np, 300);
+      expect(blocked.count, 1);
+    });
+
+    Future<bool> absorbForCharge() async {
+      final absorb = effect(.absorbNpturn, .self, 0, {
+        'DependFuncId': 469,
+        'DependFuncVals': {'Rate': 1000, 'Value': 2000, 'Value2': 100},
+      });
+      await battle.withAction(() => FunctionExecutor.executeFunctions(battle, [absorb], 1, activator: enemy));
+      return battle.checkDuplicateFuncData[0]![absorb.funcId]![enemy.uniqueId]!;
+    }
+
+    test('NP absorption cannot drain an enemy without functions at its current NP level', () async {
+      enemy.niceEnemy!.noblePhantasm = missingNpLevel();
+      enemy.npLineCount = 1;
+      await absorbEnemyCharge();
+      expect(enemy.npLineCount, 1);
+      expect(player.np, 0);
+    });
+
+    test('an enemy without functions at its NP level drains NP but gains no charge', () async {
+      enemy.niceEnemy!.noblePhantasm = missingNpLevel();
+      player.np = 1000;
+      expect(await absorbForCharge(), isFalse);
+      expect(player.np, 0);
+      expect(enemy.npLineCount, 0);
+    });
+
+    test('NP absorption counts whole percentages per target before granting enemy charge', () async {
+      enemy.npLineCount = 2;
+      player.np = ally.np = 75;
+      expect(await absorbForCharge(), isFalse);
+      expect(player.np, 75);
+      expect(ally.np, 75);
+      expect(enemy.npLineCount, 2);
+
+      player.np = 175;
+      expect(await absorbForCharge(), isTrue);
+      expect(player.np, 75);
+      expect(ally.np, 75);
+      expect(enemy.npLineCount, 3);
+    });
+
+    test('NP absorption spends enemy gain prohibition only on a successful drain', () async {
+      final first = grant(enemy, BuffType.donotGainnp);
+      final second = grant(enemy, BuffType.donotGainnp);
+      expect(await absorbForCharge(), isFalse);
+      expect([first.count, second.count], [1, 1]);
+
+      player.np = 100;
+      expect(await absorbForCharge(), isFalse);
+      expect(player.np, 0);
+      expect(enemy.npLineCount, 0);
+      expect([first.count, second.count], [0, 0]);
     });
 
     test('enemy turn end runs on both sides after charge gain, using holder and replay opponent', () async {
@@ -967,6 +1354,22 @@ void main() async {
       isEmpty,
     );
     expect(unavailableSkillsBattle.masterSkillInfo.map((skill) => skill.chargeTurn), [3, 3, 3]);
+  });
+
+  test('Heisuke’s bond CE lowers enemy defence for three full turns after delayed death', () async {
+    final battle = BattleData();
+    await battle.init(db.gameData.questPhases[9300040603]!, [
+      PlayerSvtData.id(1102100)..equip1 = SvtEquipData(ce: db.gameData.craftEssencesById[9310970]!, limitBreak: true),
+      PlayerSvtData.id(1002200),
+    ], null);
+    final enemy = battle.nonnullEnemies.first;
+
+    await battle.activateSvtSkill(1, 2); // Heisuke dies at the end of turn 3
+    for (final remaining in [null, null, 5, 3, 1, null]) {
+      await battle.skipTurn();
+      final buffs = collectBuffsPerType(enemy.battleBuff.validBuffs, BuffType.downDefence);
+      expect(buffs.firstOrNull?.logicTurn, remaining);
+    }
   });
 
   test('deathEffect clear accumulation damage', () async {

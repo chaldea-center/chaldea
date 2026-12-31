@@ -7,7 +7,6 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import 'package:chaldea/app/api/atlas.dart';
 import 'package:chaldea/app/battle/functions/damage.dart';
-import 'package:chaldea/app/battle/functions/gain_np.dart';
 import 'package:chaldea/app/battle/functions/gain_star.dart';
 import 'package:chaldea/app/battle/models/command_card.dart';
 import 'package:chaldea/app/battle/utils/battle_logger.dart';
@@ -807,6 +806,15 @@ class BattleData {
     return onFieldAllyServants[servantIndex]!.isSkillSealed(skillIndex);
   }
 
+  bool hasInvalidSvtSkillTarget(BaseSkill? skill, BattleServantData actor) {
+    return !options.manualAllySkillTarget && _hasInvalidPreselectedTarget(skill, actor);
+  }
+
+  bool _hasInvalidPreselectedTarget(BaseSkill? skill, BattleServantData? actor, {bool defaultToPlayer = true}) {
+    return skill?.script?.usesTargetTdType == true &&
+        getTargetedAlly(actor, defaultToPlayer: defaultToPlayer)?.getCurrentNP() == null;
+  }
+
   /// Check canAct and skill script
   bool isSkillCondFailed(int servantIndex, int skillIndex) {
     if (onFieldAllyServants[servantIndex] == null) {
@@ -904,11 +912,12 @@ class BattleData {
     final targetFunc = curSkill.functions.firstWhereOrNull((func) => func.funcTargetType.needNormalOneTarget);
     final selectsBranchTarget =
         curSkill.script?.condBranchSkillInfo?.any((branch) => branch.condType == .condType3) == true;
-    if (targetFunc != null || selectsBranchTarget) {
+    final usesTargetTdType = curSkill.script?.usesTargetTdType == true;
+    if (targetFunc != null || selectsBranchTarget || usesTargetTdType) {
       final selectedTargets = await ChooseTargetsDialog.show(
         this,
         targetType: targetFunc?.funcTargetType ?? FuncTargetType.ptOne,
-        targets: nonnullPlayers,
+        targets: usesTargetTdType ? nonnullPlayers.where((svt) => svt.getCurrentNP() != null).toList() : nonnullPlayers,
         minCount: 1,
         maxCount: 1,
         autoConfirmOneTarget: true,
@@ -925,6 +934,7 @@ class BattleData {
   Future<void> activateSvtSkill(int servantIndex, int skillIndex) async {
     final svt = onFieldAllyServants.getOrNull(servantIndex);
     if (svt == null || isBattleFinished) return;
+    if (hasInvalidSvtSkillTarget(svt.skillInfoList.getOrNull(skillIndex)?.skill, svt)) return;
 
     battleLogger.action(
       '${svt.lBattleName} - ${S.current.active_skill} ${skillIndex + 1}: ${svt.getSkillName(skillIndex)}',
@@ -1015,6 +1025,7 @@ class BattleData {
   }
 
   Future<void> activateCustomSkill(BattleServantData? actor, BaseSkill skill, int skillLv, bool isAlly) async {
+    if (_hasInvalidPreselectedTarget(skill, actor, defaultToPlayer: isAlly)) return;
     await recordError(
       save: true,
       action: 'custom_skill-${skill.id}',
@@ -1362,15 +1373,33 @@ class BattleData {
     );
   }
 
+  Future<void> _progressTurn({required bool playerTurn}) async {
+    final active = playerTurn ? nonnullPlayers : nonnullEnemies;
+    final opposing = playerTurn ? nonnullEnemies : nonnullPlayers;
+    for (final svt in active) {
+      await svt.endOfMyTurn(this);
+    }
+    for (final svt in opposing) {
+      svt.battleBuff.turnProgress();
+    }
+    for (final buff in fieldBuffs) {
+      buff.turnPass();
+    }
+    fieldBuffs.removeWhere((buff) => buff.checkBuffClear(this));
+
+    // The client switches sides before resolving selfturnendFunction and delayed skills
+    isPlayerTurn = !playerTurn;
+    for (final svt in active) {
+      await svt.triggerSelfTurnEnd(this);
+    }
+    for (final svt in opposing) {
+      await svt.endOfYourTurn(this);
+    }
+  }
+
   Future<void> _endPlayerTurn() async {
     await withAction(() async {
-      for (final svt in nonnullPlayers) {
-        await svt.endOfMyTurn(this);
-      }
-
-      for (final svt in nonnullEnemies) {
-        await svt.endOfYourTurn(this);
-      }
+      await _progressTurn(playerTurn: true);
 
       for (final skill in masterSkillInfo) {
         skill.turnEnd();
@@ -1385,17 +1414,11 @@ class BattleData {
 
       await _removeDeadActors();
 
-      for (final buff in fieldBuffs) {
-        buff.turnPass();
-      }
-      fieldBuffs.removeWhere((buff) => buff.checkBuffClear(this));
-
       isFirstSkillInTurn = true;
     });
   }
 
   Future<void> _startEnemyTurn() async {
-    isPlayerTurn = false;
     await withAction(() async {
       for (final svt in nonnullEnemies) {
         if (svt.hp <= 0) {
@@ -1413,13 +1436,7 @@ class BattleData {
 
   Future<void> _endEnemyTurn() async {
     await withAction(() async {
-      for (final svt in nonnullEnemies) {
-        await svt.endOfMyTurn(this);
-      }
-
-      for (final svt in nonnullPlayers) {
-        await svt.endOfYourTurn(this);
-      }
+      await _progressTurn(playerTurn: false);
 
       for (final svt in nonnullPlayers) {
         if (svt.hasBuffNoProbabilityCheck(BuffAction.donotSelectCommandcard)) {
@@ -1429,15 +1446,9 @@ class BattleData {
       }
 
       await _removeDeadActors();
-
-      for (final buff in fieldBuffs) {
-        buff.turnPass();
-      }
-      fieldBuffs.removeWhere((buff) => buff.checkBuffClear(this));
     });
     await _enemyTurnEndSkills();
     isFirstSkillInTurn = true;
-    isPlayerTurn = true;
   }
 
   Future<void> _enemyTurnEndSkills() async {
@@ -1553,9 +1564,10 @@ class BattleData {
         if (chainType.isQuickChain()) {
           final dataValToUse = quickChainVals;
           GainStar.gainStar(this, dataValToUse, null);
-        } else if (chainType.isArtsChain()) {
-          final targets = actions.map((action) => action.actor).toSet();
-          GainNp.gainNp(this, artsChainVals, targets);
+        } else if (chainType.isArtsChain() && (artsChainVals.Rate ?? 1000) >= options.threshold) {
+          for (final actor in actions.map((action) => action.actor).toSet()) {
+            await actor.changeNP(this, artsChainVals.Value!, source: .artsChain);
+          }
         }
       });
     });

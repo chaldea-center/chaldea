@@ -1026,6 +1026,8 @@ class SkillScript with DataScriptBase {
   final List<SelectTreasureDeviceInfo>? selectTreasureDeviceInfo;
   final List<CondBranchSkillInfo>? condBranchSkillInfo;
 
+  bool get usesTargetTdType => toBool('skillScript_2') ?? false;
+
   // skill.script, not in skillLv.script
   final bool? IgnoreValueUp;
   final List<int>? IgnoreBattlePointUp;
@@ -1050,6 +1052,7 @@ class SkillScript with DataScriptBase {
       SelectAddInfo?.isNotEmpty == true ||
       selectTreasureDeviceInfo?.isNotEmpty == true ||
       condBranchSkillInfo?.isNotEmpty == true ||
+      usesTargetTdType ||
       tdTypeChangeIDs?.isNotEmpty == true ||
       excludeTdChangeTypes?.isNotEmpty == true ||
       IgnoreValueUp != null ||

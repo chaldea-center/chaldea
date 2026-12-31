@@ -175,12 +175,11 @@ class BattleSkillInfoData {
 
     final branchSkills = skillScript?.condBranchSkillInfo ?? [];
     // The client selects the branch before running the skill and its before-skill triggers.
+    final branchTarget = battleData.getTargetedAlly(activator, defaultToPlayer: defaultToPlayer);
     final branchTargetHasAttackNp = branchSkills.any((branch) => branch.condType == .condType3)
-        ? _branchTargetHasAttackNp(
-            battleData.getTargetedAlly(activator, defaultToPlayer: defaultToPlayer),
-            battleData.niceQuest,
-          )
+        ? _branchTargetHasAttackNp(branchTarget, battleData.niceQuest)
         : null;
+    final targetTdType = skillScript?.usesTargetTdType == true ? branchTarget?.getCurrentNP()?.card ?? 0 : null;
 
     if (curSkill.type == SkillType.active) {
       await activator?.activateBuff(battleData, BuffAction.functionSkillBefore);
@@ -291,6 +290,7 @@ class BattleSkillInfoData {
       targetedEnemy: targetedEnemy,
       card: card,
       script: skillScript,
+      targetTdType: targetTdType,
       skillType: curSkill.type,
       skillInfoType: type,
       skillOrTd: curSkill,
