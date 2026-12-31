@@ -15,6 +15,10 @@ import 'package:chaldea/utils/utils.dart';
 
 import 'ai.dart';
 
+enum NpChangeSource { function, artsChain, hit, turnEnd }
+
+typedef NpBounds = ({int lower, int upper, bool gainBlocked});
+
 class BattleServantData {
   static const npPityThreshold = 9900;
   static List<BuffAction> buffEffectivenessTypes = [BuffAction.buffRate, BuffAction.funcHpReduce];
@@ -1276,19 +1280,80 @@ class BattleServantData {
     npLineCount = npLineCount.clamp(0, niceEnemy!.chargeTurn);
   }
 
-  void changeNP(int change, {Ref<bool>? maxLimited}) {
-    if (!isPlayer || playerSvtData?.td == null) {
-      return;
+  Future<NpBounds?> getNpBounds(BattleData battleData, {required NpChangeSource source, bool isGain = true}) async {
+    if (!isPlayer || (isGain && getBaseTD() == null && getCurrentNP() == null)) return null;
+    final cap = getNPCap(tdLv);
+    // Skip collecting and filtering buffs on every hit when no NP restrictions are present
+    bool restrictsNp(BuffData buff) {
+      final type = buff.buff.type;
+      return type == BuffType.limitMaxNp || type == BuffType.limitMinNp || type == BuffType.donotGainnp;
     }
 
-    np += change;
+    if (!battleBuff.originalActiveList.any(restrictsNp) &&
+        !battleBuff.originalPassiveList.any(restrictsNp) &&
+        !battleBuff.commandCodeList.any(restrictsNp) &&
+        !battleData.fieldBuffs.any(restrictsNp)) {
+      return (lower: 0, upper: cap, gainBlocked: false);
+    }
 
-    final maxNp = getNPCap(playerSvtData!.tdLv);
-    maxLimited?.value = np > maxNp;
-    np = np.clamp(0, maxNp);
-    if (change > 0 && np >= npPityThreshold) {
+    final buffs = getAllBuffs(battleData);
+    Future<int?> limit(BuffAction action) async {
+      final isLower = action == BuffAction.limitMinNp;
+      int? value;
+      for (final buff in collectBuffsPerAction(buffs, action)) {
+        if (buff.param < 0 || buff.param > cap) continue;
+        if (!await buff.shouldActivateBuff(battleData, getTraits())) continue;
+        buff.setUsed(this, battleData);
+        value = isLower ? max(value ?? 0, buff.param) : min(value ?? cap, buff.param);
+      }
+      return value;
+    }
+
+    if (!isGain && source == .function) {
+      final lower = await limit(BuffAction.limitMinNp);
+      if (lower != null && np <= lower) return null;
+      return (lower: lower ?? 0, upper: await limit(BuffAction.limitMaxNp) ?? cap, gainBlocked: false);
+    }
+
+    final upper = await limit(BuffAction.limitMaxNp);
+    // Arts chains add NP directly, while hits check the prohibition without spending its count
+    final blocked =
+        isGain &&
+        source != .artsChain &&
+        ((upper != null && np >= upper) ||
+            await getBuff(battleData, BuffAction.donotGainnp, useBuff: source != .hit) != null);
+    if (blocked && source == .function) return null;
+    return (lower: await limit(BuffAction.limitMinNp) ?? 0, upper: upper ?? cap, gainBlocked: blocked);
+  }
+
+  Future<bool> changeNP(
+    BattleData battleData,
+    int value, {
+    bool absolute = false,
+    NpChangeSource source = NpChangeSource.function,
+  }) async {
+    if (!isPlayer || (!absolute && playerSvtData?.td == null)) return !absolute;
+    final change = absolute ? value - np : value;
+    if (change == 0 && source != .turnEnd) return true;
+    final bounds = await getNpBounds(battleData, source: source, isGain: change > 0);
+    if (bounds == null) return false;
+    final previous = np;
+    applyNpChange(change, bounds, roundUp: !absolute);
+    // An ordinary charge at the natural cap still succeeds for dependent functions
+    return !absolute || np != previous;
+  }
+
+  void applyNpChange(int change, NpBounds bounds, {bool roundUp = true, Ref<bool>? maxLimited}) {
+    // Blocked hits and turn-end effects still run ClampNp with a zero gain
+    final blocked = bounds.gainBlocked && change > 0;
+    if (blocked) change = 0;
+    np += change;
+    if (roundUp && change > 0 && np >= npPityThreshold) {
       np = max(np, ConstData.constants.fullTdPoint);
     }
+    // ClampNp applies the lower bound last, even if the two bounds overlap
+    maxLimited?.value = blocked || np > bounds.upper;
+    np = max(bounds.lower, min(np, bounds.upper));
   }
 
   static int getNPCap(int npLevel) {
@@ -1766,10 +1831,11 @@ class BattleServantData {
       await activateBuff(battleData, BuffAction.functionTreasureDeviceBefore, overchargeState: overchargeLvl - 1);
 
       if (isEnemy) selectedTDNpTurn = npLineCount;
-      if (!isNpFull()) {
+      final full = isNpFull();
+      if (!full) {
         await getBuff(battleData, BuffAction.bufftype252);
       }
-      final consumedNp = isPlayer ? np : npLineCount;
+      final consumedNp = isEnemy ? npLineCount : (full ? np : 0);
       np = 0;
       npLineCount = 0;
       usedNpThisTurn = true;
@@ -2705,10 +2771,10 @@ class BattleServantData {
     // processing turnEndNp
     if (isPlayer) {
       final turnEndNP = await getBuffValue(battleData, BuffAction.turnendNp);
-      if (turnEndNP != 0) {
-        changeNP(turnEndNP);
-
-        turnEndLog += ' - NP: ${(turnEndNP / 100).toStringAsFixed(2)}%';
+      final previous = np;
+      await changeNP(battleData, turnEndNP, source: .turnEnd);
+      if (np != previous) {
+        turnEndLog += ' - NP: ${((np - previous) / 100).toStringAsFixed(2)}%';
       }
     }
 

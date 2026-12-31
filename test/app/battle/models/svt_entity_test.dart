@@ -184,16 +184,16 @@ void main() async {
 
     expect(okuni.np, 0);
 
-    okuni.changeNP(9899);
+    await okuni.changeNP(battle, 9899);
     expect(okuni.np, 9899);
 
-    okuni.changeNP(1);
+    await okuni.changeNP(battle, 1);
     expect(okuni.np, 10000);
 
-    okuni.changeNP(30000);
+    await okuni.changeNP(battle, 30000);
     expect(okuni.np, 20000);
 
-    okuni.changeNP(-10005);
+    await okuni.changeNP(battle, -10005);
     expect(okuni.np, 9995);
   });
 

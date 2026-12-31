@@ -47,10 +47,10 @@ class GainNpFromTargets {
 
     if (receiver.isEnemy) {
       receiver.changeNPLineCount(gainValue);
+      battleData.setFuncResult(receiver.uniqueId, true);
     } else {
-      receiver.changeNP(gainValue);
+      battleData.setFuncResult(receiver.uniqueId, await receiver.changeNP(battleData, gainValue));
     }
-    battleData.setFuncResult(receiver.uniqueId, true);
 
     final NiceFunction niceFunction = NiceFunction(
       funcId: dependFunction.funcId,

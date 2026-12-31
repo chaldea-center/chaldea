@@ -7,7 +7,6 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import 'package:chaldea/app/api/atlas.dart';
 import 'package:chaldea/app/battle/functions/damage.dart';
-import 'package:chaldea/app/battle/functions/gain_np.dart';
 import 'package:chaldea/app/battle/functions/gain_star.dart';
 import 'package:chaldea/app/battle/models/command_card.dart';
 import 'package:chaldea/app/battle/utils/battle_logger.dart';
@@ -1562,9 +1561,10 @@ class BattleData {
         if (chainType.isQuickChain()) {
           final dataValToUse = quickChainVals;
           GainStar.gainStar(this, dataValToUse, null);
-        } else if (chainType.isArtsChain()) {
-          final targets = actions.map((action) => action.actor).toSet();
-          GainNp.gainNp(this, artsChainVals, targets);
+        } else if (chainType.isArtsChain() && (artsChainVals.Rate ?? 1000) >= options.threshold) {
+          for (final actor in actions.map((action) => action.actor).toSet()) {
+            await actor.changeNP(this, artsChainVals.Value!, source: .artsChain);
+          }
         }
       });
     });
