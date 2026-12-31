@@ -486,6 +486,8 @@ class _MyHttpFileService extends FileService {
   Future<FileServiceResponse> get(String url, {Map<String, String>? headers}) async {
     final uri = Uri.parse(url);
     final req = http.Request('GET', uri);
+    final assetHeaders = Atlas.assetHeaders(url);
+    if (assetHeaders != null) req.headers.addAll(assetHeaders);
     if (headers != null) {
       req.headers.addAll(headers);
     }

@@ -152,7 +152,20 @@ class AtlasIconLoader extends _CachedLoader<String, String> {
   }
 
   @override
-  Future<String?> download(String url, {RateLimiter? limiter, bool allowWeb = false}) async {
+  Future<String?> download(
+    String url, {
+    RateLimiter? limiter,
+    bool allowWeb = false,
+    Duration? singleAttemptTimeout,
+  }) async {
+    // A caller with its own fallback can join a normal cache fill, but must
+    // never cancel a shared download when its own deadline expires.
+    if (singleAttemptTimeout != null) {
+      final pending = _completers[url];
+      if (pending != null && !pending.isCompleted) {
+        return pending.future.timeout(singleAttemptTimeout, onTimeout: () => null);
+      }
+    }
     final localPath = atlasUrlToFp(url, allowWeb: allowWeb);
     if (HostsX.proxy.atlasAsset) {
       url = proxyAssetUrl(url);
@@ -170,9 +183,16 @@ class AtlasIconLoader extends _CachedLoader<String, String> {
 
     if (kIsWeb) {
       return _webDownload(url, localPath, limiter);
-    } else {
-      return _ioDownload(url, localPath, limiter);
     }
+    if (singleAttemptTimeout == null) return _ioDownload(url, localPath, limiter);
+    final token = CancelToken();
+    return _ioDownload(url, localPath, limiter, singleAttempt: token).timeout(
+      singleAttemptTimeout,
+      onTimeout: () {
+        token.cancel();
+        return null;
+      },
+    );
   }
 
   final _rnd = Random();
@@ -183,7 +203,7 @@ class AtlasIconLoader extends _CachedLoader<String, String> {
     "class_g_7@2.png": DateTime.utc(2025, 10, 9),
   };
 
-  Future<String?> _ioDownload(String url, String path, RateLimiter limiter) async {
+  Future<String?> _ioDownload(String url, String path, RateLimiter limiter, {CancelToken? singleAttempt}) async {
     final file = File(path).absolute;
     if (await _fsLimiter.limited(() async {
       await Future.delayed(Duration(milliseconds: _rnd.nextInt(100)));
@@ -199,9 +219,12 @@ class AtlasIconLoader extends _CachedLoader<String, String> {
     })) {
       return path;
     }
-    final resp = await limiter.limited(
-      () => _retry(() => DioE().get(url, options: Options(responseType: ResponseType.bytes))),
+    Future<Response> fetch() => DioE().get(
+      url,
+      options: Options(responseType: ResponseType.bytes),
+      cancelToken: singleAttempt,
     );
+    final resp = await limiter.limited(() => singleAttempt == null ? _retry(fetch) : fetch());
     file.parent.createSync(recursive: true);
     await file.writeAsBytes(List.from(resp.data));
     logger.console('download file: $url');

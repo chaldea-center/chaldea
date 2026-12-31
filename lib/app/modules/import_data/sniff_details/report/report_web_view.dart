@@ -21,13 +21,13 @@ class ReportWebView extends StatelessWidget {
     return WebViewPage.html(
       html: html,
       configureHtmlController: (controller) async {
-        controller.addJavaScriptChannel(
+        await controller.addJavaScriptChannel(
           'ChaldeaReport',
           onMessageReceived: (message) {
             if (context.mounted) _onReportMessage(message.message);
           },
         );
-        ReportWebAssets(controller).attach();
+        await ReportWebAssets(controller).attach();
       },
       title: S.current.chaldea_report_title,
       darkMode: false,

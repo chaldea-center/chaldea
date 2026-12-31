@@ -14,12 +14,11 @@ declare global {
 }
 
 /**
- * Reads Atlas images from the App's icon cache through the native
- * `ChaldeaAssets` channel. Browsers do not provide the channel, so callers
- * must keep the network request as fallback.
+ * Native cache misses wait for a download before falling back to fetch.
+ * The bridge allows two extra seconds for the six-second attempt and data transfer.
  */
 export class ReportLocalAssets {
-  private static readonly timeoutMs = 5000;
+  private static readonly timeoutMs = 8_000;
   private static readonly pending = new Map<number, PendingRequest>();
   private static nextId = 1;
 

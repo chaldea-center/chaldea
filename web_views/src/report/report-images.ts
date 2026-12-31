@@ -144,8 +144,7 @@ export class ReportImages {
     entry.request = request;
     const timer = setTimeout(() => request.abort(), ReportImages.requestTimeoutMs);
     try {
-      // The App serves cached Atlas files through the native bridge; browsers
-      // have no bridge and keep the original network path.
+      // Let the App reuse or download Atlas images before starting a browser request.
       let data = await ReportLocalAssets.resolve(entry.url);
       if (!data || !(await ReportImages.decode(data))) {
         if (request.signal.aborted) throw request.signal.reason;
@@ -178,7 +177,6 @@ export class ReportImages {
     const response = await fetch(this.atlas.requestUrl(url), {
       signal,
       credentials: 'omit',
-      referrerPolicy: 'no-referrer',
     });
     if (!response.ok) throw new Error('Image request failed');
     const blob = await response.blob();

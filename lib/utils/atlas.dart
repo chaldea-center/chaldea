@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:tuple/tuple.dart';
 
 import 'package:chaldea/packages/language.dart';
@@ -16,10 +18,14 @@ class Atlas {
   static const _CommonAssets common = _CommonAssets();
 
   static bool isAtlasAsset(String url) {
-    return url.startsWith(HostsX.atlasAsset.kGlobal) ||
-        url.startsWith(HostsX.atlasAsset.kCN) ||
-        url.startsWith(HostsX.atlasAsset.cn) ||
-        url.startsWith(HostsX.atlasAsset.global);
+    final hosts = HostsX.atlasAsset;
+    bool matches(String base) => url == base || url.startsWith(base.endsWith('/') ? base : '$base/');
+    return matches(hosts.kGlobal) || matches(hosts.kCN) || matches(hosts.cn) || matches(hosts.global);
+  }
+
+  static Map<String, String>? assetHeaders(String url) {
+    if (PlatformU.isWeb || !isAtlasAsset(url)) return null;
+    return {HttpHeaders.refererHeader: PlatformU.appReferer};
   }
 
   /// db link

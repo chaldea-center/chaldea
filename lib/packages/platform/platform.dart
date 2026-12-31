@@ -23,6 +23,8 @@ class PlatformU {
 
   static final String operatingSystem = kIsWeb ? 'browser' : Platform.operatingSystem;
   static final String operatingSystemVersion = kIsWeb ? '' : Platform.operatingSystemVersion;
+
+  static String get appReferer => 'https://$operatingSystem.chaldea.app';
   static final String resolvedExecutable = kIsWeb
       ? throw UnimplementedError('Not for web')
       : Platform.resolvedExecutable;

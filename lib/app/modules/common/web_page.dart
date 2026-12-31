@@ -57,8 +57,10 @@ class WebViewPage extends StatefulWidget {
 
 class _WebViewPageState extends State<WebViewPage> {
   static const double _previewUnitScale = 0.9999;
+  static final _htmlBaseUrl = Uri.parse(PlatformU.appReferer).replace(path: '/');
 
   WebViewController? _controller;
+  bool _awaitingHtmlDocument = true;
   String? _htmlTitle;
   int _htmlNavigation = 0;
   int _progress = 0;
@@ -110,6 +112,7 @@ class _WebViewPageState extends State<WebViewPage> {
         NavigationDelegate(
           onProgress: _updateProgress,
           onPageStarted: (_) {
+            _awaitingHtmlDocument = false;
             _htmlFinished = false;
             _htmlNavigation++;
             if (PlatformU.isMacOS && widget.viewportWidth != null) {
@@ -145,7 +148,7 @@ class _WebViewPageState extends State<WebViewPage> {
       );
       if (!mounted) return;
       setState(() => _controller = controller);
-      await controller.loadHtmlString(html);
+      await controller.loadHtmlString(html, baseUrl: _htmlBaseUrl.toString());
     } catch (_) {
       _showHtmlError();
     }
@@ -241,7 +244,16 @@ class _WebViewPageState extends State<WebViewPage> {
   Future<NavigationDecision> _navigateHtml(NavigationRequest request) async {
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.prevent;
-    if (uri.isScheme('data') || uri.toString() == 'about:blank') return NavigationDecision.navigate;
+    // WKWebView reports the inline document as a navigation to its base URL.
+    // Android would turn an approved navigation into a real loadUrl request.
+    if (request.isMainFrame && _awaitingHtmlDocument) {
+      _awaitingHtmlDocument = false;
+      if (uri.isScheme('data') || uri.toString() == 'about:blank' || (PlatformU.isApple && uri == _htmlBaseUrl)) {
+        return NavigationDecision.navigate;
+      }
+    }
+    // Relative links resolve to a virtual host that must never open externally.
+    if (uri.host == _htmlBaseUrl.host) return NavigationDecision.prevent;
     if (request.isMainFrame && (uri.isScheme('https') || uri.isScheme('http'))) {
       await launchUri(uri, external: true);
     }

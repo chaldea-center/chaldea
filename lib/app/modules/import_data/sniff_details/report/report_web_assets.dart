@@ -9,17 +9,17 @@ import 'package:chaldea/app/tools/icon_cache_manager.dart';
 import 'package:chaldea/packages/logger.dart';
 import 'package:chaldea/utils/utils.dart';
 
-/// Serves Atlas images from the app's icon cache to the report WebView and
-/// warms that cache with the images the page had to download itself.
+/// Serves Atlas images from the app's icon cache to the report WebView.
+/// On a miss, let DioE fetch the image with the app Referer before the WebView tries.
 class ReportWebAssets {
   ReportWebAssets(this.controller);
 
   final WebViewController controller;
-  final Set<String> _warming = {};
+  final Map<String, Future<String?>> _pendingDownloads = {};
   static const _chunkLength = 256 * 1024;
 
-  void attach() {
-    controller.addJavaScriptChannel(
+  Future<void> attach() {
+    return controller.addJavaScriptChannel(
       'ChaldeaAssets',
       onMessageReceived: (message) => unawaited(handle(message.message)),
     );
@@ -40,12 +40,13 @@ class ReportWebAssets {
   Future<void> _resolve(int id, String url) async {
     String? data;
     try {
-      data = await _readCached(url);
+      if (Atlas.isAtlasAsset(url)) {
+        data = await _readCached(url) ?? await _pendingDownloads.putIfAbsent(url, () => _downloadAndRead(url));
+      }
     } catch (error, stack) {
-      logger.e('Failed to read cached report image', error, stack);
+      logger.e('Failed to load report image', error, stack);
     }
     if (data == null) {
-      _warm(url);
       await _call('window.__chaldeaAssets?.miss($id)');
       return;
     }
@@ -57,7 +58,6 @@ class ReportWebAssets {
   }
 
   Future<String?> _readCached(String url) async {
-    if (!Atlas.isAtlasAsset(url)) return null;
     final path = AtlasIconLoader.i.atlasUrlToFp(url);
     if (path == null) return null;
     final file = File(path);
@@ -74,17 +74,13 @@ class ReportWebAssets {
     return 'image/png';
   }
 
-  void _warm(String url) {
-    if (!Atlas.isAtlasAsset(url) || !_warming.add(url)) return;
-    unawaited(
-      AtlasIconLoader.i
-          .download(url)
-          .catchError((Object error, StackTrace stack) {
-            logger.e('Failed to cache report image', error, stack);
-            return null;
-          })
-          .whenComplete(() => _warming.remove(url)),
-    );
+  Future<String?> _downloadAndRead(String url) async {
+    try {
+      final path = await AtlasIconLoader.i.download(url, singleAttemptTimeout: const Duration(seconds: 6));
+      return path == null ? null : await _readCached(url);
+    } finally {
+      _pendingDownloads.remove(url);
+    }
   }
 
   Future<void> _call(String script) async {

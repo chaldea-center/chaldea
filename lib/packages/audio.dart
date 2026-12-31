@@ -7,6 +7,7 @@ import 'package:chaldea/packages/packages.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
 import '../app/tools/icon_cache_manager.dart';
+import '../utils/atlas.dart';
 import '../utils/basic.dart';
 
 class MyAudioPlayer<T> {
@@ -75,12 +76,10 @@ class MyAudioPlayer<T> {
 
 extension MyAudioPlayerString on MyAudioPlayer<String> {
   Future<void> playUri(String url) async {
-    AudioSource source;
-    String? fp;
-    if (!kIsWeb) {
-      fp = await AtlasIconLoader.i.get(url);
-    }
-    source = fp != null ? AudioSource.uri(Uri.file(fp), tag: url) : AudioSource.uri(Uri.parse(url), tag: url);
+    final fp = kIsWeb ? null : await AtlasIconLoader.i.get(url);
+    final source = fp != null
+        ? AudioSource.uri(Uri.file(fp), tag: url)
+        : AudioSource.uri(Uri.parse(url), headers: Atlas.assetHeaders(url), tag: url);
     playOrPause([source], url);
   }
 }

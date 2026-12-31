@@ -8,6 +8,7 @@ import 'package:chaldea/app/modules/common/builders.dart';
 import 'package:chaldea/app/tools/icon_cache_manager.dart';
 import 'package:chaldea/generated/l10n.dart';
 import 'package:chaldea/packages/platform/platform.dart';
+import 'package:chaldea/utils/atlas.dart';
 import 'package:chaldea/utils/url.dart';
 import 'package:chaldea/widgets/widgets.dart';
 
@@ -171,7 +172,11 @@ class _MyVideoPlayerState extends State<MyVideoPlayer> {
     if (!mounted || token != _loadToken) return;
     final controller = fp != null
         ? VideoPlayerController.file(File(fp), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true))
-        : VideoPlayerController.networkUrl(Uri.parse(url), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+        : VideoPlayerController.networkUrl(
+            Uri.parse(url),
+            httpHeaders: Atlas.assetHeaders(url) ?? const {},
+            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+          );
     _fallbackController = controller;
     try {
       await controller.initialize();

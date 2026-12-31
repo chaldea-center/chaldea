@@ -575,7 +575,7 @@ Dio DioE([BaseOptions? options]) {
     options.copyWith(
       headers: {
         if (!kIsWeb) HttpHeaders.userAgentHeader: 'chaldea/$ver ($platform)',
-        if (!kIsWeb) HttpHeaders.refererHeader: 'https://$platform.chaldea.app',
+        if (!kIsWeb) HttpHeaders.refererHeader: PlatformU.appReferer,
         ...options.headers,
       },
     ),
